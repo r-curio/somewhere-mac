@@ -1,4 +1,4 @@
-"""Draws the isometric line illustrations for Nen's empty states. Run: python3 draw.py"""
+"""Draws the isometric line illustrations for Somewhere's empty states. Run: python3 draw.py"""
 from iso import *
 
 # 1 archive box

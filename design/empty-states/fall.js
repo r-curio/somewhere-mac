@@ -88,7 +88,7 @@ function drawBox(poseOf,id){out=[];defs=[];uid=id
   trayFront(0,0,0,BX,BY,BH,BT,21);shape([[5,BY,BH-5],[BX-5,BY,BH-5]],'none',HAIR,.8,false)
   const f=([u,v])=>[BX/2-32+u,BY,BH-15-v];shape(rr(0,0,64,22,3).map(f),W);shape(rr(10,3.5,54,18.5,1).map(f),W,INK,.8)
   for(const u of [5,59])shape([...Array(16)].map((_,a)=>f([u+1.7*Math.cos(a/8*Math.PI),11+1.7*Math.sin(a/8*Math.PI)])),T4,INK,.8)
-  out.push(`<path d="${TYPE.Nen.map(c=>path(c.map(p=>iso(...f([16+p[0]*.115,15+p[1]*.115]))))).join('')}" fill="${INK}"/>`)
+  out.push(`<path d="${TYPE.Somewhere.map(c=>path(c.map(p=>iso(...f([12.3+p[0]*.08,13.9+p[1]*.08]))))).join('')}" fill="${INK}"/>`)
   trayFront(...LID);for(const l of late)item(...l)
   return `<defs>${defs.join('')}</defs>`+out.join('')}
 if(typeof module!=='undefined')module.exports={scene,ITEMS,chair,path}

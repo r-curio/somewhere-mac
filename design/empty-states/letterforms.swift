@@ -1,11 +1,11 @@
 // Dumps flattened glyph outlines of Zen Old Mincho as JSON. Run: swift letterforms.swift > letterforms.json
 import CoreText
 import Foundation
-let url = URL(fileURLWithPath: "../../Nen/Resources/Fonts/ZenOldMincho-Regular.ttf") as CFURL
+let url = URL(fileURLWithPath: "../../Somewhere/Resources/Fonts/ZenOldMincho-Regular.ttf") as CFURL
 let desc = (CTFontManagerCreateFontDescriptorsFromURL(url) as! [CTFontDescriptor])[0]
 let font = CTFontCreateWithFontDescriptor(desc, 100, nil)
 var out: [String: Any] = [:]
-for text in ["念", "Less, but", "better", "Dieter Rams", "Nen", "Save your first thing"] {
+for text in ["念", "Less, but", "better", "Dieter Rams", "Somewhere", "Save your first thing"] {
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font]))
     var contours: [[[Double]]] = []
     for run in CTLineGetGlyphRuns(line) as! [CTRun] {

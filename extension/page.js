@@ -1,10 +1,10 @@
-import { SaveError } from "./nen.js";
+import { SaveError } from "./somewhere.js";
 import { download, loadImage, openFile, run } from "./image.js";
 import { captureBlob } from "./shots.js";
 import { readPost } from "./posts.js";
 
 /**
- * What Nen is sent for each kind of save: the request, and the files after it. A `request` holds only
+ * What Somewhere is sent for each kind of save: the request, and the files after it. A `request` holds only
  * what the click told us, so it can be sent again by "Try again".
  */
 export async function prepare(tabId, request) {
@@ -57,7 +57,7 @@ async function prepareVideo(tabId, request) {
   const opened = await openFile(request.url, request.pageURL);
   if (!opened) return preparePage(tabId, request);
   const files = [{ role: "original", stream: opened.response.body, finish: opened.finish }];
-  // For videos macOS can't play, like WebM, which Nen shows as their poster.
+  // For videos macOS can't play, like WebM, which Somewhere shows as their poster.
   const poster = await run({ tabId, frameIds: [request.frameId] }, describeVideo, [request.url]);
   const cover = poster && (await download(poster, request.pageURL));
   if (cover) files.push({ role: "cover", blob: cover });
@@ -71,7 +71,7 @@ async function prepareLink(tabId, request) {
   const saved = post && (await preparePost(post));
   if (saved) return saved;
   const text = await run({ tabId, frameIds: [request.frameId] }, linkText, [request.url]);
-  // Nen reads the page itself, since it isn't open here.
+  // Somewhere reads the page itself, since it isn't open here.
   return { what: "link", message: save("link", text, request.url), files: [] };
 }
 
@@ -114,7 +114,7 @@ async function preparePage(tabId, request) {
       break;
     }
   }
-  // What Nen needs to tell a product, book, film or recipe from an ordinary page.
+  // What Somewhere needs to tell a product, book, film or recipe from an ordinary page.
   const facts = found ? { structuredData: found.structuredData, meta: found.meta } : {};
   return { what: "page", message: { ...save("link", title, request.pageURL), ...facts }, files };
 }
@@ -128,7 +128,7 @@ async function preparePost(post, pageURL = post.address) {
   for (const each of post.media) {
     const role = files.length ? "extra" : "original";
     const poster = each.isVideo && each.poster ? await download(each.poster, pageURL) : undefined;
-    // Only the first can be a video, as Nen shows a post's video and keeps its other photos.
+    // Only the first can be a video, as Somewhere shows a post's video and keeps its other photos.
     const opened = each.isVideo && role === "original" ? await openFile(each.url, pageURL) : undefined;
     if (opened) {
       files.push({ role, stream: opened.response.body, finish: opened.finish });

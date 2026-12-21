@@ -115,7 +115,7 @@ line((5,Y,H-5),(X-5,Y,H-5),stroke=HAIR,w=.8)
 f=lambda u,v:(X/2-32+u,Y,H-15-v)
 shape([f(*p) for p in rr(0,0,64,22,3)],W); shape([f(*p) for p in rr(10,3.5,54,18.5,1)],W,w=.8)
 for u in(5,59): shape([f(u+1.7*math.cos(a/8*math.pi),11+1.7*math.sin(a/8*math.pi)) for a in range(16)],T4,w=.8)
-G=TYPE['Nen']; o.append('<path d="'+''.join(pts([iso(*f(16+p[0]*.115,15+p[1]*.115)) for p in c]) for c in G)+f'" fill="{INK}"/>')
+G=TYPE['Somewhere']; o.append('<path d="'+''.join(pts([iso(*f(12.3+p[0]*.08,13.9+p[1]*.08)) for p in c]) for c in G)+f'" fill="{INK}"/>')
 tray_front(*L)
 # print of the chair
 def up(sx,sy,z):

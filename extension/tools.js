@@ -2,8 +2,8 @@
 // Added to a page only when one of them is used. Built like the card, with DOM calls in a closed
 // shadow root, so the page's styles and scripts can't reach in.
 (() => {
-  if (globalThis.nenTools) return;
-  globalThis.nenTools = true;
+  if (globalThis.somewhereTools) return;
+  globalThis.somewhereTools = true;
 
   /** Images smaller than this on both sides are icons and spacers, not worth offering. */
   const MIN_IMAGE_SIDE = 100;

@@ -1,9 +1,9 @@
 # Library format on disk
 
-Nen keeps everything in one library folder made of plain files, so the folder can
+Somewhere keeps everything in one library folder made of plain files, so the folder can
 sync through iCloud Drive (#5), be backed up, and still make sense in Finder.
 
-The code lives in `Nen/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
+The code lives in `Somewhere/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
 on-disk wrapper and migrations), `LibraryStore.swift` (create, read, update and
 delete) and `Thumbnailer.swift`.
 
@@ -11,7 +11,8 @@ delete) and `Thumbnailer.swift`.
 
 `LibraryStore` takes the library root as a URL. For now the app uses
 `~/Library/Application Support/Nen/Library` (`LibraryStore.defaultRootURL()`).
-iCloud Drive will pass a different root; nothing else changes.
+The folder still uses the original name so upgrades open the same library and reuse
+its search index. Leave it in place. The name on disk is independent of the name in the Dock.
 
 ## Folder layout
 
@@ -34,7 +35,7 @@ Library/
 - **One folder per item**, named by the item's UUID.
 - **`original.<ext>`** is a copy of what was captured. The extension is kept and
   lower-cased. It is written once and never changed. That is when the item is
-  created, except for a link saved without its page's picture: Nen reads the page
+  created, except for a link saved without its page's picture: Somewhere reads the page
   afterwards and adds the picture then, if it has one. Notes, quotes and colours keep
   their words in the sidecar and have no original. A link may have none either.
 - **`thumbnail.jpg`** is made for images (SVGs are drawn at thumbnail size), screenshots, GIFs (first frame) and videos
@@ -51,8 +52,8 @@ Library/
 
 ### Rules that make sync safe
 
-1. **Every edit writes one small file.** Renaming, tagging, sorting out of the
-   Inbox or adding to a Space rewrites only that item's `item.json`. Renaming a
+1. **Every edit writes one small file.** Renaming, tagging, moving an item out of
+   Unsorted or adding to a Space rewrites only that item's `item.json`. Renaming a
    Space rewrites only that Space's file. Two Macs editing different items never
    write the same file. Moving a Space usually rewrites only its own file too; a few
    more are written when its neighbours need new positions, or to settle Spaces that
@@ -76,8 +77,8 @@ Library/
    edit. An item with a `deletedAt` is in the Trash and left out of everything else: the other
    places and their counts, search, filters, and the MCP tools.
 7. **Deleting for good moves the whole folder to the macOS Trash**, and only if the item is still
-   marked as deleted on disk at that moment. Nen never erases the folder itself, and never empties
-   its Trash on its own. A folder put back from the macOS Trash is in Nen's Trash again.
+   marked as deleted on disk at that moment. Somewhere never erases the folder itself, and never empties
+   its Trash on its own. A folder put back from the macOS Trash is in Somewhere's Trash again.
 
 ## Sidecar schema
 
@@ -138,16 +139,16 @@ Every file has a top-level `schemaVersion`.
 | `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |
-| `ai.suggestedSpaceID` | UUID string, optional | Space suggested in the Inbox. |
+| `ai.suggestedSpaceID` | UUID string, optional | Space suggested in Unsorted. |
 | `ai.imageLabels` | array of strings | Labels found in the picture, for search. |
 | `ai.ocrText` | string, optional | Text found in the picture, for search. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
 
 Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor
-deleted, and stay at version 1 on disk until the item is next edited. A version of Nen from before
+deleted, and stay at version 1 on disk until the item is next edited. A version of Somewhere from before
 version 2 skips files at version 2, so it doesn't show those items, and doesn't change them.
 
-Version 2 files have no `note`. The version was raised so that an older Nen, which would drop the
+Version 2 files have no `note`. The version was raised so that an older version of Somewhere, which would drop the
 note when rewriting a file, leaves files at version 3 alone.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
@@ -157,14 +158,14 @@ they belong to the search index (#4), which can be rebuilt from the library.
 
 `palette` is read from the thumbnail when an item is saved, so it covers images, screenshots,
 GIFs and videos. An empty palette means there is no picture, or its colours haven't been read yet.
-While the library window is open, Nen fills in empty palettes in the background, for any type of
+While the library window is open, Somewhere fills in empty palettes in the background, for any type of
 item that has a thumbnail or an original image. It never replaces a palette that is already there.
 Finished palettes are written in batches, because every sidecar written makes the window reload.
 
 The colours are in sRGB. Wide-gamut colours are brought into sRGB, and transparent pixels count as
 white, as in the thumbnail. The order is the only record of how much of the picture each colour
 covers, and colour search uses it to rank equally close matches. The code is in
-`Nen/Library/Colour/`.
+`Somewhere/Library/Colour/`.
 
 ### `Spaces/<uuid>.json` (schema version 3)
 
@@ -213,7 +214,7 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 
 ## Search index
 
-`Nen/Library/Index/` keeps a SQLite index next to, not inside, the library:
+`Somewhere/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
 full-text search over each item's title, tags, text, note, source, OCR text and image labels, and
 the pixel size of each original.
@@ -239,12 +240,12 @@ Item sidecars and Space files each have their own `SchemaMigrator` with a
 - **Older version:** each step runs in turn on the raw JSON (`steps[1]` turns
   version 1 into version 2, and so on), then it is decoded. Steps work on the JSON
   object, not on Swift types, so old steps keep working as the types change.
-- **Newer version** (written by a newer Nen on another Mac): reading fails with
+- **Newer version** (written by a newer Somewhere on another Mac): reading fails with
   `newerSchemaVersion`, so an older app never rewrites data it doesn't understand.
 - **No version, or a missing step:** reading fails.
 
 Reading never writes. A migrated file is saved at the new version the next time
-the item or Space is edited, so opening the library on a new version of Nen
+the item or Space is edited, so opening the library on a new version of Somewhere
 doesn't rewrite every file at once.
 
 To change the schema: bump `currentVersion` in `SchemaMigrator.items` (or
