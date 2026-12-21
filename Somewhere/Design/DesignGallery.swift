@@ -89,9 +89,9 @@ struct DesignGallery: View {
                             SomewhereGroupButton("Hide sidebar", icon: .sidebarLeftLine) {}
                         }
                         .padding(.bottom, SomewhereSpacing.s2)
-                        SomewhereSidebarRow(title: "Unsorted", leading: .icon(.origamiUnsorted), count: 12, showsUnreadDot: true, size: size)
-                        SomewhereSidebarRow(title: "All saves", leading: .icon(.origamiAllSaves), count: 248, isSelected: true, size: size)
-                        SomewhereSidebarRow(title: "Moodboard", leading: .icon(.origamiFolder), count: 48, size: size)
+                        SomewhereSidebarRow(title: "Unsorted", leading: .icon(.hauntedUnsorted), count: 12, showsUnsortedMark: true, size: size)
+                        SomewhereSidebarRow(title: "All saves", leading: .icon(.hauntedAllSaves), count: 248, isSelected: true, size: size)
+                        SomewhereSidebarRow(title: "Moodboard", leading: .icon(.hauntedFolder), count: 48, size: size)
                         SomewhereSidebarRow(title: "New Space", leading: .icon(.addLine), size: size, isQuiet: true)
                         Button(theme.name) { ThemeStore.shared.theme = theme }
                             .buttonStyle(.somewhere(.primary, size: size))

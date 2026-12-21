@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A row in the library sidebar: a fixed icon slot, the title, and an optional count. It sits on
 /// the window and takes its colours from the theme, unless `isOnSheet`.
-/// The vermilion dot appears only when the row holds unsorted items (Unsorted).
+/// The vermilion bookmark appears only when the row holds unsorted items (Unsorted).
 struct SomewhereSidebarRow: View {
     enum Leading: Sendable, Equatable {
         /// An icon, drawn in the same colour as the title.
@@ -17,7 +17,7 @@ struct SomewhereSidebarRow: View {
     /// A Space's own colour. Otherwise icons take the theme's.
     var iconColour: Color?
     var count: Int?
-    var showsUnreadDot = false
+    var showsUnsortedMark = false
     var isSelected = false
     /// Something is being dragged over the row and will be saved into it when dropped.
     var isDropTarget = false
@@ -30,7 +30,7 @@ struct SomewhereSidebarRow: View {
     var isOnSheet = false
     /// An action rather than a place ("New Space"), so it stays in the background.
     var isQuiet = false
-    /// The key that does the same as clicking or dropping here, while it applies.
+    /// The single key that does the same as clicking or dropping here, while it applies.
     var keyHint: String?
 
     @Environment(\.somewhereTheme) private var theme
@@ -54,19 +54,19 @@ struct SomewhereSidebarRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if showsUnreadDot || count != nil {
+            if showsUnsortedMark || count != nil {
                 HStack(spacing: SomewhereSpacing.s2) {
-                    if showsUnreadDot {
-                        Circle()
+                    if showsUnsortedMark {
+                        BookmarkMark()
                             .fill((isHighlighted || isHovered ? theme.unsortedOnWash : theme.unsorted).color)
-                            .frame(width: SomewhereSpacing.s2, height: SomewhereSpacing.s2)
+                            .frame(width: SomewhereIconSize.bookmark.width, height: SomewhereIconSize.bookmark.height)
                             .accessibilityHidden(true)
                     }
                     if let count {
                         Text(count, format: .number)
                             .somewhereText(textStyle)
                             .monospacedDigit()
-                            .foregroundStyle(showsUnreadDot ? primary : muted)
+                            .foregroundStyle(showsUnsortedMark ? primary : muted)
                     }
                 }
                 .fixedSize()
@@ -75,8 +75,8 @@ struct SomewhereSidebarRow: View {
                 Text(keyHint)
                     .somewhereText(.key)
                     .monospacedDigit()
-                    .foregroundStyle(keyHint.count == 1 ? primary : muted)
-                    .modifier(KeyCap(isShown: keyHint.count == 1))
+                    .foregroundStyle(primary)
+                    .modifier(KeyCap())
                     .accessibilityHidden(true)
             }
         }
@@ -134,19 +134,33 @@ struct SomewhereSidebarRowParts: PreferenceKey {
     }
 }
 
+/// Wisp's bookmark, small enough to sit beside a count. Drawn on a 10 by 15 grid.
+private struct BookmarkMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: 1.2, y: 0))
+            path.addLine(to: CGPoint(x: 8.8, y: 0))
+            path.addQuadCurve(to: CGPoint(x: 10, y: 1.2), control: CGPoint(x: 10, y: 0))
+            path.addLine(to: CGPoint(x: 10, y: 14.4))
+            path.addQuadCurve(to: CGPoint(x: 9.5, y: 14.6), control: CGPoint(x: 10, y: 15))
+            path.addLine(to: CGPoint(x: 5, y: 10.8))
+            path.addLine(to: CGPoint(x: 0.5, y: 14.6))
+            path.addQuadCurve(to: CGPoint(x: 0, y: 14.4), control: CGPoint(x: 0, y: 15))
+            path.addLine(to: CGPoint(x: 0, y: 1.2))
+            path.addQuadCurve(to: CGPoint(x: 1.2, y: 0), control: CGPoint(x: 0, y: 0))
+            path.closeSubpath()
+        }
+        .applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 10, y: rect.height / 15))
+    }
+}
+
 /// Frames a single key, so "2" on a Space reads as a key to press and not as a count.
 private struct KeyCap: ViewModifier {
-    let isShown: Bool
-
     @Environment(\.somewhereTheme) private var theme
 
     func body(content: Content) -> some View {
-        if isShown {
-            content
-                .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
-                .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(theme.group.color))
-        } else {
-            content
-        }
+        content
+            .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
+            .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(theme.group.color))
     }
 }

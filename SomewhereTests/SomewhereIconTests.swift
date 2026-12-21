@@ -20,9 +20,9 @@ struct SomewhereIconTests {
         #expect(image.isTemplate)
     }
 
-    @Test func sidebarsUseOrigami() {
-        for page in SettingsPage.allCases { #expect(page.icon.isOrigami) }
-        #expect(SpaceIcon.standard.isOrigami)
+    @Test func sidebarsUseHaunted() {
+        for page in SettingsPage.allCases { #expect(page.icon.isHaunted) }
+        #expect(SpaceIcon.standard.isHaunted)
     }
 
     @Test func theLicenceIsInTheApp() throws {
@@ -30,7 +30,7 @@ struct SomewhereIconTests {
         #expect(try String(contentsOf: url, encoding: .utf8).contains("Apache License"))
     }
 
-    /// Every icon comes from Origami or MingCute, so nothing falls back to SF Symbols.
+    /// Every icon comes from Haunted or MingCute, so nothing falls back to SF Symbols.
     @Test func noSFSymbols() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Somewhere")
         let files = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))

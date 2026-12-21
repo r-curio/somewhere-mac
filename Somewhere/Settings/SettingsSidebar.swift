@@ -4,9 +4,6 @@ import SwiftUI
 struct SettingsSidebar: View {
     let navigation: SettingsNavigation
 
-    @State private var height: CGFloat = 0
-    @State private var rowsHeight: CGFloat = 0
-
     var body: some View {
         VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
             Button { navigation.close() } label: {
@@ -25,11 +22,6 @@ struct SettingsSidebar: View {
         }
         // Below the window buttons.
         .padding(.top, LibraryMetrics.titleBarInset + LibraryMetrics.titleBarHeight + LibraryMetrics.rowGap)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .background(alignment: .bottomLeading) {
-            if rowsHeight + LibraryMetrics.stampHeight <= height { SidebarStamp() }
-        }
     }
 }

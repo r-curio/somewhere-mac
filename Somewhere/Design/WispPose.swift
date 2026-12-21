@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// One save, in the menu bar artwork's 124-unit coordinate space. The sidebar and
-/// the status button sample the same pose, even when the library isn't in front.
+/// One save, in the menu bar artwork's 124-unit coordinate space.
 struct WispPose: Equatable, Sendable {
     var drop = 0.0
     var height = 1.0

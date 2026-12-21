@@ -1,36 +1,10 @@
 import SwiftUI
 
-/// Wisp’s silhouette pressed into the window at the foot of the sidebar. It gives way when the
-/// rows above need the room.
-struct SidebarStamp: View {
-    @Environment(\.somewhereTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Group {
-            if !reduceMotion, let pose = StatusItemController.shared.savePose {
-                pose.silhouette(side: LibraryMetrics.stampHeight)
-                    .fill(style: FillStyle(eoFill: true))
-            } else {
-                Image(.menuBarIcon).resizable().scaledToFit()
-            }
-        }
-        .foregroundStyle(theme.stamp.color)
-        .frame(width: LibraryMetrics.stampHeight, height: LibraryMetrics.stampHeight)
-        .frame(maxWidth: .infinity)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// The window buttons' strip, the places in the library, the Spaces, and Settings at the foot.
 struct LibrarySidebar: View {
     @Bindable var model: LibraryModel
     let dropState: LibraryDropState
     let hide: () -> Void
-
-    @State private var height: CGFloat = 0
-    @State private var rowsHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
@@ -44,13 +18,13 @@ struct LibrarySidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
                     LibrarySidebarRow(
-                        model: model, section: .inbox, icon: .origamiUnsorted, count: model.inboxCount,
-                        showsUnreadDot: model.inboxCount > 0, dropState: dropState
+                        model: model, section: .inbox, icon: .hauntedUnsorted, count: model.inboxCount,
+                        showsUnsortedMark: model.inboxCount > 0, dropState: dropState
                     )
-                    LibrarySidebarRow(model: model, section: .all, icon: .origamiAllSaves, count: model.items.count)
-                    LibrarySidebarRow(model: model, section: .favorites, icon: .origamiFavorites, count: model.favoriteCount)
-                    LibrarySidebarRow(model: model, section: .tags, icon: .origamiTags, count: model.tagCounts.count)
-                    LibrarySidebarRow(model: model, section: .trash, icon: .origamiTrash)
+                    LibrarySidebarRow(model: model, section: .all, icon: .hauntedAllSaves, count: model.items.count)
+                    LibrarySidebarRow(model: model, section: .favorites, icon: .hauntedFavorites, count: model.favoriteCount)
+                    LibrarySidebarRow(model: model, section: .tags, icon: .hauntedTags, count: model.tagCounts.count)
+                    LibrarySidebarRow(model: model, section: .trash, icon: .hauntedTrash)
                         .contextMenu {
                             Button("Empty Trash…") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
                         }
@@ -60,21 +34,13 @@ struct LibrarySidebar: View {
                 }
                 .padding(.top, SomewhereSpacing.s3 + LibraryMetrics.rowGap)
                 .padding(.bottom, SomewhereSpacing.s3)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
             }
             .scrollIndicators(.never)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                height = $0.height
-                dropState.rowsViewport = $0
-            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropState.rowsViewport = $0 }
             Button { AppActions.shared.perform(.openSettings) } label: {
-                SomewhereSidebarRow(title: String(localized: "Settings"), leading: .icon(.origamiSettings), keyHint: "⌘,")
+                SomewhereSidebarRow(title: String(localized: "Settings"), leading: .icon(.hauntedSettings))
             }
             .buttonStyle(.plain)
-        }
-        .background(alignment: .bottomLeading) {
-            // Settings sits on the foot of the stamp, so only the rows above need to clear it.
-            if rowsHeight + LibraryMetrics.stampHeight <= height + SomewhereControlSize.regular.height { SidebarStamp() }
         }
     }
 }
@@ -121,7 +87,7 @@ private struct LibrarySidebarRow: View {
     let section: LibrarySection
     let icon: SomewhereIconName
     var count = 0
-    var showsUnreadDot = false
+    var showsUnsortedMark = false
     var isDropTarget = false
     var keyHint: String?
     /// Given for rows that take drops.
@@ -148,7 +114,7 @@ private struct LibrarySidebarRow: View {
                 leading: .icon(icon),
                 iconColour: iconColour,
                 count: count > 0 && keyHint == nil ? count : nil,
-                showsUnreadDot: showsUnreadDot,
+                showsUnsortedMark: showsUnsortedMark,
                 isSelected: isSelected,
                 isDropTarget: isDropTarget || dropState?.targetedRow == section,
                 isNested: isNested,

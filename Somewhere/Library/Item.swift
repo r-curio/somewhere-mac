@@ -136,7 +136,7 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     }
 
     var isTrashed: Bool { deletedAt != nil }
-    /// Wears the unsorted dot. Nothing in the Trash is waiting to be sorted.
+    /// Counted in Unsorted. Nothing in the Trash is waiting to be sorted.
     var isUnsorted: Bool { inInbox && !isTrashed }
 
     static func newestFirst(_ lhs: Item, _ rhs: Item) -> Bool {
