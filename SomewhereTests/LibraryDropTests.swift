@@ -245,6 +245,17 @@ struct StatusItemDropTests {
         #expect(dropView.frame == button.bounds)
         #expect(!dropView.isAccessibilityElement())
     }
+
+    /// A menu set on the item would be opened by macOS, out of sight over a full-screen app.
+    @Test func theButtonOpensTheMenuItself() throws {
+        let controller = StatusItemController()
+        controller.install()
+        defer { controller.uninstall() }
+        let button = try #require(controller.button)
+        #expect(button.menu == nil)
+        #expect(button.target === controller)
+        #expect(button.action != nil)
+    }
 }
 
 /// Just enough of a drag for the drop view.
