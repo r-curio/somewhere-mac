@@ -1,4 +1,4 @@
-name: Nen
+name: Somewhere
 options:
   bundleIdPrefix: com.rcurio
   deploymentTarget:
@@ -33,26 +33,26 @@ packages:
     from: "7.12.0"
 
 targets:
-  Nen:
+  Somewhere:
     type: application
     platform: macOS
     configFiles:
       Debug: Config/Signing.xcconfig
     sources:
-      - path: Nen
+      - path: Somewhere
         excludes:
           - Resources/Fonts
       # Bundled as a folder so the fonts and their licences land in Contents/Resources/Fonts.
-      - path: Nen/Resources/Fonts
+      - path: Somewhere/Resources/Fonts
         type: folder
         buildPhase: resources
     dependencies:
       - package: KeyboardShortcuts
       - package: GRDB
     info:
-      path: Nen/Info.plist
+      path: Somewhere/Info.plist
       properties:
-        CFBundleDisplayName: Nen
+        CFBundleDisplayName: Somewhere
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
@@ -60,33 +60,32 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.Nen
-        PRODUCT_NAME: Nen
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  NenTests:
+  SomewhereTests:
     type: bundle.unit-test
     platform: macOS
     configFiles:
       Debug: Config/Signing.xcconfig
     sources:
-      - NenTests
+      - SomewhereTests
     dependencies:
-      - target: Nen
+      - target: Somewhere
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.NenTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.SomewhereTests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Nen.app/Contents/MacOS/Nen"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Somewhere.app/Contents/MacOS/Somewhere"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  Nen:
+  Somewhere:
     build:
       targets:
-        Nen: all
-        NenTests: [test]
+        Somewhere: all
+        SomewhereTests: [test]
     test:
       targets:
-        - NenTests
+        - SomewhereTests
       gatherCoverageData: true

@@ -3,8 +3,8 @@
 // adding a tag or note. Everything is built with DOM calls rather than written as HTML or loaded as an
 // image, because many sites block those.
 (() => {
-  if (globalThis.nenCard) return;
-  globalThis.nenCard = true;
+  if (globalThis.somewhereCard) return;
+  globalThis.somewhereCard = true;
 
   /** How long the card stays once the save is done, shown by the border growing along its top. */
   const VISIBLE_FOR = 3000;
@@ -12,12 +12,10 @@
   /** From "Saving" to "Saved": the ensō gives way to the logo and the card makes room for the tag field. */
   const SETTLE = 420;
   const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-  /** Overshoots a little, so the logo lands rather than appears. */
-  const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
   const MAX_SUGGESTIONS = 5;
   /** A note is saved this long after the last key, and again when the card closes. */
   const NOTE_PAUSE = 1000;
-  /** Where "Get Nen" goes. The button stays hidden until there is a page to send people to. */
+  /** Where "Get Somewhere" goes. The button stays hidden until there is a page to send people to. */
   const DOWNLOAD_URL = null;
 
   const ICONS = {
@@ -43,6 +41,9 @@
     .muted { color: #566377; font-variant-numeric: tabular-nums; }
     .mark { position: relative; width: 24px; height: 24px; flex-shrink: 0; }
     .mark > svg { position: absolute; inset: 0; }
+    .logo { overflow: visible; }
+    .bookmark { transform-origin: 92px 43px; }
+    .eyes { transform-origin: 65px 48px; }
     .leaving { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
     .enso .ink { transform-origin: 14px 14px; animation: enso-flick 1.3s cubic-bezier(0.55, 0.1, 0.35, 0.95) infinite; }
     .enso.closed .ink { animation-play-state: paused; }
@@ -105,20 +106,46 @@
     return drawSVG("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" }, drawSVG("path", { fill: colour, d: ICONS[name] }));
   }
 
-  /** The logo's four tiles, drawn as in design/logo/nen-logo.svg, without the app icon's ground. */
+  /** Wisp from design/logo/somewhere-mark.svg, inline so the page can't block the image. */
   function drawLogo() {
     return drawSVG(
       "svg",
-      { class: "logo", width: 24, height: 24, viewBox: "54 54 132 132", "aria-hidden": "true" },
-      drawSVG("rect", { x: 54, y: 54, width: 46, height: 48, rx: 6, fill: "#4a6c94" }),
-      drawSVG("rect", { x: 54, y: 108, width: 46, height: 78, rx: 6, fill: "#1d3557" }),
-      drawSVG("path", { fill: "#1d3557", d: "M106 60a6 6 0 0 1 6-6h18a56 56 0 0 1 56 56v16a6 6 0 0 1-6 6h-34a6 6 0 0 1-6-6v-12a16 16 0 0 0-16-16h-12a6 6 0 0 1-6-6z" }),
-      drawSVG("circle", { cx: 163, cy: 162, r: 24, fill: "#d8402a" }),
+      { class: "logo", width: 24, height: 24, viewBox: "0 0 120 120", "aria-hidden": "true" },
+      drawSVG("path", { class: "bookmark", fill: "#D8402A", d: "M89.2 13.5Q89.8 10.3 93 10.9L110.3 14Q113.4 14.6 112.8 17.7L107.3 47Q107 48.7 105.8 47.1L98.5 37.8L85 46.3Q83 47.6 83.4 45.3Z" }),
+      drawSVG("path", { fill: "#1D3557", d: "M7.9 90C16 85.7 21.3 77.6 22.8 62.5C24.9 40.8 40.2 24.6 58.1 24.6C71 24.6 81.8 31.8 86 44.5C90.9 38.2 97.7 39.4 97 45.8C99 49.2 96.2 52.5 93.1 53.8Q92.4 57.1 90.6 59.1C92.8 74.3 89.2 94.1 84.4 100.9C79.4 108.3 71.8 109 65 103.1Q61 99.2 57 103C50.6 109.1 42 110.7 35.5 101.4Q32.7 97.1 27.4 99.4C20.4 102 13.3 101 7.3 93.8Q5.3 91.4 7.9 90Z" }),
+      drawSVG("path", { class: "eyes", fill: "#FFF9E9", d: "M60.6 40.2C54.4 36 47.9 42.9 49.5 51.2C50.7 57.7 56 61.2 61 58.3C65.8 55.5 66.6 48.4 63.3 43.1C64.7 50.3 56.6 50.9 56 44.8C55.7 42 57.9 39.4 60.6 40.2Z M75.5 35.2C70.6 32.5 65.6 37.6 66.9 44.1C68.3 51.9 75.1 54.8 79 49.9C81.9 46.3 81.1 40.9 78.4 37.7C81 44.1 73.9 44.9 72.4 39.6C71.7 37 73.1 34.8 75.5 35.2Z" }),
     );
   }
 
+  /** One blink and a hop. Pivot the bookmark at Wisp's hand so it stays in the grip. */
+  function celebrate(logo) {
+    if (prefersLessMotion()) return;
+    const beat = { duration: 760, delay: 140 };
+    const frames = (poses) => poses.map((transform, i) => ({
+      transform, offset: [0, 0.18, 0.45, 0.71, 1][i], easing: "ease-in-out",
+    }));
+    logo.animate(frames([
+      "none", "translateY(7%) scale(1.09, 0.83)", "translateY(-16%) scale(0.97, 1.07)",
+      "translateY(3%) scale(1.05, 0.93)", "none",
+    ]), beat);
+    logo.querySelector(".bookmark").animate(frames([
+      "none", "rotate(14deg)", "rotate(-20deg)", "rotate(7deg)", "none",
+    ]), beat);
+    logo.querySelector(".eyes").animate([
+      { transform: "scaleY(1)" }, { transform: "scaleY(0.08)" }, { transform: "scaleY(1)" },
+    ], { duration: 150, delay: beat.delay + 60 });
+
+    const glint = drawSVG("path", { fill: "#D8402A", d: "M0 -15Q2 -2 13 0Q2 2 0 15Q-2 2 -13 0Q-2 -2 0 -15" });
+    logo.append(glint);
+    glint.animate([
+      { transform: "translate(25px, 30px) scale(0)" },
+      { transform: "translate(15px, 14px) scale(1)", offset: 0.45 },
+      { transform: "translate(8px, 6px) scale(0)" },
+    ], { delay: beat.delay + 225, duration: 320, fill: "both" }).finished.then(() => glint.remove(), () => {});
+  }
+
   /** The spinner for every save and download: a brushed circle, thick where the brush lands and thinning
-   *  to a dry tail, that keeps turning like a flicked brush, surging then easing off, until Nen answers.
+   *  to a dry tail, that keeps turning like a flicked brush, surging then easing off, until Somewhere answers.
    *  Mirrored so the heavy landing leads the clockwise turn. */
   function drawEnso() {
     return drawSVG(
@@ -181,9 +208,9 @@
     constructor(data) {
       this.id = data.id;
       this.sentNote = "";
-      /** The last version Nen is known to hold, and those sent since. Nen leaves the note alone if it holds anything else, written in the app since. */
+      /** The last version Somewhere is known to hold, and those sent since. Somewhere leaves the note alone if it holds anything else, written in the app since. */
       this.sentNotes = [""];
-      /** Changes shown in the card that Nen doesn't have yet: on their way, or failed. */
+      /** Changes shown in the card that Somewhere doesn't have yet: on their way, or failed. */
       this.unsaved = [];
       this.card = el("div", "card hidden");
       this.card.setAttribute("role", "status");
@@ -218,9 +245,6 @@
       // Laid out once while hidden, so it fades in.
       this.card.getBoundingClientRect();
       this.card.classList.remove("hidden");
-      // A quick save arrives already done, so its logo lands as the card does.
-      const logo = this.card.querySelector(".logo");
-      if (logo && !prefersLessMotion()) logo.animate([{ opacity: 0, transform: "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: SETTLE, delay: 80, easing: SPRING, fill: "backwards" });
     }
 
     update(data) {
@@ -311,7 +335,7 @@
       }, FADE);
     }
 
-    /** Makes one change in Nen. It takes the place of earlier ones to the same tag, or to the note, so
+    /** Makes one change in Somewhere. It takes the place of earlier ones to the same tag, or to the note, so
      *  those aren't tried again if they fail. */
     change(message) {
       const about = message.type === "note" ? "note" : `#${fold(message.tag)}`;
@@ -329,7 +353,7 @@
       change.sending = send({ ...change.message, id: this.data.itemID }).then((answer) => {
         change.hasFailed = answer?.type !== "edited";
         change.isOutdated = answer?.reason === "changed";
-        // Nen now holds these words, so nothing older is expected there.
+        // Somewhere now holds these words, so nothing older is expected there.
         if (!change.hasFailed && change.about === "note") this.sentNotes = this.sentNotes.slice(this.sentNotes.lastIndexOf(change.message.text));
         if (!change.hasFailed || change.isReplaced) this.unsaved = this.unsaved.filter((each) => each !== change);
         this.drawError();
@@ -351,7 +375,7 @@
       const text = !notes ? "Couldn’t save the tags" : notes === failed.length ? "Couldn’t save the note" : "Couldn’t save your changes";
       // The page has outlived the extension, which can't be reached again from here.
       if (!chrome.runtime?.id) this.error = this.message(notes ? `${text}, copy it and reload the page` : text);
-      else if (failed.every((change) => change.isOutdated)) this.error = this.message("The note was changed in Nen");
+      else if (failed.every((change) => change.isOutdated)) this.error = this.message("The note was changed in Somewhere");
       else this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
       this.card.append(this.error);
     }
@@ -370,12 +394,12 @@
       this.extra = null;
       if (state === "saved") {
         this.extra = this.quickAdd();
-        this.card.replaceChildren(this.head(drawLogo(), "Saved to Nen"), this.extra);
+        this.card.replaceChildren(this.head(drawLogo(), "Saved to Somewhere"), this.extra);
       } else if (state === "duplicate") {
-        this.card.replaceChildren(this.head(drawLogo(), "Already in Nen"));
+        this.card.replaceChildren(this.head(drawLogo(), "Already in Somewhere"));
       } else if (state === "batch" && this.data.saved) {
         const { saved, failed } = this.data;
-        this.card.replaceChildren(this.head(drawLogo(), !failed ? `Saved ${saved} to Nen` : `Saved ${saved}, couldn’t save ${failed}`));
+        this.card.replaceChildren(this.head(drawLogo(), !failed ? `Saved ${saved} to Somewhere` : `Saved ${saved}, couldn’t save ${failed}`));
       } else if (state === "batch") {
         this.card.replaceChildren(this.message("Couldn’t save these images"));
       } else if (state === "saving") {
@@ -385,12 +409,14 @@
       }
       this.card.append(this.countdown);
       if (before) this.settle(height, head);
+      const success = state === "saved" || (state === "batch" && this.data.hasNewSaves && !this.data.failed);
+      if (success && before !== state) celebrate(this.card.querySelector(".logo"));
     }
 
     savingWords() {
       const { count, saved } = this.data;
       if (this.data.request?.what === "youtube") return ["Downloading YouTube video"];
-      return count > 1 ? [`Saving ${count} images`, `${saved ?? 0} of ${count} saved`] : ["Saving to Nen"];
+      return count > 1 ? [`Saving ${count} images`, `${saved ?? 0} of ${count} saved`] : ["Saving to Somewhere"];
     }
 
     words(text, detail) {
@@ -425,7 +451,7 @@
         oldMark.classList.add("closed");
         mark.before(oldMark);
         fade(oldMark, { opacity: 1, transform: "none" }, { opacity: 0, transform: still ? "none" : "scale(1.4)" }, { duration: 300, fill: "forwards" }).finished.then(() => oldMark.remove(), () => {});
-        mark.animate([{ opacity: 0, transform: still ? "none" : "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: SETTLE, delay: 120, easing: still ? EASE_OUT : SPRING, fill: "backwards" });
+        fade(mark, { opacity: 0 }, { opacity: 1 }, { duration: 180, delay: 80 });
       } else if (mark && !oldMark) {
         fade(mark, { opacity: 0 }, { opacity: 1 }, { duration: 260 });
       }
@@ -452,15 +478,15 @@
       const { reason, request } = this.data;
       const what = this.data.what ?? "image";
       if (reason === "missing") {
-        const get = DOWNLOAD_URL && button("Get Nen", "button primary", () => open(DOWNLOAD_URL, "_blank", "noopener"));
-        return this.message("Nen isn’t on this Mac", ...(get ? [get] : []));
+        const get = DOWNLOAD_URL && button("Get Somewhere", "button primary", () => open(DOWNLOAD_URL, "_blank", "noopener"));
+        return this.message("Somewhere isn’t on this Mac", ...(get ? [get] : []));
       }
       if (reason === "youtubeSetup") return el("div", "row message", this.words("YouTube downloader needed", "Run brew install yt-dlp ffmpeg deno in Terminal"));
-      if (reason === "unsupported") return this.message(`Nen can’t save this kind of ${what}`);
+      if (reason === "unsupported") return this.message(`Somewhere can’t save this kind of ${what}`);
       if (reason === "tooLarge") return this.message(`This ${what} is over 100 MB`);
       if (reason === "noPicker") return this.message("Chrome only picks colours on https pages");
       if (reason === "moved") return this.message("The tab changed before the screenshot was done");
-      if (reason === "invalid") return this.message(`Nen can’t save this ${what}`);
+      if (reason === "invalid") return this.message(`Somewhere can’t save this ${what}`);
       const retry = button("Try again", "button", async () => {
         retry.disabled = true;
         // Only fails when the extension was updated or removed since the page was opened.
@@ -540,7 +566,7 @@
         input.value = "";
         highlighted = -1;
         const tag = text.replace(/^[\s#]+/, "").replace(/\s+/g, " ").trim();
-        // In the library's own spelling, as Nen will save it.
+        // In the library's own spelling, as Somewhere will save it.
         if (tag) change("addTag", all?.find((each) => fold(each) === fold(tag)) ?? tag);
       };
       const addAll = (text) => text.split(",").forEach(add);

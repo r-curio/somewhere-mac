@@ -1,4 +1,4 @@
-import { SaveError } from "./nen.js";
+import { SaveError } from "./somewhere.js";
 import { run } from "./image.js";
 
 /** Chrome allows two captures a second. */
@@ -8,7 +8,7 @@ const MAX_HEIGHT = 30_000;
 
 let lastCapture = 0;
 
-/** What is on screen in the tab, without Nen's own cards. */
+/** What is on screen in the tab, without Somewhere's own cards. */
 export async function visible(tabId) {
   return toBlob(await withoutCards(tabId, () => capture(tabId)));
 }
@@ -107,7 +107,7 @@ function scrollTo(top, left = 0) {
 }
 
 function hideFixed(hide) {
-  const key = "nenHidden";
+  const key = "somewhereHidden";
   if (!hide) {
     for (const [element, visibility] of globalThis[key] ?? []) element.style.visibility = visibility;
     globalThis[key] = null;

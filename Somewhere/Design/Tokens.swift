@@ -1,0 +1,307 @@
+import AppKit
+import SwiftUI
+
+// Somewhere's design tokens. Every value comes from the Paper files "Nen · Design exploration" and
+// "Nen · Midnight", which wins where they differ. The window's colours are in `SomewhereTheme`.
+// Views use these names and never raw hex codes or point sizes, so a change here
+// changes the whole app. Names follow the Paper CSS variables (`--color-surface` → `SomewhereColor.surface`).
+
+// MARK: - Colour
+
+/// One colour token.
+struct ColorToken: Sendable, Equatable {
+    let name: String
+    let value: UInt32
+    var opacity: Double = 1
+
+    var color: Color { Color(nsColor: nsColor) }
+    var nsColor: NSColor { NSColor(rgb: value).withAlphaComponent(opacity) }
+}
+
+extension NSColor {
+    convenience init(rgb: UInt32) {
+        self.init(
+            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
+
+/// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
+enum SomewherePalette {
+    static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
+    /// Warm paper: note cards, tag chips and hovered controls.
+    static let surface = ColorToken(name: "surface", value: 0xF5F0E6)
+    /// The sheet inside the window, which holds the content in every theme.
+    static let sheet = ColorToken(name: "sheet", value: 0xFCFBF7)
+    static let border = ColorToken(name: "border", value: 0xE6E6E6)
+    /// The hairline around grouped buttons and the search field on the sheet.
+    static let ring = ColorToken(name: "ring", value: 0x12233C, opacity: 0.1)
+    /// Icons of buttons that are off.
+    static let iconOff = ColorToken(name: "icon-off", value: 0xA9B4C4)
+    static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
+    static let text = ColorToken(name: "text", value: 0x161616)
+    static let textMuted = ColorToken(name: "text-muted", value: 0x566377)
+    static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
+    /// Indigo: view titles, icons on the sheet, focus and selection, in every theme.
+    /// Reading text stays `text`, and solid fills take the theme's `fill`.
+    static let brand = ColorToken(name: "brand", value: 0x12233C)
+    /// Text and icons on `brand`, or on a theme's `fill` (the selection bar, the one primary action).
+    static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
+    /// In the interface, vermilion means only "unread / unsorted". A small dot, never text,
+    /// a large fill or an error.
+    static let accent = ColorToken(name: "accent", value: 0xD8402A)
+    /// The slider's track, and its filled part while it is off.
+    static let track = ColorToken(name: "track", value: 0xCDD3DC)
+    static let trackOff = ColorToken(name: "track-off", value: 0xE8E6E0)
+    /// Highlighter yellow behind the lines of a saved highlight. Only there, so a highlight reads as one.
+    static let marker = ColorToken(name: "marker", value: 0xF8E7A4)
+
+    static let all: [ColorToken] = [
+        bg, sheet, surface, border, ring, iconOff, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
+        track, trackOff, marker,
+    ]
+}
+
+enum SomewhereColor {
+    static let bg = SomewherePalette.bg.color
+    static let surface = SomewherePalette.surface.color
+    static let sheet = SomewherePalette.sheet.color
+    static let border = SomewherePalette.border.color
+    static let ring = SomewherePalette.ring.color
+    static let iconOff = SomewherePalette.iconOff.color
+    static let borderStrong = SomewherePalette.borderStrong.color
+    static let text = SomewherePalette.text.color
+    static let textMuted = SomewherePalette.textMuted.color
+    static let textSubtle = SomewherePalette.textSubtle.color
+    static let brand = SomewherePalette.brand.color
+    static let onDark = SomewherePalette.onDark.color
+    static let accent = SomewherePalette.accent.color
+    static let track = SomewherePalette.track.color
+    static let trackOff = SomewherePalette.trackOff.color
+    static let marker = SomewherePalette.marker.color
+}
+
+// MARK: - Spacing, radius, size
+
+enum SomewhereSpacing {
+    static let s1: CGFloat = 4
+    static let s2: CGFloat = 8
+    static let s3: CGFloat = 12
+    static let s4: CGFloat = 16
+    static let s5: CGFloat = 24
+    static let s6: CGFloat = 32
+    static let s7: CGFloat = 48
+    static let s8: CGFloat = 56
+    static let s9: CGFloat = 80
+}
+
+enum SomewhereRadius {
+    /// Anything you can click: buttons, fields, sidebar rows, tag chips, icon buttons.
+    static let sm: CGFloat = 6
+    /// Containers: cards, sheets, the selection bar, saved images, text boxes.
+    static let md: CGFloat = 10
+    /// The sheet inside the window.
+    static let lg: CGFloat = 12
+}
+
+enum SomewhereContainer {
+    static let sm: CGFloat = 420
+    static let md: CGFloat = 720
+    static let lg: CGFloat = 1000
+}
+
+enum SomewhereStroke {
+    /// The single hairline used for outlines.
+    static let hairline: CGFloat = 1
+    /// The ring around a selected card, and the white edge around marks on pictures.
+    static let ring: CGFloat = 2
+    /// The slider's thumb.
+    static let thumb: CGFloat = 1.5
+}
+
+enum SomewhereOpacity {
+    static let full: Double = 1
+    static let muted: Double = 0.6
+    /// A setting that isn't built yet, or waits on another one.
+    static let unavailable: Double = 0.42
+    /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
+    static let wash: Double = 0.12
+}
+
+enum SomewhereIconSize {
+    static let regular: CGFloat = 20
+    /// Icons of nested Spaces.
+    static let nested: CGFloat = 18
+    static let small: CGFloat = 14
+    static let menuArrow: CGFloat = 16
+}
+
+enum SomewhereMotion {
+    static let quick = 0.15
+}
+
+enum SomewhereSliderSize {
+    static let width: CGFloat = 132
+    static let track: CGFloat = 3
+    static let thumb: CGFloat = 16
+}
+
+// MARK: - Type
+
+enum SomewhereTextSize {
+    static let xs: CGFloat = 12
+    /// Shortcuts written beside what they do, such as ⌘F.
+    static let key: CGFloat = 13
+    static let sm: CGFloat = 14
+    static let base: CGFloat = 15
+    /// The heading above a group of settings.
+    static let heading: CGFloat = 16
+    static let lg: CGFloat = 17
+    /// The words of a saved quote, in the display font.
+    static let quote: CGFloat = 19
+    static let title: CGFloat = 22
+    static let wordmark: CGFloat = 32
+    static let display: CGFloat = 56
+}
+
+enum SomewhereLeading {
+    static let sm: CGFloat = 20
+    static let base: CGFloat = 24
+    static let heading: CGFloat = 24
+    static let lg: CGFloat = 26
+    static let quote: CGFloat = 28
+    static let title: CGFloat = 32
+    static let display: CGFloat = 66
+}
+
+enum SomewhereTracking {
+    /// Em values; multiply by the font size for SwiftUI's point-based tracking.
+    static let tight: CGFloat = -0.02
+    static let normal: CGFloat = 0
+}
+
+enum SomewhereFontWeight: Sendable, CaseIterable {
+    case regular, medium, semibold
+}
+
+/// A complete text style: family, size, line height, tracking and weight.
+struct SomewhereTextStyle: Sendable, Equatable {
+    enum Family: Sendable { case display, sans }
+
+    let family: Family
+    let size: CGFloat
+    let leading: CGFloat
+    let tracking: CGFloat
+    let weight: SomewhereFontWeight
+
+    func weight(_ weight: SomewhereFontWeight) -> SomewhereTextStyle {
+        SomewhereTextStyle(family: family, size: size, leading: leading, tracking: tracking, weight: weight)
+    }
+
+    var font: Font {
+        switch family {
+        case .display: SomewhereFonts.display(size: size)
+        case .sans: SomewhereFonts.sans(size: size, weight: weight)
+        }
+    }
+
+    var nsFont: NSFont {
+        switch family {
+        case .display: SomewhereFonts.nsDisplay(size: size)
+        case .sans: SomewhereFonts.nsSans(size: size, weight: weight)
+        }
+    }
+
+    /// Tracking in points for SwiftUI.
+    var trackingPoints: CGFloat { tracking * size }
+
+    /// Extra space between lines so lines sit `leading` apart.
+    var lineSpacing: CGFloat { max(0, leading - nsFont.somewhereLineHeight) }
+
+    /// Display headlines: Zen Old Mincho, only for big moments.
+    static let display = SomewhereTextStyle(family: .display, size: SomewhereTextSize.display, leading: SomewhereLeading.display, tracking: SomewhereTracking.tight, weight: .regular)
+    /// View titles.
+    static let title = SomewhereTextStyle(family: .display, size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .regular)
+    /// A saved quote on its card: Zen Old Mincho, so quotes read apart from highlights and notes.
+    static let quote = SomewhereTextStyle(family: .display, size: SomewhereTextSize.quote, leading: SomewhereLeading.quote, tracking: SomewhereTracking.normal, weight: .regular)
+    /// A saved highlight in the detail view.
+    static let titleSans = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .regular)
+    static let lg = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.lg, leading: SomewhereLeading.lg, tracking: SomewhereTracking.normal, weight: .regular)
+    static let heading = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.heading, leading: SomewhereLeading.heading, tracking: SomewhereTracking.normal, weight: .semibold)
+    static let base = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.base, leading: SomewhereLeading.base, tracking: SomewhereTracking.normal, weight: .regular)
+    /// Interface text: controls, rows, labels.
+    static let sm = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.sm, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+    static let key = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.key, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+    static let xs = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.xs, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+}
+
+extension NSFont {
+    /// The height SwiftUI gives a line, which rounds each part by itself.
+    var somewhereLineHeight: CGFloat { ascender.rounded() - descender.rounded() + leading.rounded() }
+}
+
+extension View {
+    /// Applies a Somewhere text style: font, tracking and line height.
+    func somewhereText(_ style: SomewhereTextStyle) -> some View {
+        font(style.font)
+            .tracking(style.trackingPoints)
+            .lineSpacing(style.lineSpacing)
+    }
+}
+
+// MARK: - Controls
+
+/// Inside a sidebar row.
+enum SomewhereRowSpacing {
+    static let leading: CGFloat = 10
+    static let trailing: CGFloat = SomewhereSpacing.s3
+    static let gap: CGFloat = 10
+    static let nestedGap: CGFloat = SomewhereSpacing.s2
+    /// How far nested rows sit in, and the line beside them.
+    static let nestedIndent: CGFloat = 30
+    static let nestedLine: CGFloat = 19
+}
+
+/// A button in a `SomewhereButtonGroup`.
+enum SomewhereGroupSize {
+    static let onSheet = CGSize(width: 36, height: 32)
+    static let onWindow = CGSize(width: 32, height: 28)
+}
+
+enum SomewhereSwitchSize {
+    static let track = CGSize(width: 40, height: 24)
+    static let knob: CGFloat = 20
+}
+
+/// One key of a shortcut, on the sheet.
+enum SomewhereKeyCapSize {
+    static let side: CGFloat = 32
+}
+
+/// Controls come in two heights: regular (36) and small (28).
+enum SomewhereControlSize: Sendable, CaseIterable {
+    case regular, small
+
+    var verticalPadding: CGFloat {
+        switch self {
+        case .regular: SomewhereSpacing.s2
+        case .small: SomewhereSpacing.s1
+        }
+    }
+
+    var horizontalPadding: CGFloat {
+        switch self {
+        case .regular: SomewhereSpacing.s4
+        case .small: SomewhereSpacing.s3
+        }
+    }
+
+    var textStyle: SomewhereTextStyle { .sm }
+
+    var height: CGFloat { textStyle.leading + verticalPadding * 2 }
+
+    var iconSize: CGFloat { SomewhereIconSize.regular }
+}

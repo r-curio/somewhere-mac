@@ -1,5 +1,5 @@
 // Copy this file to Config/Local.xcconfig (it is git-ignored) to sign your local Debug
-// builds with a real certificate. macOS then recognises Nen across rebuilds, so the
+// builds with a real certificate. macOS then recognises Somewhere across rebuilds, so the
 // Screen Recording and notification permissions you grant stay granted.
 //
 // Use a code-signing identity from your keychain (`security find-identity -v -p codesigning`

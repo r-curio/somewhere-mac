@@ -1,4 +1,4 @@
-import { SaveError } from "./nen.js";
+import { SaveError } from "./somewhere.js";
 
 /** The image that was clicked, at the largest size the page offers, and what to call it. */
 export async function loadImage(tabId, { imageURL, frameId, pageURL }) {
@@ -70,7 +70,7 @@ export async function openFile(url, pageURL) {
 // MARK: - Referrer
 
 // Many image sites only answer when the request says which site the image is on, as the page's own
-// requests do. A short-lived rule adds that to Nen's request, and to no one else's.
+// requests do. A short-lived rule adds that to Somewhere's request, and to no one else's.
 
 /** Rules left behind if Chrome stopped the extension during a download. */
 const cleared = chrome.declarativeNetRequest

@@ -1,6 +1,18 @@
-# Nen
+# Somewhere
 
-A calm Mac library for visual inspiration. Save images, screenshots, GIFs, videos, PDFs, links, quotes and notes with one shortcut. AI that runs on your Mac sorts them into Spaces. Pay once.
+<img src="design/logo/somewhere-mark.svg" alt="Wisp, the little ghost with a red bookmark" width="96">
+
+**Save to Somewhere** collects images, screenshots, GIFs, videos, PDFs, links, quotes, notes and colours in a visual library on your Mac. Right-click a post in Chrome or use a Mac shortcut. New saves go to **Unsorted** until you file them in Spaces.
+
+Meet [Wisp](design/logo/README.md), the little ghost holding a red bookmark. [Watch a save](design/mascots/somewhere-loading.mp4) to see the loading ring give way to Wisp when your item lands.
+
+## Upgrading from Nen
+
+1. Quit Nen and open Somewhere once. Your library, preferences and shortcuts stay in place. The app keeps its bundle ID and the [existing library location](docs/library-format.md#where-the-library-lives).
+2. Reload the unpacked extension in `chrome://extensions` and refresh any open tabs. Opening Somewhere registers its new executable with the same Chrome native host.
+3. If you use MCP, replace the old server command with the one in **Settings → AI**. You can keep your existing server entry.
+
+For an existing checkout, update the Git remote with `git remote set-url origin git@github.com:r-curio/somewhere-mac.git`. Regenerate the Xcode project and open the new scheme below.
 
 ## Build locally
 
@@ -9,15 +21,15 @@ You need macOS 14 or later, Xcode 26 or later and [XcodeGen](https://github.com/
 ```sh
 brew install xcodegen
 xcodegen generate
-open Nen.xcodeproj
+open Somewhere.xcodeproj
 ```
 
-Run the `Nen` scheme. Nen opens its library window and shows in the Dock, with an icon in the menu bar for quick saves.
+Run the `Somewhere` scheme. Somewhere opens its library window and shows in the Dock, with an icon in the menu bar for quick saves.
 
 To build and run the tests from the command line:
 
 ```sh
-xcodebuild test -project Nen.xcodeproj -scheme Nen -destination 'platform=macOS'
+xcodebuild test -project Somewhere.xcodeproj -scheme Somewhere -destination 'platform=macOS'
 ```
 
 Run `xcodegen generate` again after pulling changes that add, move or remove files, or that change `project.yml`.
@@ -31,38 +43,33 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 ### Requirements at runtime
 
-Nen runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
+Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
 
 ### MCP server
 
-Nen can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Nen.app/Contents/MacOS/Nen mcp` and talks to it over stdin and stdout. The code is in `Nen/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.
+Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.
 
-Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
+Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app does.
 
 ### Chrome extension
 
 `extension/` is plain JavaScript with nothing to build. To try it:
 
-1. Build and open Nen once. At every launch it tells Chrome where it is, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.rcurio.nen.json`. The last copy of Nen opened is the one Chrome uses.
+1. Build and open Somewhere once. At every launch it tells Chrome where it is, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.rcurio.nen.json`. The last copy of Somewhere opened is the one Chrome uses.
 2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
-3. Click the Nen button or press ⌘⇧S to save the page, or what is selected on it. Right-click an image, video, link or selected words and choose **Save to Nen** to save just that. A selected hex code, such as `#A4502B`, is saved as a colour. Posts on X, Reddit, Bluesky and Hacker News, and open posts on Instagram, Threads and LinkedIn, are saved with their author, words, date and photos or video. A post that can't be read is saved as a link. Right-click the Nen button to screenshot an area, what's on screen or the whole page, to choose from every image on the page, or to pick a colour off it.
+3. Click the Somewhere button or press ⌘⇧S to save the page, or what is selected on it. Right-click an image, video, link or selected words and choose **Save to Somewhere** to save just that. A selected hex code, such as `#A4502B`, is saved as a colour. Posts on X, Reddit, Bluesky and Hacker News, and open posts on Instagram, Threads and LinkedIn, are saved with their author, words, date and photos or video. A post that can't be read is saved as a link. Right-click the Somewhere button to screenshot an area, what's on screen or the whole page, to choose from every image on the page, or to pick a colour off it.
 
-A page is saved as a link with its picture: the video's from YouTube, Vimeo, TikTok and Loom, else the one it shares, else a screenshot of what is on screen. A link to a page that isn't open is read by Nen itself. Videos are saved whole, whatever their size, unless the site streams them in pieces, when the page is saved instead. Pages Chrome keeps extensions out of, like PDFs and the Chrome Web Store, show how the save went on the Nen button.
+A page is saved as a link with its picture: the video's from YouTube, Vimeo, TikTok and Loom, else the one it shares, else a screenshot of what is on screen. A link to a page that isn't open is read by Somewhere itself. Videos are saved whole, whatever their size, unless the site streams them in pieces, when the page is saved instead. Pages Chrome keeps extensions out of, like PDFs and the Chrome Web Store, show how the save went on the Somewhere button.
 
-To keep a YouTube video for offline playback, right-click a YouTube video page or a link to a video and choose **Save YouTube video to Nen**. The first time, install the local download tools with `brew install yt-dlp ffmpeg deno`. Nen saves a finished MP4 with the YouTube source URL in Unsorted. This action takes one video at a time. The regular **Save to Nen** action saves a bookmark.
+To keep a YouTube video for offline playback, right-click a YouTube video page or a link to a video and choose **Save YouTube video to Somewhere**. The first time, install the local download tools with `brew install yt-dlp ffmpeg deno`. Somewhere saves a finished MP4 with the YouTube source URL in Unsorted. This action takes one video at a time. The regular **Save to Somewhere** action saves a bookmark.
 
-Chrome starts Nen itself for each save (native messaging), so Nen doesn't have to be open and there is no server. The code is in `Nen/Browser/`; `BrowserSession` lists the messages. Only the extension whose id is in `BrowserConnection` can connect. The id follows from `key` in `extension/manifest.json`, so when the Chrome Web Store gives the published extension its own key, update both.
+Chrome starts Somewhere itself for each save (native messaging), so Somewhere doesn't have to be open and there is no server. The code is in `Somewhere/Browser/`; `BrowserSession` lists the messages. Only the extension whose id is in `BrowserConnection` can connect. The id follows from `key` in `extension/manifest.json`, so when the Chrome Web Store gives the published extension its own key, update both.
 
 ## Repo layout
 
-- `Nen/`: the app
-- `extension/`: the Chrome extension
-- `NenTests/`: unit tests
-- `project.yml`: XcodeGen project definition
-
-- `spec/Nen v1 spec.md`: what v1 does
-- `design/`: design rules and redesign explorations
-- `reports/`: competitor research (Eagle, Resurf, mymind), the idea council and naming research
-- `research_notes/`: naming research notes
-
-Work on v1 is tracked in the [issues](../../issues) under the **v1** milestone.
+- [Somewhere](Somewhere/) contains the Mac app and [SomewhereTests](SomewhereTests/) contains its tests.
+- [Chrome extension](extension/) runs directly from source.
+- [Project definition](project.yml) generates the Xcode project and scheme.
+- [Product spec](spec/Somewhere%20v1%20spec.md) describes the v1 plan. The [issues](../../issues) track progress.
+- [Design rules](design/design-rules.md), [brand assets](design/logo/) and [mascot explorations](design/mascots/) document the visual identity.
+- [Reports](reports/) and [naming research](research_notes/) retain the names used when they were written.

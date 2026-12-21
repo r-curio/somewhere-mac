@@ -24,7 +24,7 @@ export async function readPost(pageURL, tabId) {
       post = await reader(host, url, tabId);
     } catch (error) {
       // Refused or changed. The open page may still say enough.
-      console.warn("Nen could not ask for the post", error);
+      console.warn("Somewhere could not ask for the post", error);
       post = null;
     }
     if (post !== undefined) break;

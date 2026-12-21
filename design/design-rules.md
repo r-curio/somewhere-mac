@@ -1,8 +1,14 @@
-# Nen design rules
+# Somewhere design rules
 
 The interface should explain itself. If a screen needs a caption to be understood, fix the screen, not the caption.
 
 Tokens live in the Paper files "Nen · Midnight" and "Nen · Design exploration"; where they differ, "Nen · Midnight" wins. Use them for every value. Don't type raw hex codes or pixel sizes.
+
+## Somewhere and Wisp
+
+Use **Somewhere** for the product and **Save to Somewhere** for the action. [Wisp](logo/README.md) holds a vermilion bookmark with a V-shaped notch. Use the full-colour artwork for the app icon and the template silhouette in the menu bar and sidebar.
+
+On a new save, Wisp dips, blinks and lifts the bookmark once. A burst of saves shares a gesture. In Chrome the ink ring turns while saving, then gives way to Wisp on success. Skip the celebration for duplicates, errors and Reduce Motion. The [motion reference](mascots/somewhere-loading.mp4) enlarges the icon above the real card for clarity.
 
 ## Agreed rules
 
@@ -16,7 +22,7 @@ Tokens live in the Paper files "Nen · Midnight" and "Nen · Design exploration"
 ## Proposed rules (follow these unless the user says otherwise)
 
 5. **No all-caps tracked labels.** Use sentence case everywhere. Label text uses the sans font at normal tracking.
-6. **One accent, one job.** `--color-accent` (vermilion, the sun in the logo) means only "unread / unsorted". It's a small dot, never text and never a large fill. Errors and delete warnings never rely on it: they use words and the standard macOS alerts. `--color-marker` (highlighter yellow) is likewise kept for one job: the band behind each line of a saved highlight.
+6. **One accent, one job.** Outside Wisp’s artwork, `--color-accent` (vermilion) means only "unread / unsorted". It's a small dot, never text and never a large fill. Errors and delete warnings never rely on it: they use words and the standard macOS alerts. `--color-marker` (highlighter yellow) is likewise kept for one job: the band behind each line of a saved highlight.
 7. **The display font only for big moments.** `--font-display` (Zen Old Mincho) is for headlines, empty states and onboarding. All interface text uses `--font-sans` (Inter).
 8. **Grey second line only on display headlines.** `--color-text-subtle` is for the second line of a big headline. Small text uses `--color-text` or `--color-text-muted`, so it stays readable.
 9. **Content first.** Saved items carry the colour and personality. The interface around them stays quiet: a light sheet, warm paper, hairline borders, no shadows. The window wears one theme colour (Midnight, Denim, Aizome, Sumi or Sakura) and the content sits on `--color-sheet`, set 8px into it, the same in every theme. `--color-surface` is note cards, tag chips and hovered controls. Indigo (`--color-brand`) marks only view titles, icons on the sheet, focus and selection, in every theme. Solid fills (the one primary action, switches that are on) take the theme's colour. Reading text stays `--color-text`. The one exception: windows that float over other apps (the quick-note panel, the Screen Recording panel) keep the standard macOS window shadow, so they read as above the app beneath. They get no border. Save confirmations and errors use macOS notifications, never a custom toast. The exception is Chrome, where the extension's save card confirms the save on the page itself, floats with a shadow, and takes a tag or a note.
@@ -24,6 +30,10 @@ Tokens live in the Paper files "Nen · Midnight" and "Nen · Design exploration"
 11. **One shape per job.** Anything you can click (buttons, search, sidebar rows, tag chips, pickers, icon buttons) uses `--radius-sm`. Containers (cards, sheets, the selection bar, saved images, text boxes, app icons) use `--radius-md`. The library sheet set into the window uses `--radius-lg`. Only status marks (the unread dot, selection checks, the AI badge) are fully round. Controls come in two heights: regular (36px: `--spacing-2` × `--spacing-4` padding, `--text-sm`) and small (28px: `--spacing-1` × `--spacing-3`). Buttons have a 1px `--color-border-strong` outline, tag values have a `--color-surface` fill, and a theme-coloured fill is kept for the one primary action on screen.
 13. **Origami in the sidebar, MingCute everywhere else.** Sidebar places, Spaces and the pages of Settings use our own filled Origami set: flat shapes with straight edges, split by thin fold lines. Change or add one in `design/sidebar-icons/draw.js`, never by editing the SVG, and check that it reads at 20px before using it. Leave the folds out when they break the shape apart at that size. Every other icon in our own windows, such as buttons and toolbars, comes from the outline version of [MingCute](https://github.com/mingcute-design/mingcute-icons) (`add-line`, `sidebar-left-line`, Apache 2.0), or its solid version for a button that is on (`star-fill`) and marks on a card. Don't mix in a third set. A Space can have its own icon and colour, with a folder as the default. Never red, which means unsorted.
 
-## Logo
+## Somewhere and Wisp
 
-The logo is four tiles forming a lowercase "n", with a vermilion sun as the last tile. The files are in `design/logo/`. In the app it appears as the app icon and the menu bar icon (one colour, so macOS can tint it). In Chrome it marks the extension's save card once a save is done, in full colour with no background. Don't add it anywhere else, recolour it or animate it.
+Wisp is the indigo ghost who marks the spot with a vermilion bookmark. The full-colour mark appears in the Dock, the About header, the first-save illustration and Chrome. The menu bar and sidebar use a single-colour silhouette. The sidebar stamp gives way to the user's Spaces when the window is short.
+
+Use **Save to Somewhere** for the Chrome action and **Saved to Somewhere** for confirmation. Keep the display name in title case. See the [logo assets](logo/) for the light and dark variants.
+
+After a successful save, Wisp blinks, hops and raises the bookmark once. On Mac the menu bar icon and visible sidebar stamp move together, even when notification banners are off. Chrome plays the gesture on the save card with a small glint. A batch gets one gesture. Keep Wisp still for duplicates, errors and Reduce Motion.

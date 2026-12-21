@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path");
 const init = require("canvaskit-wasm");
 
-const CATALOG = path.join(__dirname, "../../Nen/Resources/Assets.xcassets/Origami");
+const CATALOG = path.join(__dirname, "../../Somewhere/Resources/Assets.xcassets/Origami");
 
 // --- Shapes, all on a 24 grid ---
 const f = (v) => +v.toFixed(3);

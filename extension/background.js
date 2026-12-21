@@ -1,8 +1,8 @@
-import { ask } from "./nen.js";
+import { ask } from "./somewhere.js";
 import { canSave, hexColour, prepare, screenshot } from "./page.js";
 import { area, fullPage, visible } from "./shots.js";
 
-const MENU_ID = "save-to-nen";
+const MENU_ID = "save-to-somewhere";
 const YOUTUBE_PAGE = "save-youtube-page";
 const YOUTUBE_LINK = "save-youtube-link";
 const YOUTUBE_VIDEOS = ["*://*.youtube.com/watch*", "*://*.youtube.com/shorts/*", "*://*.youtube.com/live/*", "*://youtu.be/*"];
@@ -16,10 +16,10 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_ID,
-      title: "Save to Nen",
+      title: "Save to Somewhere",
       contexts: ["page", "frame", "selection", "link", "image", "video"],
     });
-    const title = "Save YouTube video to Nen";
+    const title = "Save YouTube video to Somewhere";
     chrome.contextMenus.create({ id: YOUTUBE_PAGE, title, contexts: ["page", "video"], documentUrlPatterns: YOUTUBE_VIDEOS });
     chrome.contextMenus.create({ id: YOUTUBE_LINK, title, contexts: ["link"], targetUrlPatterns: YOUTUBE_VIDEOS });
     // The saves that need a choice first, on the toolbar button's own menu.
@@ -74,7 +74,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id === undefined) return;
   if (!canSave(tab.url)) {
-    void badge(tab.id, "failed", "Nen can’t save this page");
+    void badge(tab.id, "failed", "Somewhere can’t save this page");
     return;
   }
   void save(tab.id, { what: "page", pageURL: tab.url, pageTitle: tab.title ?? "", frameId: 0, useSelection: true });
@@ -84,7 +84,7 @@ async function useTool(tool, tab) {
   const tabId = tab.id;
   const request = { pageURL: tab.url ?? "", pageTitle: tab.title ?? "", frameId: 0 };
   if (!canSave(tab.url)) {
-    void badge(tabId, "failed", "Nen can’t save this page");
+    void badge(tabId, "failed", "Somewhere can’t save this page");
     return;
   }
   try {
@@ -110,7 +110,7 @@ async function useTool(tool, tab) {
     }
     return saveImages(tabId, request, answer);
   } catch (error) {
-    console.warn("Nen could not save", error);
+    console.warn("Somewhere could not save", error);
     await show(tabId, { id: crypto.randomUUID(), state: "failed", reason: error.reason, what: { images: "image", colour: "colour" }[tool] ?? "screenshot" });
   }
 
@@ -120,7 +120,7 @@ async function useTool(tool, tab) {
       await chrome.scripting.executeScript({ target: { tabId }, files: ["tools.js"] });
     } catch {
       // A page Chrome keeps extensions out of.
-      void badge(tabId, "failed", "Nen can’t do that on this page");
+      void badge(tabId, "failed", "Somewhere can’t do that on this page");
       return null;
     }
     const awake = stayAwake();
@@ -137,6 +137,7 @@ async function saveImages(tabId, request, urls) {
   const id = crypto.randomUUID();
   const count = urls.length;
   let saved = 0;
+  let hasNewSaves = false;
   let isShown = false;
   const slow = setTimeout(() => {
     isShown = true;
@@ -146,17 +147,18 @@ async function saveImages(tabId, request, urls) {
   for (const url of urls) {
     try {
       const prepared = await prepare(tabId, { ...request, what: "image", url });
-      await ask(prepared.message, prepared.files);
+      const reply = await ask(prepared.message, prepared.files);
+      if (reply.type === "saved") hasNewSaves = true;
       saved += 1;
       // The card counts them as they go.
       if (isShown) await show(tabId, { id, state: "saving", count, saved });
     } catch (error) {
-      console.warn("Nen could not save", url.slice(0, 200), error);
+      console.warn("Somewhere could not save", url.slice(0, 200), error);
     }
   }
   clearTimeout(slow);
   clearInterval(awake);
-  await show(tabId, { id, state: "batch", saved, failed: urls.length - saved });
+  await show(tabId, { id, state: "batch", saved, hasNewSaves, failed: urls.length - saved });
 }
 
 async function save(tabId, request, id = crypto.randomUUID(), preparing = () => prepare(tabId, request)) {
@@ -172,7 +174,7 @@ async function save(tabId, request, id = crypto.randomUUID(), preparing = () => 
     const { type, ...reply } = await ask(prepared.message, files);
     card = { ...reply, itemID: reply.id, state: type };
   } catch (error) {
-    console.warn("Nen could not save", error);
+    console.warn("Somewhere could not save", error);
     card = { state: "failed", reason: error.reason };
   } finally {
     for (const file of files) await file.finish?.();
@@ -191,7 +193,7 @@ function stayAwake() {
 // card says the save failed instead of waiting for ever.
 chrome.runtime.onConnect.addListener(() => {});
 
-/** The card is added only when there is something to show, so Nen runs on no page until it is used. */
+/** The card is added only when there is something to show, so Somewhere runs on no page until it is used. */
 async function show(tabId, card) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ["card.js"] });
@@ -203,8 +205,8 @@ async function show(tabId, card) {
 }
 
 const BADGES = {
-  saved: ["✓", "Saved to Nen"],
-  duplicate: ["✓", "Already in Nen"],
+  saved: ["✓", "Saved to Somewhere"],
+  duplicate: ["✓", "Already in Somewhere"],
   failed: ["!", "Couldn’t save this page"],
 };
 
@@ -217,14 +219,14 @@ async function badge(tabId, state, title) {
     await chrome.action.setTitle({ tabId, title: title ?? words });
     setTimeout(() => {
       chrome.action.setBadgeText({ tabId, text: "" }).catch(() => {});
-      chrome.action.setTitle({ tabId, title: "Save to Nen" }).catch(() => {});
+      chrome.action.setTitle({ tabId, title: "Save to Somewhere" }).catch(() => {});
     }, BADGE_FOR);
   } catch {
     // The tab was closed.
   }
 }
 
-// From the card. Only these messages reach Nen, whatever else is sent.
+// From the card. Only these messages reach Somewhere, whatever else is sent.
 const EDITS = new Set(["tags", "addTag", "removeTag", "note"]);
 
 /** One at a time for each item, so each starts from what the one before left. Kept here rather than in
