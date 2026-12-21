@@ -9,6 +9,8 @@ final class StatusItemController: NSObject {
     static let shared = StatusItemController()
 
     private var statusItem: NSStatusItem?
+    private var menu: NSMenu?
+    private var isMenuOpen = false
     private var actions: AppActions { .shared }
     private(set) var savePose: WispPose?
     private var animation: Task<Void, Never>?
@@ -33,8 +35,39 @@ final class StatusItemController: NSObject {
             dropView.autoresizingMask = [.width, .height]
             button.addSubview(dropView)
         }
-        item.menu = makeMenu()
+        // The menu isn't set on the item, because macOS would open it by itself, out of sight
+        // over a full-screen app. See `openMenu`.
+        item.button?.target = self
+        item.button?.action = #selector(openMenu)
+        menu = makeMenu()
         statusItem = item
+    }
+
+    /// Opens the menu under the icon.
+    ///
+    /// On macOS 27 a menu opened by an app with a Dock icon stays hidden while another app is
+    /// full screen, and changing the menu window's collection behaviour doesn't help. Menu bar
+    /// apps aren't affected, so Somewhere is one for as long as its menu is open.
+    @objc private func openMenu() {
+        guard !isMenuOpen, let menu, let button, let window = button.window else { return }
+        isMenuOpen = true
+        // The window is as tall as the menu bar, and macOS moves it to the display that was clicked.
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let corner = NSPoint(x: icon.minX, y: window.frame.minY)
+        let hidesFromDock = !NSApp.isActive && NSApp.activationPolicy() == .regular
+        Task {
+            if hidesFromDock {
+                NSApp.setActivationPolicy(.accessory)
+                // The menu stays hidden if it opens before the window server has caught up.
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+            button.highlight(true)
+            // Returns once the menu has closed.
+            menu.popUp(positioning: nil, at: corner, in: nil)
+            button.highlight(false)
+            if hidesFromDock { NSApp.setActivationPolicy(.regular) }
+            isMenuOpen = false
+        }
     }
 
     /// The menu bar button, once installed.
@@ -69,6 +102,7 @@ final class StatusItemController: NSObject {
         savePose = nil
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
         statusItem = nil
+        menu = nil
     }
 
     private func makeMenu() -> NSMenu {
