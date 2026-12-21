@@ -45,7 +45,12 @@ struct EmptySceneView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            guard !isSettled else { return }
+            guard !isSettled else {
+                // Nothing is left to arrive, should Reduce Motion be turned off while this is showing.
+                isShown = true
+                arrived = scene.pieces.count
+                return
+            }
             isShown = true
             let (wait, gap) = scene.kind.arrival
             do {
