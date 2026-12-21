@@ -8,9 +8,12 @@ final class WindowButtonPlacement {
     private weak var window: NSWindow?
     private nonisolated(unsafe) var observers: [NSObjectProtocol] = []
     private var isPlacing = false
+    /// The first button's left edge, which moves as the sidebar folds.
+    var leading: CGFloat { didSet { if leading != oldValue { place() } } }
 
-    init(window: NSWindow) {
+    init(window: NSWindow, leading: CGFloat = LibraryMetrics.windowButtonsLeading) {
         self.window = window
+        self.leading = leading
         let center = NotificationCenter.default
         let again: @Sendable (Notification) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.place() } }
         for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] {
@@ -41,7 +44,7 @@ final class WindowButtonPlacement {
         container.frame = NSRect(x: 0, y: window.frame.height - height, width: window.frame.width, height: height)
         for (index, kind) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
             guard let button = window.standardWindowButton(kind) else { continue }
-            let centre = LibraryMetrics.windowButtonsLeading + SomewhereSpacing.s3 / 2 + LibraryMetrics.windowButtonStep * CGFloat(index)
+            let centre = leading + SomewhereSpacing.s3 / 2 + LibraryMetrics.windowButtonStep * CGFloat(index)
             button.setFrameOrigin(NSPoint(x: centre - button.frame.width / 2, y: (bar.frame.height - button.frame.height) / 2))
         }
     }

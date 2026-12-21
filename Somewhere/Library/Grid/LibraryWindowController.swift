@@ -2,7 +2,7 @@ import AppKit
 import os
 import SwiftUI
 
-/// Opens the library window for "Open library" and "Settings…", and keeps
+/// Opens the library window for "Open library" and "Settings", and keeps
 /// the grid current by watching the library folder while the window is open.
 @MainActor
 final class LibraryWindowController: NSObject, NSWindowDelegate {
@@ -15,6 +15,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var keys: LibraryKeyMonitor?
     private var isFollowingTheme = false
     private var buttons: WindowButtonPlacement?
+    /// Kept here too, as the library can ask for it before the buttons are placed.
+    private var buttonsLeading = LibraryMetrics.windowButtonsLeading { didSet { buttons?.leading = buttonsLeading } }
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
 
@@ -93,7 +95,9 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         // The library is the main window, so it can take the whole screen.
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.minSize = NSSize(width: LibraryMetrics.chromeWidth + SomewhereContainer.sm, height: SomewhereContainer.sm)
-        window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState())
+        window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState()) { [weak self] in
+            self?.buttonsLeading = $0
+        }
         window.setFrameAutosaveName("NenLibrary")
         if !window.setFrameUsingName("NenLibrary") {
             window.center()
@@ -109,7 +113,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
             isFollowingTheme = true
             followTheme()
         }
-        buttons = WindowButtonPlacement(window: window)
+        buttons = WindowButtonPlacement(window: window, leading: buttonsLeading)
         self.watcher = watcher
         self.palettes = palettes
         keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }

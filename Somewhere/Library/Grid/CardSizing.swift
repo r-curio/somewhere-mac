@@ -15,11 +15,16 @@ enum LibraryMetrics {
     static let windowButtonsLeading = sheetInset + SomewhereSpacing.s4
     static let windowButtonsCentre = sheetInset + titleBarInset + titleBarHeight / 2
     static let windowButtonStep: CGFloat = 20
-    /// With the sidebar hidden, its buttons sit on the sheet, right of the window buttons.
-    static let sheetActionsLeading = windowButtonsLeading + windowButtonStep * 3 + SomewhereSpacing.s3 - sheetInset
-    static let sheetActionsWidth = SomewhereGroupSize.onSheet.width * 3 + rowGap * 4
+    /// The folded sidebar: a strip as wide as the window buttons, with an icon for each row.
+    static let foldedSidebarWidth = SomewhereSpacing.s8
+    static let foldedRowInset = SomewhereSpacing.s1 + rowGap
+    static let foldedIconShift = rowGap
+    static let foldedWindowButtonsLeading = sheetInset + rowGap
+    static let foldedDividerWidth = SomewhereSpacing.s5
+    /// Its buttons then sit at the start of the toolbar.
+    static let sheetActionsWidth = SomewhereGroupSize.onSheet.width * 2 + rowGap * 3
     /// How far the toolbar moves over to clear them.
-    static let sheetActionsClearance = sheetActionsLeading + sheetActionsWidth + SomewhereSpacing.s3
+    static let sheetActionsClearance = contentPadding + sheetActionsWidth + SomewhereSpacing.s3
     /// The card size slider. Columns are at least this wide; the grid fits as many as the window allows.
     static let cardSizes = SomewhereSpacing.s9 * 1.5...SomewhereSpacing.s9 * 4.5
     static let defaultCardSize = SomewhereSpacing.s9 * 2.85
@@ -102,8 +107,8 @@ enum CardContent: Equatable {
     case note(String)
     /// A hex code, such as "#A4502B".
     case colour(String)
-    /// Its first photo alone when it has one; otherwise its words, then who posted it and where. `photos` counts them all.
-    case post(text: String, author: String, site: String?, aspectRatio: CGFloat?, photos: Int)
+    /// Its first photo alone when it has one; otherwise its words, then who posted it and where.
+    case post(text: String, author: String, site: String?, aspectRatio: CGFloat?)
 
     init(item: Item, aspectRatio: CGFloat?) {
         switch item.type {
@@ -135,8 +140,7 @@ enum CardContent: Equatable {
             self = .colour(item.text ?? item.palette.first ?? "")
         case .post:
             let author = item.title.isEmpty ? (item.post?.handle ?? item.source.site ?? "") : item.title
-            let files = (item.originalFilename == nil ? 0 : 1) + (item.extraFilenames?.count ?? 0)
-            self = .post(text: Self.words(of: item, orTitle: false), author: author, site: item.post?.site, aspectRatio: aspectRatio, photos: files)
+            self = .post(text: Self.words(of: item, orTitle: false), author: author, site: item.post?.site, aspectRatio: aspectRatio)
         }
     }
 
@@ -147,7 +151,7 @@ enum CardContent: Equatable {
         case .link(let title, let host, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
         case .highlight(let text, _), .note(let text), .colour(let text): text
         case .quote(let text, let speaker): ([text] + [speaker].compactMap { $0 }).joined(separator: ", ")
-        case .post(let text, let author, let site, _, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
+        case .post(let text, let author, let site, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
         }
     }
 
@@ -200,9 +204,9 @@ enum CardSizing {
             return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .colour:
             return pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width)
-        case .post(_, _, _, let ratio?, _):
+        case .post(_, _, _, let ratio?):
             return pictureHeight(aspectRatio: ratio, width: width)
-        case .post(let text, _, _, nil, _):
+        case .post(let text, _, _, nil):
             var height = padding * 2 + SomewhereTextStyle.sm.height(lines: 1)
             if !text.isEmpty { height += textHeight(text, style: .base, width: textWidth, lineLimit: LibraryMetrics.postLineLimit) + SomewhereSpacing.s2 }
             return height

@@ -140,9 +140,32 @@ extension LibraryModel {
         }
     }
 
-    /// Removes the Space. Its items stay in the library, and the Spaces inside it move up a level.
+    /// Removes the Space and the ones inside it. Their items stay in the library.
     func deleteSpace(_ id: UUID) {
         perform { $0.spaces = SpaceTree.removing(id, from: $0.spaces) } write: { try $0.delete(spaceID: id) }
+    }
+
+    // MARK: - The sidebar
+
+    /// Opens a place chosen by hand, which is where clearing the search should stay.
+    func choose(_ section: LibrarySection) {
+        endTextEditing()
+        self.section = section
+        sectionBeforeSearch = nil
+        // Chosen by name while its parent is collapsed, it still needs a row.
+        if case .space(let id) = section, let parent = spaces.first(where: { $0.id == id })?.parentID { setCollapsed(parent, false) }
+    }
+
+    /// The number beside a place. None for the Trash.
+    func count(for section: LibrarySection) -> Int {
+        switch section {
+        case .inbox: inboxCount
+        case .all: items.count
+        case .favorites: favoriteCount
+        case .tags: tagCounts.count
+        case .space(let id): spaceCounts[id] ?? 0
+        case .trash, .tag: 0
+        }
     }
 
     // MARK: - Collapsing

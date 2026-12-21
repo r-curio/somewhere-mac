@@ -123,15 +123,9 @@ final class StatusItemController: NSObject {
         screenshot.setShortcut(for: SomewhereShortcut.screenshot.name)
         menu.addItem(screenshot)
 
-        menu.addItem(ActionMenuItem(String(localized: "Settings…"), keyEquivalent: ",") { [actions] in
+        menu.addItem(ActionMenuItem(String(localized: "Settings"), keyEquivalent: ",") { [actions] in
             actions.perform(.openSettings)
         })
-
-        #if DEBUG
-        menu.addItem(ActionMenuItem("Design gallery") {
-            DesignGalleryWindow.show()
-        })
-        #endif
 
         menu.addItem(ActionMenuItem(String(localized: "Quit Somewhere"), keyEquivalent: "q") {
             NSApplication.shared.terminate(nil)

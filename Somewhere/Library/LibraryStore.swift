@@ -375,26 +375,22 @@ struct LibraryStore: Sendable {
         return try write(updated)
     }
 
-    /// Moves the Spaces inside it up a level, into its place, then removes the Space's file.
+    /// Removes the Space's file, and those of the Spaces inside it.
     /// Items keep the old id in `spaceIDs` and readers ignore ids with no Space file. Rewriting
     /// every member's sidecar would touch many files at once, and could drop membership on a Mac
     /// where the Space file simply hasn't synced yet.
-    func delete(spaceID: UUID) throws {
+    func delete(spaceID: UUID, now: Date = .now) throws {
         let url = spaceURL(for: spaceID)
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.spaceNotFound(spaceID)
         }
-        try releaseSpaces(inside: spaceID)
-        try FileManager.default.removeItem(at: url)
-    }
-
-    private func releaseSpaces(inside id: UUID, now: Date = .now) throws {
         let spaces = try allSpaces()
-        let inside = SpaceTree.children(of: id, in: spaces)
-        guard !inside.isEmpty else { return }
         try settleParents(of: spaces, now: now)
-        for child in inside { try editSpace(child.id, now: now) { $0.parentID = nil } }
-        try number(SpaceTree.children(of: nil, in: SpaceTree.removing(id, from: spaces)), now: now)
+        // The Space itself goes last, so a delete that stops halfway can be tried again.
+        for child in SpaceTree.children(of: spaceID, in: spaces) {
+            try FileManager.default.removeItem(at: spaceURL(for: child.id))
+        }
+        try FileManager.default.removeItem(at: url)
     }
 
     // MARK: - Files

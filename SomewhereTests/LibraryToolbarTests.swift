@@ -96,9 +96,9 @@ struct ToolbarFitTests {
 
     /// Adds up every control, the gaps and the least room for the title.
     @Test func neverNeedsMoreThanThereIs() {
-        // The smallest sheet, with the sidebar and then with its buttons over the toolbar instead.
+        // The smallest sheet, with the sidebar open and then folded, with its buttons in the toolbar.
         let beside = SomewhereContainer.sm - LibraryMetrics.contentPadding * 2
-        let hidden = SomewhereContainer.sm + LibraryMetrics.sidebarWidth + LibraryMetrics.sheetInset
+        let hidden = SomewhereContainer.sm + LibraryMetrics.sidebarWidth - LibraryMetrics.foldedSidebarWidth
             - LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding
         for width in stride(from: min(beside, hidden), through: 1400, by: 1) {
             let fit = ToolbarFit(width: width)

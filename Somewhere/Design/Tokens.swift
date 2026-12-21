@@ -50,8 +50,7 @@ enum SomewherePalette {
     static let brand = ColorToken(name: "brand", value: 0x12233C)
     /// Text and icons on `brand`, or on a theme's `fill` (the selection bar, the one primary action).
     static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
-    /// In the interface, vermilion means only "unsorted". A small bookmark, never text,
-    /// a large fill or an error.
+    /// Vermilion belongs to Wisp's bookmark. The interface never uses it, not even for errors.
     static let accent = ColorToken(name: "accent", value: 0xD8402A)
     /// The slider's track, and its filled part while it is off.
     static let track = ColorToken(name: "track", value: 0xCDD3DC)
@@ -137,12 +136,14 @@ enum SomewhereIconSize {
     static let nested: CGFloat = 18
     static let small: CGFloat = 14
     static let menuArrow: CGFloat = 16
-    /// The mark beside Unsorted's count.
-    static let bookmark = CGSize(width: 10, height: 15)
 }
 
 enum SomewhereMotion {
     static let quick = 0.15
+    /// The sidebar folding to icons and back.
+    static let fold = 0.25
+    /// The folded sidebar opening over the grid for a look.
+    static let peek = 0.2
 }
 
 enum SomewhereSliderSize {

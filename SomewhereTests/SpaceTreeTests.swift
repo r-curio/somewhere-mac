@@ -69,9 +69,9 @@ struct SpaceTreeTests {
         #expect(names(SpaceTree.moving(a2.id, into: a.id, at: 0, in: spaces)) == ["A", "- A2", "- A1", "B", "C"])
     }
 
-    @Test func removingASpaceLeavesTheOnesInsideInItsPlace() {
+    @Test func removingASpaceTakesTheOnesInsideWithIt() {
         let a = space("A", 0), b = space("B", 1), b1 = space("B1", 0, in: b), b2 = space("B2", 1, in: b), c = space("C", 2)
-        #expect(names(SpaceTree.removing(b.id, from: [a, b, b1, b2, c])) == ["A", "B1", "B2", "C"])
+        #expect(names(SpaceTree.removing(b.id, from: [a, b, b1, b2, c])) == ["A", "C"])
         #expect(names(SpaceTree.removing(b1.id, from: [a, b, b1, b2, c])) == ["A", "B", "- B2", "C"])
     }
 

@@ -172,7 +172,7 @@ struct NestedSpacesTests {
 
     // MARK: - Deleting
 
-    @Test func deletingASpaceKeepsItsSavesAndMovesTheOnesInsideUp() async throws {
+    @Test func deletingASpaceDeletesTheOnesInsideAndKeepsTheirSaves() async throws {
         let a = try store.createSpace(named: "A"), b = try store.createSpace(named: "B")
         try store.createSpace(named: "C")
         let one = try store.createSpace(named: "1"), two = try store.createSpace(named: "2")
@@ -184,15 +184,15 @@ struct NestedSpacesTests {
         ]
 
         try store.delete(spaceID: b.id)
-        #expect(try names() == ["A", "1", "2", "C"])
+        #expect(try names() == ["A", "C"])
         #expect(Set(try store.allItems().map(\.id)) == Set(saves.map(\.id)))
         #expect(try store.item(id: saves[1].id).spaceIDs == [one.id])
         #expect(try store.space(id: a.id).name == "A")
     }
 
     /// Deep's file names Middle, which another Mac put inside Top, so Deep shows at the top level.
-    /// Deleting Top frees Middle, and must not pull Deep into it.
-    @Test func deletingASpaceDoesNotNestAnother() throws {
+    /// Deleting Top deletes Middle, and must not take Deep with it.
+    @Test func deletingASpaceLeavesOnesShownOutsideIt() throws {
         let top = UUID(), middle = UUID(), deep = UUID(), waiting = UUID(), unsynced = UUID()
         try writeRaw(top, ["schemaVersion": 3, "name": "Top", "position": 0])
         try writeRaw(middle, ["schemaVersion": 3, "name": "Middle", "position": 0, "parentID": top.uuidString])
@@ -200,9 +200,31 @@ struct NestedSpacesTests {
         try writeRaw(waiting, ["schemaVersion": 3, "name": "Waiting", "position": 2, "parentID": unsynced.uuidString])
         #expect(try names() == ["Top", "- Middle", "Deep", "Waiting"])
         try store.delete(spaceID: top)
-        #expect(try names() == ["Middle", "Deep", "Waiting"])
+        #expect(try names() == ["Deep", "Waiting"])
         // Its parent may still be on its way from the other Mac.
         #expect(try store.space(id: waiting).parentID == unsynced)
+    }
+
+    @Test func deletingOneOfThreeInARingLeavesTheOthers() throws {
+        let a = UUID(), b = UUID(), c = UUID()
+        try writeRaw(a, ["schemaVersion": 3, "name": "A", "position": 0, "parentID": b.uuidString])
+        try writeRaw(b, ["schemaVersion": 3, "name": "B", "position": 1, "parentID": c.uuidString])
+        try writeRaw(c, ["schemaVersion": 3, "name": "C", "position": 2, "parentID": a.uuidString])
+        try store.delete(spaceID: a)
+        #expect(try names() == ["B", "C"])
+    }
+
+    @Test func deletingASpaceWhileInOneInsideItOpensAll() async throws {
+        let a = try store.createSpace(named: "A"), b = try store.createSpace(named: "B")
+        try store.moveSpace(id: b.id, into: a.id, to: 0)
+        let model = try model()
+        await model.reload()
+        model.section = .space(b.id)
+        model.deleteSpace(a.id)
+        #expect(model.section == .all)
+        #expect(model.spaces.isEmpty)
+        await model.finishEdits()
+        #expect(try store.allSpaces().isEmpty)
     }
 
     @Test func movingOneOfThreeInARingLeavesTheOthers() throws {

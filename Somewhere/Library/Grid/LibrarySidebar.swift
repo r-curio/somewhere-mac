@@ -1,37 +1,51 @@
 import SwiftUI
 
 /// The window buttons' strip, the places in the library, the Spaces, and Settings at the foot.
+/// Folded, it is a strip of the same icons, which opens while the pointer stays on it.
 struct LibrarySidebar: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let dropState: LibraryDropState
-    let hide: () -> Void
+    let editing: SpaceEditing
+    let isDocked: Bool
+    let setDocked: (Bool) -> Void
+    let show: () -> Void
+    let rename: (Space) -> Void
+
+    @Environment(\.sidebarFold) private var fold
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
             SomewhereButtonGroup(isOnWindow: true) {
                 NewCaptureButton()
-                SomewhereGroupButton(String(localized: "Hide sidebar"), icon: .sidebarLeftLine, action: hide)
+                SomewhereGroupButton(
+                    isDocked ? String(localized: "Hide sidebar") : String(localized: "Keep sidebar open"), icon: .sidebarLeftLine
+                ) { setDocked(!isDocked) }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .fixedSize()
+            .opacity(fold.names)
+            .disabled(fold.names == 0)
+            .accessibilityHidden(fold.isFolded)
+            .frame(minWidth: .zero, maxWidth: .infinity, alignment: .trailing)
             .frame(height: LibraryMetrics.titleBarHeight)
             .padding(.top, LibraryMetrics.titleBarInset)
             ScrollView {
                 VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
                     LibrarySidebarRow(
-                        model: model, section: .inbox, icon: .hauntedUnsorted, count: model.inboxCount,
-                        showsUnsortedMark: model.inboxCount > 0, dropState: dropState
+                        model: model, section: .inbox, icon: .hauntedUnsorted,
+                        emphasizesCount: model.inboxCount > 0, dropState: dropState, takesDrops: true
                     )
-                    LibrarySidebarRow(model: model, section: .all, icon: .hauntedAllSaves, count: model.items.count)
-                    LibrarySidebarRow(model: model, section: .favorites, icon: .hauntedFavorites, count: model.favoriteCount)
-                    LibrarySidebarRow(model: model, section: .tags, icon: .hauntedTags, count: model.tagCounts.count)
-                    LibrarySidebarRow(model: model, section: .trash, icon: .hauntedTrash)
+                    LibrarySidebarRow(model: model, section: .all, icon: .hauntedAllSaves, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .favorites, icon: .hauntedFavorites, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .tags, icon: .hauntedTags, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .trash, icon: .hauntedTrash, dropState: dropState)
                         .contextMenu {
-                            Button("Empty Trash…") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
+                            Button("Empty Trash") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
                         }
                     Text("Spaces")
                         .modifier(SpacesHeading())
-                    SpaceList(model: model, dropState: dropState)
+                    SpaceList(model: model, dropState: dropState, editing: editing, show: show, rename: rename)
                 }
+                .padding(.horizontal, fold.rowInset)
                 .padding(.top, SomewhereSpacing.s3 + LibraryMetrics.rowGap)
                 .padding(.bottom, SomewhereSpacing.s3)
             }
@@ -41,20 +55,19 @@ struct LibrarySidebar: View {
                 SomewhereSidebarRow(title: String(localized: "Settings"), leading: .icon(.hauntedSettings))
             }
             .buttonStyle(.plain)
+            .padding(.horizontal, fold.rowInset)
         }
     }
 }
 
-/// What the sidebar's buttons become while it is hidden: one group on the sheet, beside the
-/// window buttons. Settings joins them, because its row has gone.
-struct HiddenSidebarActions: View {
+/// What the sidebar's buttons become while it is folded: a group at the start of the toolbar.
+struct FoldedSidebarActions: View {
     let show: () -> Void
 
     var body: some View {
         SomewhereButtonGroup {
             SomewhereGroupButton(String(localized: "Show sidebar"), icon: .sidebarLeftLine, action: show)
             NewCaptureButton()
-            SomewhereGroupButton(String(localized: "Settings"), icon: .settings3Line) { AppActions.shared.perform(.openSettings) }
         }
     }
 }
@@ -68,14 +81,24 @@ private struct NewCaptureButton: View {
 }
 
 private struct SpacesHeading: ViewModifier {
+    @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
 
     func body(content: Content) -> some View {
         content
             .somewhereText(.xs.weight(.medium))
             .foregroundStyle(theme.onWindowMuted.color)
+            .fixedSize()
             .frame(height: SomewhereSpacing.s4)
             .padding(.horizontal, SomewhereSpacing.s3)
+            .opacity(fold.names)
+            .frame(minWidth: .zero, maxWidth: .infinity, alignment: .leading)
+            // A short line does the same job in the strip.
+            .overlay {
+                theme.onWindowMuted.color
+                    .frame(width: LibraryMetrics.foldedDividerWidth, height: SomewhereStroke.hairline)
+                    .opacity(fold.divider * SomewhereOpacity.muted)
+            }
             .padding(.top, SomewhereSpacing.s4 + SomewhereSpacing.s1)
             .padding(.bottom, SomewhereSpacing.s1 + LibraryMetrics.rowGap)
             .accessibilityAddTraits(.isHeader)
@@ -86,37 +109,37 @@ private struct LibrarySidebarRow: View {
     let model: LibraryModel
     let section: LibrarySection
     let icon: SomewhereIconName
-    var count = 0
-    var showsUnsortedMark = false
+    var emphasizesCount = false
     var isDropTarget = false
     var keyHint: String?
-    /// Given for rows that take drops.
-    var dropState: LibraryDropState?
+    let dropState: LibraryDropState
+    var takesDrops = false
     var iconColour: Color?
     var isNested = false
     var isExpanded: Bool?
+    /// The open Space is inside this one and has no row of its own.
+    var holdsOpenSpace = false
 
     /// An open tag is still in Tags.
     private var isSelected: Bool {
         if case .tag = model.section { return section == .tags }
-        return model.section == section
+        return model.section == section || holdsOpenSpace
     }
 
     var body: some View {
+        let count = model.count(for: section)
         Button {
-            endTextEditing()
-            model.section = section
-            // A place chosen by hand is where clearing the search should stay.
-            model.sectionBeforeSearch = nil
+            dropState.peek.clicked()
+            model.choose(section)
         } label: {
             SomewhereSidebarRow(
                 title: model.title(for: section),
                 leading: .icon(icon),
                 iconColour: iconColour,
                 count: count > 0 && keyHint == nil ? count : nil,
-                showsUnsortedMark: showsUnsortedMark,
+                emphasizesCount: emphasizesCount,
                 isSelected: isSelected,
-                isDropTarget: isDropTarget || dropState?.targetedRow == section,
+                isDropTarget: isDropTarget || dropState.targetedRow == section,
                 isNested: isNested,
                 isExpanded: isExpanded,
                 keyHint: keyHint
@@ -125,8 +148,10 @@ private struct LibrarySidebarRow: View {
         .buttonStyle(.plain)
         .accessibilityValue(keyHint == nil || count == 0 ? "" : count.formatted())
         // Reported so a drop on the row lands in this place.
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropState?.rowFrames[section] = $0 }
-        .onDisappear { dropState?.rowFrames[section] = nil }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            if takesDrops { dropState.rowFrames[section] = $0 }
+        }
+        .onDisappear { dropState.rowFrames[section] = nil }
     }
 }
 
@@ -137,6 +162,9 @@ private struct LibrarySidebarRow: View {
 private struct SpaceList: View {
     let model: LibraryModel
     let dropState: LibraryDropState
+    @Bindable var editing: SpaceEditing
+    let show: () -> Void
+    let rename: (Space) -> Void
 
     private struct Drag: Equatable {
         var space: UUID
@@ -148,11 +176,8 @@ private struct SpaceList: View {
         var target: SpaceDrag.Target?
     }
 
+    @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
-    @State private var isCreating = false
-    @State private var renaming: UUID?
-    @State private var deleting: Space?
-    @State private var pickingIcon: UUID?
     @State private var drag: Drag?
     /// Goes back to false even when macOS calls the drag off, which `onEnded` doesn't hear about.
     @GestureState private var isDragging = false
@@ -163,29 +188,32 @@ private struct SpaceList: View {
         VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
             ForEach(SpaceTree.children(of: nil, in: model.spaces)) { space in
                 let inside = SpaceTree.children(of: space.id, in: model.spaces)
-                row(space, isExpanded: inside.isEmpty ? nil : !model.collapsedSpaces.contains(space.id))
-                if !inside.isEmpty, !model.collapsedSpaces.contains(space.id) {
-                    VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
-                        ForEach(inside) { row($0) }
+                let isExpanded = !model.collapsedSpaces.contains(space.id)
+                // Together, so nothing is left of the Spaces inside once the sidebar is folded.
+                VStack(alignment: .leading, spacing: .zero) {
+                    row(space, isExpanded: inside.isEmpty ? nil : isExpanded)
+                    if !inside.isEmpty, isExpanded, !fold.isFolded {
+                        FoldedHeight(openness: fold.openness) { nested(inside) }
+                            // Only while folding: a row dragged out of here has to stay in sight.
+                            .clipShape(Rectangle().inset(by: fold.isOpen ? -LibraryMetrics.sidebarWidth * 100 : 0))
+                            .opacity(fold.names)
+                            // They go along with the Space they are in.
+                            .opacity(drag?.space == space.id ? SomewhereOpacity.muted : SomewhereOpacity.full)
+                            .zIndex(inside.contains { $0.id == drag?.space } ? 1 : 0)
                     }
-                    .padding(.leading, SomewhereRowSpacing.nestedIndent)
-                    .overlay(alignment: .leading) {
-                        theme.line.color.frame(width: SomewhereStroke.hairline).padding(.leading, SomewhereRowSpacing.nestedLine)
-                    }
-                    .padding(.bottom, SomewhereSpacing.s1)
-                    // They go along with the Space they are in.
-                    .opacity(drag?.space == space.id ? SomewhereOpacity.muted : SomewhereOpacity.full)
-                    .zIndex(inside.contains { $0.id == drag?.space } ? 1 : 0)
                 }
+                .zIndex(drag.map { drag in drag.space == space.id || inside.contains { $0.id == drag.space } } == true ? 1 : 0)
             }
-            if isCreating {
+            if editing.isCreating {
                 SpaceNameField(name: "") { name in
                     if let name { model.createSpace(named: name) }
-                    isCreating = false
+                    editing.isCreating = false
                 }
             } else {
                 Button {
-                    isCreating = true
+                    // There is no room for a name in the strip.
+                    show()
+                    editing.isCreating = true
                 } label: {
                     SomewhereSidebarRow(title: String(localized: "New Space"), leading: .icon(.addLine), isQuiet: true)
                 }
@@ -194,19 +222,34 @@ private struct SpaceList: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
         .background(alignment: .topLeading) { landingLine }
-        .onChange(of: isDragging) { if !isDragging { drag = nil } }
+        .onChange(of: isDragging) {
+            editing.isReordering = isDragging
+            if !isDragging { drag = nil }
+        }
         .alert(
-            Text("Delete “\(deleting?.name ?? "")”?"),
-            isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
-            presenting: deleting
+            Text("Delete “\(editing.deleting?.name ?? "")”?"),
+            isPresented: Binding { editing.deleting != nil } set: { if !$0 { editing.deleting = nil } },
+            presenting: editing.deleting
         ) { space in
             Button("Delete Space", role: .destructive) { model.deleteSpace(space.id) }
             Button("Cancel", role: .cancel) {}
         } message: { space in
             SpaceTree.children(of: space.id, in: model.spaces).isEmpty
                 ? Text("Everything in it stays in All saves")
-                : Text("Everything in it stays in All saves, and the Spaces inside it move up a level")
+                : Text("The Spaces inside it are deleted too, and everything in them stays in All saves")
         }
+    }
+
+    private func nested(_ inside: [Space]) -> some View {
+        VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
+            ForEach(inside) { row($0) }
+        }
+        .padding(.leading, SomewhereRowSpacing.nestedIndent)
+        .overlay(alignment: .leading) {
+            theme.line.color.frame(width: SomewhereStroke.hairline).padding(.leading, SomewhereRowSpacing.nestedLine)
+        }
+        .padding(.top, LibraryMetrics.rowGap)
+        .padding(.bottom, SomewhereSpacing.s1)
     }
 
     @ViewBuilder private var landingLine: some View {
@@ -220,10 +263,10 @@ private struct SpaceList: View {
     }
 
     @ViewBuilder private func row(_ space: Space, isExpanded: Bool? = nil) -> some View {
-        if renaming == space.id {
+        if editing.renaming == space.id {
             SpaceNameField(name: space.name, icon: space.shownIcon, iconColour: colour(of: space), isNested: space.parentID != nil) { name in
                 if let name { model.renameSpace(space.id, to: name) }
-                renaming = nil
+                editing.renaming = nil
             }
         } else {
             placeRow(space, isExpanded: isExpanded)
@@ -234,33 +277,42 @@ private struct SpaceList: View {
 
     private func placeRow(_ space: Space, isExpanded: Bool?) -> some View {
         let isDragged = drag?.space == space.id
+        let inside = SpaceTree.children(of: space.id, in: model.spaces)
         return LibrarySidebarRow(
-            model: model, section: .space(space.id), icon: space.shownIcon, count: model.spaceCounts[space.id] ?? 0,
+            model: model, section: .space(space.id), icon: space.shownIcon,
             isDropTarget: isDragged || drag?.target?.mark == .inside(space.id),
-            keyHint: model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey), dropState: dropState,
-            iconColour: colour(of: space), isNested: space.parentID != nil, isExpanded: isExpanded
+            keyHint: model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey), dropState: dropState, takesDrops: true,
+            iconColour: colour(of: space), isNested: space.parentID != nil, isExpanded: isExpanded,
+            holdsOpenSpace: fold.openness < 0.5 && inside.contains { model.section == .space($0.id) }
         )
         .overlayPreferenceValue(SomewhereSidebarRowParts.self) { parts in
             GeometryReader { proxy in
-                if let icon = parts[.icon] {
-                    part(String(localized: "Choose icon"), of: space, over: proxy[icon]) { pickingIcon = space.id }
+                // Folded, the icon is the whole row and opens the Space.
+                if fold.isOpen, let icon = parts[.icon] {
+                    part(String(localized: "Choose icon"), of: space, over: proxy[icon]) { editing.pickingIcon = space.id }
                 }
-                if let chevron = parts[.chevron], let isExpanded {
+                if fold.isOpen, let chevron = parts[.chevron], let isExpanded {
                     part(isExpanded ? String(localized: "Collapse") : String(localized: "Expand"), of: space, over: proxy[chevron]) {
                         model.setCollapsed(space.id, isExpanded)
                     }
                 }
             }
         }
-        .popover(isPresented: Binding { pickingIcon == space.id } set: { if !$0 { pickingIcon = nil } }, arrowEdge: .trailing) {
+        .popover(isPresented: Binding { editing.pickingIcon == space.id } set: { if !$0 { editing.pickingIcon = nil } }, arrowEdge: .trailing) {
             SpaceIconPicker(space: space) { model.setIcon($0, ofSpace: space.id) } chooseColour: { model.setColour($0, ofSpace: space.id) }
         }
-        .contextMenu { menu(for: space) }
+        .contextMenu { SpaceMenu(model: model, space: space, editing: editing) { rename(space) } }
+        // The strip only opens under a pointer, so VoiceOver gets the Spaces inside as actions.
+        .accessibilityActions {
+            if fold.isFolded {
+                ForEach(inside) { child in Button(child.name) { model.choose(.space(child.id)) } }
+            }
+        }
         // Solid while it is dragged, so the rows it passes don't show through.
         .background {
             if isDragged { RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(theme.window.color) }
         }
-        .padding(.leading, isDragged && space.parentID == nil ? SomewhereRowSpacing.nestedIndent : .zero)
+        .padding(.leading, isDragged && space.parentID == nil && !fold.isFolded ? SomewhereRowSpacing.nestedIndent : .zero)
         .offset(y: isDragged ? drag?.offset ?? 0 : 0)
         .zIndex(isDragged ? 1 : 0)
         // High priority, so dragging a row doesn't also press it.
@@ -276,34 +328,6 @@ private struct SpaceList: View {
             .offset(x: frame.minX, y: frame.minY)
             .accessibilityLabel(Text("\(label), \(space.name)"))
             .help(label)
-    }
-
-    /// The same as dragging and clicking the icon, for the keyboard and VoiceOver.
-    @ViewBuilder private func menu(for space: Space) -> some View {
-        let siblings = SpaceTree.children(of: space.parentID, in: model.spaces).map(\.id)
-        let index = siblings.firstIndex(of: space.id) ?? 0
-        Button("Rename") { renaming = space.id }
-        Button("Choose Icon…") { pickingIcon = space.id }
-        Divider()
-        Button("Move Up") { model.moveSpace(space.id, into: space.parentID, at: index - 1) }.disabled(index == 0)
-        Button("Move Down") { model.moveSpace(space.id, into: space.parentID, at: index + 1) }.disabled(index == siblings.count - 1)
-        let parents = SpaceTree.children(of: nil, in: model.spaces)
-            .filter { $0.id != space.parentID && SpaceTree.canMove(space.id, into: $0.id, in: model.spaces) }
-        if !parents.isEmpty {
-            Menu("Move Into") {
-                ForEach(parents) { parent in
-                    Button(parent.name) { model.moveSpace(space.id, into: parent.id, at: .max) }
-                }
-            }
-        }
-        if let parent = model.spaces.first(where: { $0.id == space.parentID }) {
-            Button("Move Out of “\(parent.name)”") {
-                let top = SpaceTree.children(of: nil, in: model.spaces).firstIndex { $0.id == parent.id } ?? 0
-                model.moveSpace(space.id, into: nil, at: top + 1)
-            }
-        }
-        Divider()
-        Button("Delete…") { deleting = space }
     }
 
     private func reorder(_ space: Space) -> some Gesture {

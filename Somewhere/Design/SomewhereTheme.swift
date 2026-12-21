@@ -57,25 +57,6 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     /// Behind a hovered row.
     var wash: ColorToken { token("wash", 0xFFFFFF, isDark ? 0.06 : 0.3) }
 
-    /// The unsorted bookmark on the window. Lighter on the mid-tone windows, where the usual
-    /// vermilion sinks in.
-    var unsorted: ColorToken {
-        switch self {
-        case .midnight, .sumi: token("unsorted", 0xD8402A)
-        case .denim, .aizome: token("unsorted", 0xFF7B63)
-        case .sakura: token("unsorted", 0xC9301C)
-        }
-    }
-
-    /// The same bookmark on a hovered or selected row, whose wash would otherwise swallow it.
-    var unsortedOnWash: ColorToken {
-        switch self {
-        case .midnight, .sumi: token("unsorted-on-wash", 0xFF7B63)
-        case .denim, .aizome: token("unsorted-on-wash", 0xFFA896)
-        case .sakura: token("unsorted-on-wash", 0xC9301C)
-        }
-    }
-
     /// The line beside the Spaces inside another.
     var line: ColorToken { isDark ? token("line", 0xFFFFFF, 0.2) : token("line", 0x5B2138, 0.2) }
 
@@ -115,7 +96,7 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     var fill: ColorToken { isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
 
     var tokens: [ColorToken] {
-        [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, unsorted, unsortedOnWash, line, fill]
+        [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, line, fill]
     }
 
     private func token(_ name: String, _ value: UInt32, _ opacity: Double = 1) -> ColorToken {

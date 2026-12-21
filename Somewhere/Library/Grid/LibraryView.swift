@@ -6,17 +6,66 @@ struct LibraryView: View {
     @Bindable var model: LibraryModel
     var dropState = LibraryDropState()
     var themes = ThemeStore.shared
+    /// Told where the first window button goes, at every step of the sidebar folding.
+    var moveWindowButtons: (CGFloat) -> Void = { _ in }
+    /// Folded to a strip of icons.
     @AppStorage("SidebarHidden") private var isSidebarHidden = false
+    @State private var editing = SpaceEditing()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let isCovered = model.openItem != nil || model.settings.isOpen
+        let peek = dropState.peek
+        let target = SidebarFold(openness: isSidebarHidden && !peek.isOpen ? 0 : 1, docked: isSidebarHidden ? 0 : 1)
+        SidebarFolding(fold: target) { fold in
+            library(fold)
+                // The fold is the only thing moving here. Anything else would lag behind it.
+                .transaction(value: target) { $0.animation = nil }
+                .onChange(of: model.settings.isOpen ? LibraryMetrics.windowButtonsLeading : fold.windowButtonsLeading, initial: true) {
+                    moveWindowButtons($1)
+                }
+        }
+        // The first wins where both change: a sidebar kept open moves with the cards.
+        .animation(reduceMotion ? nil : .easeInOut(duration: SomewhereMotion.fold), value: isSidebarHidden)
+        .animation(reduceMotion ? nil : .easeOut(duration: SomewhereMotion.peek), value: peek.isOpen)
+        .onChange(of: isCovered) { peek.close() }
+        .onChange(of: editing.isBusy) { peek.isBusy = editing.isBusy }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in peek.menuOpened() }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+            peek.menuClosed(pointer: Self.pointer)
+        }
+    }
+
+    private func library(_ fold: SidebarFold) -> some View {
         HStack(spacing: LibraryMetrics.sheetInset) {
-            if !isSidebarHidden {
-                LibrarySidebar(model: model, dropState: dropState) { setSidebarHidden(true) }
-                    .frame(width: LibraryMetrics.sidebarWidth)
+            LibrarySidebar(
+                model: model, dropState: dropState, editing: editing,
+                isDocked: !isSidebarHidden, setDocked: { setSidebarHidden(!$0) }, show: showSidebar, rename: rename
+            )
+            .frame(width: fold.width)
+            .environment(\.sidebarFold, fold)
+            // Out to the window's edges, and over the sheet where it covers it.
+            .background(themes.theme.window.color.padding(-LibraryMetrics.sheetInset))
+            .contentShape(Rectangle().inset(by: -LibraryMetrics.sheetInset))
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                // An open save or Settings lies over it, and a sidebar that is open already has nothing to show.
+                let canPeek = isSidebarHidden && model.openItem == nil && !model.settings.isOpen
+                if canPeek, case .active(let point) = phase { dropState.peek.move(to: point) } else { dropState.peek.leave() }
             }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                dropState.peek.frame = $0.insetBy(dx: -LibraryMetrics.sheetInset, dy: -LibraryMetrics.sheetInset)
+            }
+            .frame(width: fold.dockedWidth, alignment: .leading)
+            .zIndex(1)
             VStack(spacing: .zero) {
-                LibraryToolbar(model: model, leadingInset: isSidebarHidden ? LibraryMetrics.sheetActionsClearance : .zero)
-                LibraryContent(model: model)
+                LibraryToolbar(
+                    model: model,
+                    leadingInset: LibraryMetrics.contentPadding
+                        + (LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding) * fold.sheetActions
+                )
+                LibraryContent(model: model, isSidebarFolded: isSidebarHidden)
+                    // As wide as it will be when the fold ends, so the cards find their places once.
+                    .padding(.trailing, (isSidebarHidden ? SidebarFold.folded : .open).width - fold.dockedWidth)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
                         if model.selection.count > 1 || ([.inbox, .trash].contains(model.section) && !model.selection.isEmpty) {
@@ -26,15 +75,20 @@ struct LibraryView: View {
                     }
             }
             .overlay(alignment: .topLeading) {
-                if isSidebarHidden {
-                    HiddenSidebarActions { setSidebarHidden(false) }
+                if fold.sheetActions > 0 {
+                    FoldedSidebarActions { setSidebarHidden(false) }
+                        .fixedSize()
+                        // Opens into the room the toolbar has made, clear of its first button.
+                        .frame(width: LibraryMetrics.sheetActionsWidth * fold.sheetActions, alignment: .leading)
+                        .clipShape(Rectangle().inset(by: -SomewhereStroke.hairline))
                         .frame(height: LibraryMetrics.titleBarHeight)
                         .padding(.top, LibraryMetrics.titleBarInset)
-                        .padding(.leading, LibraryMetrics.sheetActionsLeading)
+                        .padding(.leading, LibraryMetrics.contentPadding)
+                        .opacity(fold.sheetActions)
                 }
             }
             .background(SomewhereColor.sheet)
-            .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.lg, style: .continuous))
+            .clipShape(SheetShape(covered: fold.covered))
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
         }
@@ -85,8 +139,29 @@ struct LibraryView: View {
 private extension LibraryView {
     func setSidebarHidden(_ isHidden: Bool) {
         // Keeps a Space name that is being typed.
+        guard isHidden != isSidebarHidden else { return }
         endTextEditing()
         isSidebarHidden = isHidden
+        dropState.peek.close()
+    }
+
+    /// For typing a name in it. A folded one only opens for as long as that takes.
+    func showSidebar() {
+        if isSidebarHidden { dropState.peek.open() }
+    }
+
+    /// Names are typed in the row, so the sidebar opens for it.
+    func rename(_ space: Space) {
+        showSidebar()
+        if let parent = space.parentID { model.setCollapsed(parent, false) }
+        editing.renaming = space.id
+    }
+
+    /// Where the pointer is in the window's content, from the top left.
+    static var pointer: CGPoint? {
+        guard let window = NSApp.keyWindow, let height = window.contentView?.bounds.height else { return nil }
+        let point = window.mouseLocationOutsideOfEventStream
+        return CGPoint(x: point.x, y: height - point.y)
     }
 }
 
@@ -94,6 +169,7 @@ private extension LibraryView {
 
 private struct LibraryContent: View {
     let model: LibraryModel
+    let isSidebarFolded: Bool
 
     var body: some View {
         let items = model.visibleItems
@@ -119,7 +195,7 @@ private struct LibraryContent: View {
                             if model.showsList {
                                 SearchResults(model: model, items: items)
                             } else {
-                                MasonryGrid(model: model, items: items, layout: layout, windowHeight: proxy.size.height, top: gridTop)
+                                MasonryGrid(model: model, items: items, layout: layout, isSidebarFolded: isSidebarFolded, windowHeight: proxy.size.height, top: gridTop)
                             }
                         }
                         .padding(LibraryMetrics.contentPadding)
@@ -175,6 +251,7 @@ private struct MasonryGrid: View {
     let model: LibraryModel
     let items: [Item]
     let layout: MasonryLayout
+    let isSidebarFolded: Bool
     let windowHeight: CGFloat
     let top: CGFloat
 
@@ -199,6 +276,7 @@ private struct MasonryGrid: View {
         }
         .modifier(ScrollCushion(scrolled: model.heldScroll))
         .animation(reduceMotion ? nil : .easeOut(duration: LibraryMetrics.resizeDuration), value: model.view.cardSize)
+        .animation(reduceMotion ? nil : .easeInOut(duration: SomewhereMotion.fold), value: isSidebarFolded)
         // Outside the animation, so it is at once where the card will end up.
         .background {
             Placed(frames: [target.map { placement.frames[$0] } ?? .zero], height: placement.height) {

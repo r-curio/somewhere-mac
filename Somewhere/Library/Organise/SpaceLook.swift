@@ -1,5 +1,5 @@
 /// A Space's colour. Saved by name, so each theme can draw its own shade. There is no red,
-/// which means unsorted.
+/// which belongs to Wisp's bookmark.
 enum SpaceColour: String, CaseIterable, Sendable {
     case orange, yellow, green, teal, blue, purple, pink, grey
 

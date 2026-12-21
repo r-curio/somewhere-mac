@@ -28,10 +28,10 @@ struct ItemCard: View {
                 TextCard(text: text, style: SomewhereTextStyle.base.weight(.medium), fill: SomewhereColor.surface, outlined: false, width: width)
             case .colour(let hex):
                 SwatchCard(hex: hex, width: width)
-            case .post(_, _, _, let ratio?, let photos):
+            case .post(_, _, _, let ratio?):
                 // A post with a photo or video is shown as the picture alone, like a link with one.
-                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, photos: photos, width: width)
-            case .post(let text, let author, let site, nil, _):
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, width: width)
+            case .post(let text, let author, let site, nil):
                 PostCard(text: text, author: author, site: site, width: width)
             }
         }
@@ -51,8 +51,6 @@ private struct PictureCard: View {
     let url: URL?
     let aspectRatio: CGFloat?
     var motion: URL?
-    /// A post's photos, counted when there's more than one.
-    var photos = 0
     let width: CGFloat
 
     @State private var isHovered = false
@@ -78,17 +76,6 @@ private struct PictureCard: View {
             .overlay(alignment: .topTrailing) {
                 if let mark, !isPlaying {
                     StatusMark(icon: mark)
-                        .padding(SomewhereSpacing.s3)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                // There are more to see in the detail view.
-                if photos > 1 {
-                    Text(verbatim: "\(photos)")
-                        .somewhereText(SomewhereTextStyle.xs.weight(.medium))
-                        .foregroundStyle(SomewhereColor.text)
-                        .frame(minWidth: SomewhereSpacing.s5, minHeight: SomewhereSpacing.s5)
-                        .background(Capsule().fill(SomewhereColor.bg))
                         .padding(SomewhereSpacing.s3)
                 }
             }
