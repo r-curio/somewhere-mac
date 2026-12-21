@@ -2,29 +2,31 @@
 
 Updated 2026-12-21.
 
-Somewhere is a calm Mac library for visual inspiration and the things you find along the way. It collects like Eagle, looks and feels like Resurf, has AI that runs on your Mac, and you pay once.
+Somewhere is a local-first personal internet archive. Collect visual references, posts, quotes, files and links in a native desktop app. Your library stays on your computer and works without an account or subscription.
 
-**Goal:** about $500 a month (roughly 14–23 sales a month), sustained, with low maintenance.
+**Current focus — Mac polish.** Finish the Swift and SwiftUI app before starting Windows development. Settle each interaction on Mac once, then use that build as the reference for the Windows port. Keep the product spec, design rules and tests in this repo while the Mac experience is changing.
 
-**Build size:** about 7–9 weeks for the Mac app.
+**Goal** — about $500 a month from desktop sales, sustained, with low maintenance.
 
 ## Positioning
 
-> Everything that catches your eye, kept in one calm place. AI that runs on your Mac. Pay once.
+> Keep the things you find online in one visual library on your Mac. Pay once.
 
-| | Eagle | Resurf | mymind | **Somewhere v1** |
-|---|---|---|---|---|
-| Focus | Professional asset library | Knowledge base, reader, agents | Private visual memory | **Visual inspiration** |
-| Feel | Dense professional tool | Calm, white | Calm | **Calm, Japanese-minimal** |
-| Colour search | ✅ | Colour filters | ✅ | ✅ |
-| AI | Your own key, plugins | Your own key or Ollama | Their servers, paid tiers | **On your Mac, no key** |
-| iPhone | No app | Free app | ✅ | Free capture app (v1.1) |
-| Price | $34.95 one-time | $39 one-time | $79–129/yr | $39 one-time, every feature |
+Be precise about what a save preserves. An imported PDF or downloaded video is a local copy. An ordinary bookmark keeps the URL and a preview when available. The live page can change or disappear.
 
-**How Somewhere compares**
-- **Eagle:** calmer and simpler, AI that needs no setup, quotes and links beside images, and an iPhone app on the way.
-- **Resurf:** built around visual collecting, and its AI works without a key.
-- **mymind:** pay once, not every year, with every feature included.
+## Roadmap
+
+| Order | Product | Scope |
+|---|---|---|
+| 1 · Now | Mac v1 | Polish capture, browsing, organisation and retrieval. Make the local library reliable through edits, upgrades and restarts. |
+| 2 · Next | Windows | Port the settled Mac experience to native C# and WinUI 3. Both apps work independently, offline, with the same library format. |
+| 3 | Somewhere Sync | Offer optional paid sync between desktops. Keep local access available if a subscription ends. |
+| 4 | Mobile | Native iOS and Android apps with share-sheet capture, browsing and search. |
+| 5 | Web | Access a synced library from a browser. |
+
+The desktop releases stand on their own. Defer the sync backend, mobile and web work until both desktop apps are ready. Self-hosting is outside this roadmap.
+
+The following feature sections describe the Mac v1 target. See the [README](../README.md) for what works in the current build.
 
 ## What v1 saves
 
@@ -115,69 +117,68 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
   - Recognised text
 - **Selection:** pick many items to add to a Space, tag or delete them.
 
-## Data and sync
+## Local library
 
-- **One folder per item:** the original file, a thumbnail and a JSON sidecar holding tags, Spaces, palette, source and AI fields.
-- **A local SQLite index** holds full-text search, embeddings and filters. It's rebuilt from the files and never synced. Each device works out its own embeddings.
-- **iCloud Drive sync.** Originals are write-once. Edits only touch each item's own sidecar.
-- **Settings say plainly** what syncs and what stays local.
+- Store originals, attachments, item metadata and Spaces in the [library folder](../docs/library-format.md). Keep IDs stable and attachment filenames relative to each item.
+- Rebuild the search index and embeddings on each device. Settings, shortcuts and collapsed Spaces stay device-specific.
+- Mac v1 saves locally. The disabled iCloud Drive and iPhone controls in [Sync settings](../Somewhere/Settings/Pages/SyncSettings.swift) are placeholders from the earlier plan. During polish, make Settings accurately describe local storage and remove promises of unavailable features.
+- Later, Somewhere Sync will carry library changes between devices. Define conflict handling, deletions, recovery and storage limits before offering the service. Sharing a file format alone does not resolve concurrent edits.
 
 ## Sales and updates
 
-- Paddle checkout
-- Offline-signed licence keys
-- Sparkle for updates
-- Direct download only; not on the Mac App Store in v1
+- Paddle checkout and offline-signed licence keys
+- Sparkle updates for Mac
+- Direct Mac download outside the Mac App Store for v1
 
-## Cut from v1
+## Outside Mac v1
 
-- An article reader, read-later queue, highlights inside articles
-- A daily view that brings old saves back (comes in v1.3)
-- Importers (come in v1.3)
-- Quick-preview with spacebar and a thumbnail size slider
-- Find duplicates, ratings, annotations
-- Extensions for browsers other than Chrome, command-line tool
-- Audio, design files
-- Shared or exported boards (export comes in v1.1)
+Keep these ideas in the backlog without assigning them to a release.
 
-## Releases after v1
-
-| Release | Adds |
-|---|---|
-| v1.1 | Free iPhone app with share-sheet capture; export a Space as an image |
-| v1.2 | Spacebar quick-preview and thumbnail size slider; find duplicates |
-| v1.3 | Importers (Eagle, Pinterest, mymind, Raindrop); a daily view that brings old saves back |
-| Later | Only what paying users ask for most |
+- An article reader, read-later queue and highlights inside articles
+- A daily view of older saves
+- Importers for Eagle, Pinterest, mymind and Raindrop
+- Quick preview with the spacebar and a thumbnail size slider
+- A duplicate finder, ratings and annotations
+- Extensions for browsers other than Chrome and a command-line tool
+- Audio and design files
+- Shared boards and exporting a Space as an image
 
 ## Look and feel
 
-- **Resurf-esque:** a white page, lots of space, content first, serif headlines with a grey second line, one main action per screen.
-- **Somewhere's own:**
-  - Zen Old Mincho headlines, not Signifier
-  - `--radius-sm` buttons, not black pills
-  - Washi-warm neutrals
-  - The vermilion dot only for items in Unsorted
-  - [Wisp](../design/logo/README.md), an indigo ghost holding a vermilion bookmark
-- **Rules:** everything in `design/design-rules.md` applies: no separators, no eyebrows, no explanatory subtext.
+Follow the [design rules](../design/design-rules.md) for typography, spacing, themes, controls and motion. Keep saved content prominent, use the vermilion dot for Unsorted and let [Wisp](../design/logo/README.md) acknowledge successful saves.
 
-## Pricing
+## Planned pricing
 
-- **Mac:** $39, which includes 2 years of updates and keeps working forever. Renewal is $19 for 2 more years. Lifetime is $79.
-- **Launch:** founder price $29, for the first 200 buyers or 2 weeks.
-- **Trial:** 14 days with the full app.
-- **iPhone:** free, capture only (v1.1).
+- **Desktop** — $39 once for one licence covering Mac and Windows when available. Includes two years of updates. The purchased version keeps working afterward. The proposed renewal is $19 for two more years, with a $79 lifetime desktop option.
+- **Mac launch** — $29 founder price for the first 200 buyers or two weeks, with a 14-day full trial.
+- **Somewhere Sync** — target $4/month or $40/year. Confirm storage allowances and costs before launch. Desktop licences, including lifetime licences, cover the local apps. Sync is a separate, optional service.
+- **Mobile and web** — the native mobile apps will be free. Web access will be included with Sync.
 
-## Build order (if time runs short, cut from the bottom)
+## Mac polish checklist
 
-1. Capture: the shortcuts, drag and paste, the menu bar
-2. Library grid, Unsorted, Spaces and tags
-3. Chrome extension, with link cards and quote cards
-4. Files and iCloud sync
-5. Colour search and filters
-6. AI titles, tags and suggested Space
-7. Search by meaning and "similar" images
-8. Text inside screenshots (OCR)
-9. Bring your own key and MCP
+Work through the complete Mac experience before starting the port. Use the [Mac test suite](../SomewhereTests/) for regression coverage and a disposable library for manual checks. In a Debug build, use [the launch argument](../Somewhere/Library/LibraryLocation.swift) `-SomewhereFixtureItems 0` for an empty library or `-SomewhereFixtureItems 500` for a populated one.
+
+- [ ] **Capture** — save from Chrome, shortcuts, paste and drag and drop. Check successful, duplicate, failed and partial saves, including what remains available offline.
+- [ ] **Browse** — check empty, populated and large libraries, grid and detail views, previews, playback and keyboard navigation. Check themes, focus and Reduce Motion.
+- [ ] **Organise and find** — move items from Unsorted into nested Spaces, edit tags and notes, filter and search, then trash and restore items. Check counts and selection after each change.
+- [ ] **Keep data safe** — reopen the library after changes, read older sidecars and rebuild the index. Confirm originals, sources, notes and Space memberships survive.
+- [ ] **Handle missing capabilities** — try denied capture permissions, unavailable AI, missing download tools and a disconnected network. Keep local browsing and editing usable.
+
+## Windows port
+
+Start only once the Mac workflows above are settled. Record the Mac commit or release used as the reference so Windows can follow a stable target. For each workflow, keep a screenshot or short recording, sample inputs and expected results alongside the relevant regression tests. Use made-up library content.
+
+| Reproduce from Mac | Adapt for Windows |
+|---|---|
+| Gallery layout, card states, labels, themes, icons and Wisp motion | WinUI 3 controls, window behaviour, display scaling and accessibility |
+| Capture actions, save feedback and duplicate handling | Shortcuts, system tray, clipboard, screenshots, notifications and permissions |
+| [Chrome extension](../extension/) and [browser messages](../Somewhere/Browser/BrowserSession.swift) | Native messaging host registration and executable |
+| [Library files](../docs/library-format.md), search behaviour, Space counts and Trash rules | Storage paths, local index, media playback and Recycle Bin integration |
+| AI actions and [read-only MCP tools](../Somewhere/MCP/MCPTools.swift) | Available on-device models, credentials and app launch paths |
+
+Port one complete workflow at a time. Replay the same inputs on both apps and compare what users see and what gets saved. For example, [saving the same file twice from Chrome](../SomewhereTests/BrowserTests.swift) should leave one active item and show duplicate feedback on the second save. After moving that item to Trash, saving it again should create a fresh item.
+
+Verify file compatibility in both directions using the [library round-trip checks](../docs/library-format.md#desktop-compatibility). Document any intentional platform differences here. Keep each UI native and share the behaviour, assets, protocols and test cases.
 
 ## How to tell it's working
 
@@ -186,8 +187,8 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
   - 14–23 sales a month, sustained, by month 3.
   - About 30% of buyers renew by year 3.
 
-## Before building: validate (1–2 weeks)
+## Mac launch validation
 
-1. **Landing page.** Use the "Everything that catches your eye" positioning, and a 60-second video of screenshot capture, AI sorting and colour search. Offer a $29 founder pre-order through Paddle.
+1. **Landing page.** Show the Mac app in a 60-second video of capture, sorting and retrieval. Only demonstrate features available in the launch build. Offer a $29 founder pre-order through Paddle.
 2. **Promote it** on X, r/macapps, design communities, and to mymind users.
 3. **Pass:** 30+ paid pre-orders.

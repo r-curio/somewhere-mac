@@ -1,7 +1,9 @@
 # Library format on disk
 
-Somewhere keeps everything in one library folder made of plain files, so the folder can
-sync through iCloud Drive (#5), be backed up, and still make sense in Finder.
+Somewhere keeps saves and Spaces in one local folder of plain files. The Mac app
+defines the format the [future Windows port](../spec/Somewhere%20v1%20spec.md#windows-port)
+will use. Mac v1 has no automatic device sync. Copy the entire library folder for
+a backup, including the original media and JSON files.
 
 The code lives in `Somewhere/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
 on-disk wrapper and migrations), `LibraryStore.swift` (create, read, update and
@@ -13,6 +15,26 @@ delete) and `Thumbnailer.swift`.
 `~/Library/Application Support/Nen/Library` (`LibraryStore.defaultRootURL()`).
 The folder still uses the original name so upgrades open the same library and reuse
 its search index. Leave it in place. The name on disk is independent of the name in the Dock.
+
+## Desktop compatibility
+
+Both desktop apps will use the same layout below the library root. The root path,
+search index, settings, shortcuts and collapsed Spaces belong to each device.
+Keep the file format independent of the future optional sync service.
+
+When the Windows port begins, test with a **copy** of a sample library. Use a
+separate folder for each app and close the writer before copying the files.
+
+1. On Mac, save a quote with a source, a post with several photos and a tagged
+   image. Put the image in a nested Space and move the quote to Trash.
+2. Open a copy on Windows without the Mac index. Check IDs, dates, source URLs,
+   attachment order, Space counts, search results and Trash contents.
+3. On Windows, restore the quote, edit the image note and add a new item.
+   Reopen a copy on Mac. Check those changes and verify the original media
+   and untouched metadata survived. Repeat starting on Windows.
+4. On both platforms, test older, newer and incomplete files against the
+   [migration rules](#migrations) and [Mac storage tests](../SomewhereTests/LibraryStoreTests.swift).
+   Opening a newer schema must leave its files intact.
 
 ## Folder layout
 
@@ -50,31 +72,27 @@ Library/
   folder that changes after creation.
 - **`Spaces/<uuid>.json`** holds one Space's name, look, place in the sidebar and dates.
 
-### Rules that make sync safe
+### How edits are stored
 
-1. **Every edit writes one small file.** Renaming, tagging, moving an item out of
+1. **Item edits change one small file.** Renaming, tagging, moving an item out of
    Unsorted or adding to a Space rewrites only that item's `item.json`. Renaming a
-   Space rewrites only that Space's file. Two Macs editing different items never
-   write the same file. Moving a Space usually rewrites only its own file too; a few
-   more are written when its neighbours need new positions, or to settle Spaces that
-   name a parent that can't hold them.
+   Space rewrites only that Space's file. Moving a Space can also update its
+   neighbours' positions or correct invalid parents.
 2. **Space membership lives in the item**, in `spaceIDs`, not in a list inside the
    Space. Adding 50 items to a Space writes 50 separate sidecars and never touches
    the Space file.
 3. **Deleting a Space removes only its file.** Items keep the old id in `spaceIDs`,
    and readers ignore ids that have no Space file. Cleaning every member's sidecar
-   would write many files at once, and on a Mac where the Space file hasn't synced
-   yet it would wrongly drop the item from the Space. Spaces inside the deleted one
-   move up a level, into its place, before its file goes; that rewrites their files
-   and any top-level Space whose `position` changes.
-4. **The sidecar is written last.** A folder with no `item.json` is an unfinished
-   save, or one still syncing, and is skipped. A sidecar that can't be read is
-   skipped and logged, so one bad file never hides the whole library.
+   would write many files at once and could drop valid memberships during an
+   incomplete copy. Any child Spaces move up a level before the parent file
+   goes. That rewrites their files and any top-level Space whose `position` changes.
+4. **The sidecar is written last.** A folder with no `item.json` is incomplete
+   and is skipped. Somewhere logs unreadable sidecars and skips them so one bad
+   file never hides the whole library.
 5. **Writes are atomic** (write to a temporary file, then rename).
 6. **Deleting an item only marks it.** `deletedAt` is set in its own `item.json`, and nothing
    else about it changes: the files, Spaces, tags and `inInbox` all stay. Putting it back clears
-   `deletedAt`. Because it is an ordinary edit to one small file, deleting syncs like any other
-   edit. An item with a `deletedAt` is in the Trash and left out of everything else: the other
+   `deletedAt`. An item with a `deletedAt` is in the Trash and left out of the other
    places and their counts, search, filters, and the MCP tools.
 7. **Deleting for good moves the whole folder to the macOS Trash**, and only if the item is still
    marked as deleted on disk at that moment. Somewhere never erases the folder itself, and never empties
@@ -200,12 +218,11 @@ no `parentID`, `icon` or `colour`, and show at the top level with a folder.
 
 #### Spaces inside Spaces
 
-Spaces nest one level deep. A Space knows the one it is in, never the ones inside it, so two
-Macs moving different Spaces write different files. `SpaceTree` decides what is shown, and a
+Spaces nest one level deep. Each Space records its own parent. `SpaceTree` decides what is shown, and a
 Space is never left out: it shows at the top level when the Space in its `parentID` is itself,
-has no file, or is inside another Space. So if one Mac puts A inside B while another puts B
-inside A, both show at the top level after they sync. Reading doesn't correct the files;
-moving a Space, or deleting one that holds others, does.
+has no file, or is inside another Space. If A names B as its parent and B names A,
+both show at the top level. Reading leaves the files alone. Moving a Space
+or deleting one that holds others corrects the files.
 
 A Space shows its own items and those of the Spaces inside it, each once. Its count, the Space
 filter and the MCP `find` tool follow the same rule (`SpaceTree.including`). This is worked out
@@ -228,7 +245,7 @@ the pixel size of each original.
   a mark, so searching the library never finds them and searching the Trash finds only them.
 - **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
   goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
-- **More than one process can use it.** It uses write-ahead logging, and a sync reads the
+- **More than one process can use it.** It uses write-ahead logging, and an index refresh reads the
   folders while holding SQLite's write lock, so a second one waits and then finds little to do.
 
 ## Migrations

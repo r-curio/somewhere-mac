@@ -6,6 +6,12 @@
 
 Meet [Wisp](design/logo/README.md), the little ghost holding a red bookmark. [Watch a save](design/mascots/somewhere-loading.mp4) to see the loading ring give way to Wisp when your item lands.
 
+## Development roadmap
+
+**Polish the native Mac app first.** This repo is the SwiftUI implementation and the reference for how Somewhere looks, behaves and stores a library. The library lives on your Mac and works without an account or a server. A saved link may still need the internet to open the original page.
+
+Windows development starts once the Mac experience is settled. The native Windows app will follow the [Mac reference and porting checklist](spec/Somewhere%20v1%20spec.md#windows-port) and use the same [library format](docs/library-format.md). Optional paid sync, mobile apps and web access come later.
+
 ## Upgrading from Nen
 
 1. Quit Nen and open Somewhere once. Your library, preferences and shortcuts stay in place. The app keeps its bundle ID and the [existing library location](docs/library-format.md#where-the-library-lives).
@@ -70,6 +76,6 @@ Chrome starts Somewhere itself for each save (native messaging), so Somewhere do
 - [Somewhere](Somewhere/) contains the Mac app and [SomewhereTests](SomewhereTests/) contains its tests.
 - [Chrome extension](extension/) runs directly from source.
 - [Project definition](project.yml) generates the Xcode project and scheme.
-- [Product spec](spec/Somewhere%20v1%20spec.md) describes the v1 plan. The [issues](../../issues) track progress.
+- [Product spec](spec/Somewhere%20v1%20spec.md) covers Mac v1, the desktop roadmap and planned pricing. The [issues](../../issues) track progress.
 - [Design rules](design/design-rules.md), [brand assets](design/logo/) and [mascot explorations](design/mascots/) document the visual identity.
 - [Reports](reports/) and [naming research](research_notes/) retain the names used when they were written.
