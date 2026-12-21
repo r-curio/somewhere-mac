@@ -151,18 +151,18 @@ struct SpaceTreeTests {
 
     @Test func iconsAreFoundByNameOrMeaning() {
         #expect(SpaceIcon.matching("").count == SpaceIcon.all.count)
-        #expect(SpaceIcon.matching("pal").map(\.icon) == [.origamiPalette])
-        #expect(SpaceIcon.matching("  RECIPE ").map(\.icon) == [.origamiKitchen])
-        #expect(SpaceIcon.matching("travel trip").map(\.icon) == [.origamiTravel])
+        #expect(SpaceIcon.matching("pal").map(\.icon) == [.hauntedPalette])
+        #expect(SpaceIcon.matching("  RECIPE ").map(\.icon) == [.hauntedKitchen])
+        #expect(SpaceIcon.matching("travel trip").map(\.icon) == [.hauntedTravel])
         #expect(SpaceIcon.matching("zzz").isEmpty)
         #expect(Set(SpaceIcon.all.map(\.icon)).count == SpaceIcon.all.count)
         #expect(Set(SpaceIcon.all.map(\.name)).count == SpaceIcon.all.count)
         // The names icons had before they were redrawn.
-        for old in ["palette", "fork and knife", "shopping cart", "airplane"] {
+        for old in ["calligraphy", "fork and knife", "shopping cart", "airplane"] {
             #expect(SpaceIcon.matching(old).count == 1, "\(old)")
         }
-        #expect(SpaceIcon.matching("ink").map(\.icon) == [.origamiCalligraphy])
-        #expect(SpaceIcon.matching("hello").map(\.icon) == [.origamiWave])
+        #expect(SpaceIcon.matching("ink").map(\.icon) == [.hauntedCalligraphy])
+        #expect(SpaceIcon.matching("hello").map(\.icon) == [.hauntedWave])
     }
 
     /// Spaces keep these names in their files, so a name that goes missing turns its Spaces into folders.
@@ -178,17 +178,17 @@ struct SpaceTreeTests {
         ])
         for choice in SpaceIcon.all {
             #expect(Space(name: "Saved", icon: choice.savedName).shownIcon == choice.icon)
-            #expect(choice.icon.isOrigami)
+            #expect(choice.icon.isHaunted)
         }
     }
 
     @Test func unknownLooksFallBack() {
         let plain = Space(name: "Plain")
-        #expect(plain.shownIcon == .origamiFolder)
+        #expect(plain.shownIcon == .hauntedFolder)
         #expect(plain.shownColour == nil)
         let newer = Space(name: "Newer", icon: "from-the-future", colour: "ultraviolet")
-        #expect(newer.shownIcon == .origamiFolder)
+        #expect(newer.shownIcon == .hauntedFolder)
         #expect(newer.shownColour == nil)
-        #expect(Space(name: "Known", icon: "palette-fill", colour: "teal").shownIcon == .origamiPalette)
+        #expect(Space(name: "Known", icon: "palette-fill", colour: "teal").shownIcon == .hauntedPalette)
     }
 }

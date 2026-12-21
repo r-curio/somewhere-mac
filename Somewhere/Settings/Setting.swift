@@ -27,11 +27,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var icon: SomewhereIconName {
         switch self {
-        case .general: .origamiSettings
-        case .appearance: .origamiPalette
-        case .sync: .origamiCloud
-        case .ai: .origamiSparkles
-        case .about, .credits: .origamiInformation
+        case .general: .hauntedSettings
+        case .appearance: .hauntedPalette
+        case .sync: .hauntedCloud
+        case .ai: .hauntedSparkles
+        case .about, .credits: .hauntedInformation
         }
     }
 }

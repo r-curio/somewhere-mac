@@ -78,7 +78,7 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
 
 ## Organising
 
-- **Unsorted.** Everything you save lands here first, marked with the vermilion dot.
+- **Unsorted.** Everything you save lands here first, marked with a vermilion bookmark.
 - **Sort with one key:** accept the suggested Space, pick a Space, keep it in All, or delete it.
 - **Spaces** for projects and moods. An item can be in more than one Space.
 - **Tags:** added by AI, editable by hand, with autocomplete.
@@ -145,7 +145,7 @@ Keep these ideas in the backlog without assigning them to a release.
 
 ## Look and feel
 
-Follow the [design rules](../design/design-rules.md) for typography, spacing, themes, controls and motion. Keep saved content prominent, use the vermilion dot for Unsorted and let [Wisp](../design/logo/README.md) acknowledge successful saves.
+Follow the [design rules](../design/design-rules.md) for typography, spacing, themes, controls and motion. Keep saved content prominent, use the vermilion bookmark for Unsorted and let [Wisp](../design/logo/README.md) acknowledge successful saves.
 
 ## Planned pricing
 

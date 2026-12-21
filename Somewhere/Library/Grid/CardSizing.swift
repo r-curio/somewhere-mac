@@ -20,7 +20,6 @@ enum LibraryMetrics {
     static let sheetActionsWidth = SomewhereGroupSize.onSheet.width * 3 + rowGap * 4
     /// How far the toolbar moves over to clear them.
     static let sheetActionsClearance = sheetActionsLeading + sheetActionsWidth + SomewhereSpacing.s3
-    static let stampHeight = SomewhereSpacing.s9 * 2.75
     /// The card size slider. Columns are at least this wide; the grid fits as many as the window allows.
     static let cardSizes = SomewhereSpacing.s9 * 1.5...SomewhereSpacing.s9 * 4.5
     static let defaultCardSize = SomewhereSpacing.s9 * 2.85
