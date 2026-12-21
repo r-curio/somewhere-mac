@@ -42,8 +42,13 @@ targets:
       - path: Somewhere
         excludes:
           - Resources/Fonts
+          - Resources/FirstSave
       # Bundled as a folder so the fonts and their licences land in Contents/Resources/Fonts.
       - path: Somewhere/Resources/Fonts
+        type: folder
+        buildPhase: resources
+      # The pictures in the empty library's pile, in Contents/Resources/FirstSave.
+      - path: Somewhere/Resources/FirstSave
         type: folder
         buildPhase: resources
     dependencies:
