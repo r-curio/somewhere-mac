@@ -11,7 +11,7 @@ struct FilterMenu: View {
             ForEach(LibraryQuery.Filter.allCases.filter(isUseful), id: \.self) { filter in
                 switch filter {
                 case .inbox: Toggle(filter.name, isOn: $model.query.inboxOnly)
-                case .colour: Button("\(filter.name)…") { isPickingColour = true }
+                case .colour: Button(filter.name) { isPickingColour = true }
                 default: Menu(filter.name) { choices(for: filter) }
                 }
             }

@@ -2,7 +2,6 @@ import SwiftUI
 
 /// A row in the library sidebar: a fixed icon slot, the title, and an optional count. It sits on
 /// the window and takes its colours from the theme, unless `isOnSheet`.
-/// The vermilion bookmark appears only when the row holds unsorted items (Unsorted).
 struct SomewhereSidebarRow: View {
     enum Leading: Sendable, Equatable {
         /// An icon, drawn in the same colour as the title.
@@ -17,7 +16,8 @@ struct SomewhereSidebarRow: View {
     /// A Space's own colour. Otherwise icons take the theme's.
     var iconColour: Color?
     var count: Int?
-    var showsUnsortedMark = false
+    /// Draws the count at full strength, for items still to be filed (Unsorted).
+    var emphasizesCount = false
     var isSelected = false
     /// Something is being dragged over the row and will be saved into it when dropped.
     var isDropTarget = false
@@ -33,6 +33,8 @@ struct SomewhereSidebarRow: View {
     /// The single key that does the same as clicking or dropping here, while it applies.
     var keyHint: String?
 
+
+    @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
     @State private var isHovered = false
 
@@ -54,22 +56,14 @@ struct SomewhereSidebarRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if showsUnsortedMark || count != nil {
-                HStack(spacing: SomewhereSpacing.s2) {
-                    if showsUnsortedMark {
-                        BookmarkMark()
-                            .fill((isHighlighted || isHovered ? theme.unsortedOnWash : theme.unsorted).color)
-                            .frame(width: SomewhereIconSize.bookmark.width, height: SomewhereIconSize.bookmark.height)
-                            .accessibilityHidden(true)
-                    }
-                    if let count {
-                        Text(count, format: .number)
-                            .somewhereText(textStyle)
-                            .monospacedDigit()
-                            .foregroundStyle(showsUnsortedMark ? primary : muted)
-                    }
-                }
-                .fixedSize()
+            .opacity(fold.names)
+            if let count {
+                Text(count, format: .number)
+                    .somewhereText(textStyle)
+                    .monospacedDigit()
+                    .foregroundStyle(emphasizesCount ? primary : muted)
+                    .fixedSize()
+                    .opacity(fold.names)
             }
             if let keyHint {
                 Text(keyHint)
@@ -77,16 +71,20 @@ struct SomewhereSidebarRow: View {
                     .monospacedDigit()
                     .foregroundStyle(primary)
                     .modifier(KeyCap())
+                    .opacity(fold.names)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, SomewhereRowSpacing.leading)
-        .padding(.trailing, SomewhereRowSpacing.trailing)
+        .padding(.leading, SomewhereRowSpacing.leading + fold.iconShift)
+        .padding(.trailing, SomewhereRowSpacing.trailing - fold.rowCut)
         .frame(height: height)
         .background(shape.fill(background))
+        .clipShape(shape)
         .contentShape(shape)
         .onHover { isHovered = $0 }
         .accessibilityElement(children: .combine)
+        // Said in full, because the folded sidebar shows only the icon.
+        .accessibilityLabel(count.map { "\(title), \($0.formatted())" } ?? title)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -131,26 +129,6 @@ struct SomewhereSidebarRowParts: PreferenceKey {
 
     static func reduce(value: inout [Part: Anchor<CGRect>], nextValue: () -> [Part: Anchor<CGRect>]) {
         value.merge(nextValue()) { $1 }
-    }
-}
-
-/// Wisp's bookmark, small enough to sit beside a count. Drawn on a 10 by 15 grid.
-private struct BookmarkMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: 1.2, y: 0))
-            path.addLine(to: CGPoint(x: 8.8, y: 0))
-            path.addQuadCurve(to: CGPoint(x: 10, y: 1.2), control: CGPoint(x: 10, y: 0))
-            path.addLine(to: CGPoint(x: 10, y: 14.4))
-            path.addQuadCurve(to: CGPoint(x: 9.5, y: 14.6), control: CGPoint(x: 10, y: 15))
-            path.addLine(to: CGPoint(x: 5, y: 10.8))
-            path.addLine(to: CGPoint(x: 0.5, y: 14.6))
-            path.addQuadCurve(to: CGPoint(x: 0, y: 14.4), control: CGPoint(x: 0, y: 15))
-            path.addLine(to: CGPoint(x: 0, y: 1.2))
-            path.addQuadCurve(to: CGPoint(x: 1.2, y: 0), control: CGPoint(x: 0, y: 0))
-            path.closeSubpath()
-        }
-        .applying(CGAffineTransform(translationX: rect.minX, y: rect.minY).scaledBy(x: rect.width / 10, y: rect.height / 15))
     }
 }
 

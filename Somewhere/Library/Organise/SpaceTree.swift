@@ -48,15 +48,9 @@ enum SpaceTree {
         return flattened(siblings + others.filter { $0.parentID != parent })
     }
 
-    /// Takes a Space away. The ones inside it take its place, in order.
+    /// Takes a Space away, with the ones inside it.
     static func removing(_ id: UUID, from spaces: [Space]) -> [Space] {
-        guard let removed = spaces.first(where: { $0.id == id }) else { return spaces }
-        let inside = children(of: id, in: spaces).map { child in
-            var child = child
-            child.parentID = removed.parentID
-            return child
-        }
-        return flattened(spaces.filter { $0.parentID != id }.flatMap { $0.id == id ? inside : [$0] })
+        spaces.filter { $0.id != id && $0.parentID != id }
     }
 
     /// Keeps the order within each level and puts every Space right after the one it is in.

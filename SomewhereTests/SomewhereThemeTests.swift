@@ -29,10 +29,6 @@ struct SomewhereThemeTests {
         for ground in [window, RGB(theme.wash, over: window)] {
             #expect(RGB(theme.onWindowMuted).contrast(with: ground) >= 4.5)
         }
-        #expect(RGB(theme.unsorted).contrast(with: window) >= 3)
-        for ground in [RGB(theme.wash, over: window), RGB(theme.selected, over: window)] {
-            #expect(RGB(theme.unsortedOnWash).contrast(with: ground) >= 3)
-        }
         #expect(RGB(SomewherePalette.onDark).contrast(with: RGB(theme.fill)) >= 4.5)
         for colour in SpaceColour.allCases {
             for ground in [window, RGB(theme.wash, over: window), RGB(theme.selected, over: window)] {

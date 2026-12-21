@@ -21,7 +21,7 @@ struct SomewhereApp: App {
         // ⌘, while Somewhere is in front with no library window, which would open the empty scene above.
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("Settings…") { AppActions.shared.perform(.openSettings) }
+                Button("Settings") { AppActions.shared.perform(.openSettings) }
                     .keyboardShortcut(",")
             }
         }

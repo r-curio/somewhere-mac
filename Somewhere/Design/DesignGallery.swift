@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 /// Every base control in both sizes, for checking the design system by eye.
-/// Debug builds only. Open it with `DesignGalleryWindow.show()` or the previews below.
+/// Debug builds only. See it in the Xcode preview below.
 struct DesignGallery: View {
     @State private var name = ""
     @State private var query = ""
@@ -89,7 +89,7 @@ struct DesignGallery: View {
                             SomewhereGroupButton("Hide sidebar", icon: .sidebarLeftLine) {}
                         }
                         .padding(.bottom, SomewhereSpacing.s2)
-                        SomewhereSidebarRow(title: "Unsorted", leading: .icon(.hauntedUnsorted), count: 12, showsUnsortedMark: true, size: size)
+                        SomewhereSidebarRow(title: "Unsorted", leading: .icon(.hauntedUnsorted), count: 12, emphasizesCount: true, size: size)
                         SomewhereSidebarRow(title: "All saves", leading: .icon(.hauntedAllSaves), count: 248, isSelected: true, size: size)
                         SomewhereSidebarRow(title: "Moodboard", leading: .icon(.hauntedFolder), count: 48, size: size)
                         SomewhereSidebarRow(title: "New Space", leading: .icon(.addLine), size: size, isQuiet: true)
@@ -104,30 +104,6 @@ struct DesignGallery: View {
                 }
             }
         }
-    }
-}
-
-/// A debug window that shows the gallery.
-@MainActor
-enum DesignGalleryWindow {
-    private static var window: NSWindow?
-
-    static func show() {
-        if window == nil {
-            let window = NSWindow(
-                contentRect: NSRect(origin: .zero, size: CGSize(width: SomewhereContainer.lg, height: SomewhereContainer.md)),
-                styleMask: [.titled, .closable, .resizable, .miniaturizable],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = "Design gallery"
-            window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: DesignGallery())
-            window.center()
-            self.window = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
     }
 }
 

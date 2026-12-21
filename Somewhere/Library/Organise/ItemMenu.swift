@@ -19,9 +19,9 @@ struct ItemMenu: ViewModifier {
                 if ids.count == 1 {
                     ItemFileActions(model: model, item: item)
                 } else if item.isTrashed {
-                    Button("Delete \(ids.count)…") { model.confirmDelete(ids) }
+                    Button("Delete \(ids.count)") { model.confirmDelete(ids) }
                 } else {
-                    Button("Move \(ids.count) to Trash…") { model.confirmTrash(ids) }
+                    Button("Move \(ids.count) to Trash") { model.confirmTrash(ids) }
                 }
             }
     }
@@ -59,9 +59,9 @@ struct ItemFileActions: View {
         }
         Divider()
         if item.isTrashed {
-            Button("Delete…") { model.confirmDelete([item.id]) }
+            Button("Delete") { model.confirmDelete([item.id]) }
         } else {
-            Button("Move to Trash…") { model.confirmTrash([item.id]) }
+            Button("Move to Trash") { model.confirmTrash([item.id]) }
         }
     }
 }

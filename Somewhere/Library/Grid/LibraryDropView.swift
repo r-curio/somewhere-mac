@@ -14,6 +14,8 @@ final class LibraryDropState {
     @ObservationIgnored var rowFrames: [LibrarySection: CGRect] = [:]
     /// The part of the sidebar the rows scroll in, so a row scrolled out of sight takes no drops.
     @ObservationIgnored var rowsViewport = CGRect.infinite
+    /// Opens the folded sidebar for a drag too, to reach the Spaces inside others.
+    let peek = SidebarPeek()
 
     func row(at point: CGPoint) -> LibrarySection? {
         guard rowsViewport.contains(point) else { return nil }
@@ -31,8 +33,11 @@ final class LibraryDropView: NSView {
     private let store: LibraryStore
     private let dropState: LibraryDropState
 
-    init(model: LibraryModel, store: LibraryStore, dropState: LibraryDropState) {
-        let hosting = NSHostingView(rootView: LibraryView(model: model, dropState: dropState))
+    init(
+        model: LibraryModel, store: LibraryStore, dropState: LibraryDropState,
+        moveWindowButtons: @escaping (CGFloat) -> Void = { _ in }
+    ) {
+        let hosting = NSHostingView(rootView: LibraryView(model: model, dropState: dropState, moveWindowButtons: moveWindowButtons))
         // The window sets its own minimum size; the grid fits whatever it's given.
         hosting.sizingOptions = []
         self.hostingView = hosting
@@ -68,10 +73,12 @@ final class LibraryDropView: NSView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
+        dropState.peek.drag(to: nil)
         dropState.targetedRow = nil
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
+        dropState.peek.drag(to: nil)
         dropState.targetedRow = nil
     }
 
@@ -104,6 +111,7 @@ final class LibraryDropView: NSView {
     private func row(under sender: NSDraggingInfo) -> LibrarySection? {
         let point = hostingView.convert(sender.draggingLocation, from: nil)
         let topLeft = hostingView.isFlipped ? point : CGPoint(x: point.x, y: hostingView.bounds.height - point.y)
+        dropState.peek.drag(to: topLeft)
         return dropState.row(at: topLeft)
     }
 

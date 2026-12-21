@@ -81,11 +81,11 @@ Library/
 2. **Space membership lives in the item**, in `spaceIDs`, not in a list inside the
    Space. Adding 50 items to a Space writes 50 separate sidecars and never touches
    the Space file.
-3. **Deleting a Space removes only its file.** Items keep the old id in `spaceIDs`,
+3. **Deleting a Space removes only its file and those of the Spaces inside it.** Items keep the old id in `spaceIDs`,
    and readers ignore ids that have no Space file. Cleaning every member's sidecar
    would write many files at once and could drop valid memberships during an
-   incomplete copy. Any child Spaces move up a level before the parent file
-   goes. That rewrites their files and any top-level Space whose `position` changes.
+   incomplete copy. Child Spaces' files go first and the parent's last. Deleting
+   may also correct invalid parents in other Space files.
 4. **The sidecar is written last.** A folder with no `item.json` is incomplete
    and is skipped. Somewhere logs unreadable sidecars and skips them so one bad
    file never hides the whole library.

@@ -381,7 +381,7 @@ struct BrowserTests {
         #expect(item.originalFilename == "original.jpeg")
         #expect(item.extraFilenames == ["extra-1.png", "extra-2.png"])
         #expect(try store.fileURLs(for: item).map { try Data(contentsOf: $0) } == photos)
-        #expect(CardContent(item: item, aspectRatio: 1) == .post(text: "Three studies in ochre", author: "Jane", site: "Bluesky", aspectRatio: 1, photos: 3))
+        #expect(CardContent(item: item, aspectRatio: 1) == .post(text: "Three studies in ochre", author: "Jane", site: "Bluesky", aspectRatio: 1))
 
         _ = await session.reply(to: ["type": "save", "kind": "post", "text": "x", "pageURL": .string(page + "#reply"), "post": ["site": "Bluesky"]])
         #expect(await finish(in: session)["type"] == "duplicate")
