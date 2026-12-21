@@ -4,205 +4,362 @@ import Testing
 import UniformTypeIdentifiers
 @testable import Somewhere
 
-struct ArchiveBoxMotionTests {
-    private func pose(_ id: Int, _ motion: ArchiveBoxMotion) -> [Double]? {
-        motion.pose(of: ArchiveBoxArt.Item.all[id]).map { [$0.x, $0.y, $0.yaw, $0.tilt, $0.roll, $0.curlStart, $0.curlEnd] }
+@MainActor
+struct SavePileTests {
+    private let pile = SavePile.standard
+
+    @Test func everyPictureIsInTheApp() {
+        let pictures = pile.cards.compactMap(\.picture)
+        #expect(pictures.count == 4)
+        #expect(pictures.allSatisfy { FileManager.default.fileExists(atPath: $0.url.path) })
     }
 
-    private func expectClose(_ a: [Double]?, _ b: [Double], _ note: String) {
-        guard let a else { Issue.record("\(note): no pose"); return }
-        #expect(zip(a, b).allSatisfy { abs($0 - $1) < 0.01 }, "\(note): \(a) is not \(b)")
+    @Test func itShowsOneOfEachKindOfCard() {
+        let contents = pile.cards.map { CardContent(item: $0.item, aspectRatio: $0.picture?.aspectRatio) }
+        #expect(contents.filter { if case .picture = $0 { true } else { false } }.count == 4)
+        #expect(contents.contains { if case .note = $0 { true } else { false } })
+        #expect(contents.contains(.quote("Less, but better", speaker: "Dieter Rams")))
+        #expect(contents.contains(.highlight("White space is to be regarded as an active element", source: "The New Typography")))
+        #expect(contents.contains(.colour("#2F5D50")))
     }
 
-    private func run(_ motion: inout ArchiveBoxMotion, for seconds: Double) {
-        for _ in 0..<Int((seconds * 60).rounded()) { motion.advance(by: 1 / 60) }
-    }
-
-    /// Positions worked out by `design/empty-states/fall.js` at the same moments.
-    @Test(arguments: [
-        (0, 0.6, [23.492, -164.964, -1, 1.68, -4.013, -15.42, 15.42]),
-        (1, 0.9, [31.155, -129.744, 4, -0.415, 5.453, 7.802, -10.143]),
-        (4, 1.5, [25.307, -115.201, -9, 0.306, -6.284, 12.34, -12.34]),
-        (5, 2.0, [33.759, -151.058, -5, 13.466, -4.634, -30.522, 24.019]),
-        (6, 2.4, [97, -247.658, -30, 24.463, 11.403, -34.985, 24.985]),
-        (6, 2.8, [118.442, -168.365, -30, 28.756, 11.926, -39.535, 29.535]),
-        (7, 2.5, [-19.591, -367.727, -57, 26.858, -21.489, 21.692, -23.692]),
-    ])
-    func fallMatchesTheDesign(id: Int, time: Double, expected: [Double]) {
-        var motion = ArchiveBoxMotion()
-        motion.advance(by: time)
-        expectClose(pose(id, motion), expected, "\(id) at \(time)")
-    }
-
-    @Test func nothingShowsBeforeItFalls() {
-        let motion = ArchiveBoxMotion()
-        #expect(ArchiveBoxArt.Item.all.allSatisfy { motion.pose(of: $0) == nil })
-        #expect(!motion.isAtRest)
-    }
-
-    @Test func leftAloneItComesToRestAsOnTheBoard() {
-        var motion = ArchiveBoxMotion()
-        run(&motion, for: 10)
-        #expect(!motion.isAtRest)
-        run(&motion, for: 8.5)
-        #expect(motion.isAtRest)
-        for item in ArchiveBoxArt.Item.all {
-            let pose = motion.pose(of: item)
-            #expect(pose == ArchiveBoxMotion.still.pose(of: item))
-            #expect(pose == item.rest)
+    @Test func atRestEveryCardIsInsideThePile() {
+        for card in pile.cards {
+            #expect(abs(card.foot.x) + card.size.width / 2 <= SavePile.size.width / 2, "\(card.id)")
+            #expect(card.foot.y >= 0 && card.foot.y + card.size.height <= SavePile.size.height, "\(card.id)")
         }
     }
 
-    @Test func leavingTheBoxSettlesThePrintsAndComingBackLiftsThem() {
-        var motion = ArchiveBoxMotion()
-        run(&motion, for: 5)
-        motion.hover(true)
-        run(&motion, for: 1)
-        #expect(motion.isLifted)
-        motion.hover(false)
-        #expect(!motion.isAtRest)
-        run(&motion, for: 3)
-        #expect(motion.isAtRest)
-        // Home positions from hover.js.
-        for (id, home) in [(5, [18.187, 50.5, 1.5, 0, 0, 0, 0]), (6, [56.292, 70.5, -2, 0, 0, 0, 0]), (7, [-19.919, 24.5, 2.5, 0, 0, 0, 0])] {
-            expectClose(pose(id, motion), home, "home of \(id)")
-            #expect(motion.pose(of: ArchiveBoxArt.Item.all[id])?.isInside == true)
-        }
-        motion.hover(true)
-        #expect(!motion.isAtRest)
-        run(&motion, for: 3)
-        #expect(motion.pose(of: ArchiveBoxArt.Item.all[7])?.isInside == false)
-        #expect(!motion.isAtRest, "prints float while the pointer stays")
-    }
-
-    @Test func turningRoundPartWayNeverJumps() {
-        var motion = ArchiveBoxMotion()
-        run(&motion, for: 5)
-        var last = motion.pose(of: ArchiveBoxArt.Item.all[7])!
-        for frame in 0..<400 {
-            if frame % 23 == 0 { motion.hover(!motion.isHovered) }
-            motion.advance(by: 1 / 60)
-            let now = motion.pose(of: ArchiveBoxArt.Item.all[7])!
-            #expect(hypot(now.x - last.x, now.y - last.y) < 20)
-            last = now
+    @Test func aPointerFarAwayMovesNothing() {
+        for card in pile.cards {
+            #expect(SavePile.push(on: card, from: nil) == SavePile.Push())
+            let far = CGPoint(x: card.centre.x + SavePile.reach, y: card.centre.y)
+            #expect(SavePile.push(on: card, from: far) == SavePile.Push())
+            #expect(SavePile.push(on: card, from: card.centre) == SavePile.Push())
         }
     }
 
-    @Test func aPointerPassingDuringTheFallChangesNothing() {
-        var motion = ArchiveBoxMotion()
-        run(&motion, for: 1)
-        motion.hover(true)
-        run(&motion, for: 1)
-        motion.hover(false)
-        run(&motion, for: 3)
-        #expect(motion.isLifted)
+    @Test func cardsGiveWayFromThePointerAndTurnAsTheyGo() {
+        let card = pile.cards[0]
+        let fromLeft = SavePile.push(on: card, from: CGPoint(x: card.centre.x - 46, y: card.centre.y))
+        #expect(abs(fromLeft.offset.width - SavePile.force * 0.8) < 0.001)
+        #expect(fromLeft.offset.height == 0)
+        #expect(abs(fromLeft.turn - fromLeft.offset.width * SavePile.turn) < 0.001)
+        let fromRight = SavePile.push(on: card, from: CGPoint(x: card.centre.x + 46, y: card.centre.y))
+        #expect(fromRight.offset.width == -fromLeft.offset.width)
+        #expect(fromRight.turn == -fromLeft.turn)
+    }
+
+    @Test func theyHardlySinkOntoTheTitle() {
+        let card = pile.cards[0]
+        let up = SavePile.push(on: card, from: CGPoint(x: card.centre.x, y: card.centre.y + 46))
+        let down = SavePile.push(on: card, from: CGPoint(x: card.centre.x, y: card.centre.y - 46))
+        #expect(up.offset.height < 0)
+        #expect(abs(down.offset.height + up.offset.height * SavePile.sink) < 0.001)
     }
 }
 
 @MainActor
-struct ArchiveBoxViewTests {
-    /// A window that says whether it can be seen, as macOS would.
-    private final class SeenWindow: NSWindow {
-        var isSeen = true {
-            didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
-        }
-        override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
+struct EmptySceneTests {
+    private let rest = EmptyScene.Pose()
+    private let sheet = CGSize(width: 1184, height: 828)
+
+    private var scenes: [EmptyScene] {
+        [.pile, .filed, .favorites, .tags, .trash, .room(size: sheet)]
     }
 
-    @Test func itRunsOnlyWhileItCanBeSeenAndHasSomethingToMove() {
-        let view = ArchiveBoxView()
-        #expect(!view.isRunning)
-        let window = SeenWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        window.contentView = view
-        #expect(view.isRunning)
-        window.isSeen = false
-        #expect(!view.isRunning)
-        window.isSeen = true
-        #expect(view.isRunning)
+    private func saves(in scene: EmptyScene) -> [EmptyScene.Piece] { scene.pieces.filter(\.isSave) }
 
-        var time = 0.0
-        while view.isRunning, time < 30 {
-            view.nextFrame(at: time)
-            time += 1 / 60
+    @Test func everyPlaceButASpaceHasItsOwnScene() {
+        for kind in [EmptyScene.Kind.pile, .filed, .favorites, .tags, .trash] {
+            #expect(EmptyScene.standard(kind)?.kind == kind)
         }
-        #expect((15..<18).contains(time), "comes to rest on its own")
-        view.hover(true)
-        #expect(view.isRunning)
-        view.show(scale: 1, headroom: 0, isStill: true)
-        #expect(!view.isRunning)
-        view.show(scale: 1, headroom: 0, isStill: false)
-        view.hover(true)
-        #expect(view.isRunning)
-        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
-        #expect(!view.motion.isHovered)
-        window.contentView = nil
-        #expect(!view.isRunning)
+        #expect(EmptyScene.standard(.space) == nil)
+        #expect(EmptyScene.room(size: sheet).kind == .space)
     }
 
-    /// Drawn for real, since a sheet's outline depends on how it is turned and curled.
-    @Test(arguments: [0.0, 108, 400, 900])
-    func everythingStartsOutOfSight(headroom: Double) throws {
-        func picture(_ pose: @escaping (ArchiveBoxArt.Item) -> SheetPose?) throws -> Data? {
-            let size = CGSize(width: 455, height: 447 + headroom)
-            let context = try #require(CGContext(
-                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.translateBy(x: size.width / 2, y: size.height - headroom)
-            context.scaleBy(x: 1, y: -1)
-            context.translateBy(x: -ArchiveBoxArt.frame.midX, y: -ArchiveBoxArt.frame.minY)
-            ArchiveBoxArt(context: context).draw(pose: pose)
-            return context.makeImage()?.dataProvider?.data as Data?
-        }
-        let box = try picture { _ in nil }
-        for item in ArchiveBoxArt.Item.all {
-            var motion = ArchiveBoxMotion()
-            motion.advance(by: item.fall.start + 0.0001)
-            #expect(motion.pose(of: item, headroom: headroom) != nil)
-            #expect(try picture { $0.id == item.id ? motion.pose(of: $0, headroom: headroom) : nil } == box, "item \(item.id)")
+    @Test func piecesAreNumberedFromTheBackAndAnswerOneForOne() {
+        for scene in scenes {
+            #expect(scene.pieces.map(\.id) == Array(scene.pieces.indices), "\(scene.kind)")
+            #expect(scene.poses(pointer: nil).count == scene.pieces.count, "\(scene.kind)")
+            #expect(scene.poses(pointer: CGPoint(x: 100, y: 100)).count == scene.pieces.count, "\(scene.kind)")
         }
     }
 
-    @Test func reduceMotionShowsTheFinishedPictureAndIgnoresThePointer() {
-        let view = ArchiveBoxView()
-        view.show(scale: 1, headroom: 100, isStill: true)
-        #expect(view.motion.isAtRest)
-        view.hover(true)
-        #expect(view.motion.isAtRest)
-        #expect(!view.motion.isHovered)
-        #expect(view.motion.pose(of: ArchiveBoxArt.Item.all[7]) == ArchiveBoxArt.Item.all[7].rest)
+    @Test func thePileIsTheOneSavePileLaysOut() {
+        let cards = SavePile.standard.cards
+        #expect(EmptyScene.pile.size == SavePile.size)
+        #expect(EmptyScene.pile.pieces.map(\.centre) == cards.map(\.centre))
+        #expect(EmptyScene.pile.pieces.map(\.tilt) == cards.map(\.tilt))
+        let pointer = CGPoint(x: 380, y: 220)
+        let pushes = cards.map { SavePile.push(on: $0, from: pointer) }
+        #expect(EmptyScene.pile.poses(pointer: pointer).map(\.offset) == pushes.map(\.offset))
+        #expect(EmptyScene.pile.poses(pointer: pointer).map(\.turn) == pushes.map(\.turn))
     }
 
-    @Test func itLetsClicksAndDropsThrough() {
-        let view = ArchiveBoxView()
-        view.frame = NSRect(x: 0, y: 0, width: 460, height: 560)
-        #expect(view.hitTest(NSPoint(x: 200, y: 200)) == nil)
+    @Test func atRestEveryPieceIsInsideItsScene() {
+        for scene in [EmptyScene.filed, .favorites, .tags, .trash] {
+            for piece in scene.pieces {
+                #expect(piece.centre.x - piece.size.width / 2 >= 0 && piece.centre.x + piece.size.width / 2 <= scene.size.width, "\(scene.kind) \(piece.id)")
+                #expect(piece.centre.y - piece.size.height / 2 >= 0 && piece.centre.y + piece.size.height / 2 <= scene.size.height, "\(scene.kind) \(piece.id)")
+            }
+        }
+    }
+
+    @Test func withThePointerAwayOnlyFavoritesIsNotAtRest() {
+        for scene in scenes where scene.kind != .favorites {
+            #expect(scene.poses(pointer: nil).allSatisfy { $0 == rest }, "\(scene.kind)")
+        }
+    }
+
+    // MARK: Unsorted
+
+    @Test func unsortedFilesEverySaveUnderASpaceThatCountsThem() {
+        let scene = EmptyScene.filed
+        var filed = 0
+        for piece in scene.pieces {
+            if case .space(_, _, let count) = piece.content {
+                // The saves of a Space come just before its name, and stand above it.
+                let above = scene.pieces[(piece.id - count)..<piece.id]
+                #expect(above.allSatisfy { $0.isSave && $0.centre.x == piece.centre.x && $0.centre.y < piece.centre.y })
+                #expect(piece.entry == rest, "names are there from the start")
+                filed += count
+            } else {
+                #expect(piece.tilt == 0, "filed saves stand straight")
+            }
+        }
+        #expect(filed == saves(in: scene).count)
+        #expect(filed == 7)
+    }
+
+    @Test func unsortedStartsAsALoosePileInTheMiddle() {
+        let scene = EmptyScene.filed
+        for piece in saves(in: scene) {
+            let start = CGPoint(x: piece.centre.x + piece.entry.offset.width, y: piece.centre.y + piece.entry.offset.height)
+            #expect(abs(start.x - scene.size.width / 2) <= 150, "\(piece.id)")
+            #expect(start.y - piece.size.height / 2 >= 0 && start.y + piece.size.height / 2 <= scene.size.height, "\(piece.id)")
+            #expect(piece.entry.turn != 0, "\(piece.id)")
+        }
+    }
+
+    @Test func thePointerKnocksFiledSavesOutOfLineButNotTheNames() {
+        let scene = EmptyScene.filed
+        let save = saves(in: scene)[1]
+        let poses = scene.poses(pointer: CGPoint(x: save.centre.x - 40, y: save.centre.y))
+        #expect(poses[save.id].offset.width > 0)
+        #expect(poses[save.id].turn > 0)
+        for piece in scene.pieces where !piece.isSave {
+            #expect(poses[piece.id] == rest)
+        }
+    }
+
+    // MARK: Favorites
+
+    @Test func theMiddleSaveWearsTheStarUntilThePointerComes() {
+        let scene = EmptyScene.favorites
+        let poses = scene.poses(pointer: nil)
+        #expect(poses.filter(\.isStarred).count == 1)
+        #expect(poses[EmptyScene.Favorites.home].isStarred)
+        #expect(scene.pieces[EmptyScene.Favorites.home].centre.x == scene.size.width / 2)
+    }
+
+    @Test func theSaveNearestThePointerTakesTheStar() {
+        let scene = EmptyScene.favorites
+        for piece in scene.pieces {
+            let poses = scene.poses(pointer: piece.centre)
+            #expect(poses.filter(\.isStarred).count == 1)
+            let chosen = poses[piece.id]
+            #expect(chosen.isStarred && chosen.isForward && chosen.wash == 0)
+            #expect(chosen.offset.height < 0 && chosen.scale > 1)
+            #expect(chosen.turn == -piece.tilt, "it stands straight")
+            for other in scene.pieces where other.id != piece.id {
+                #expect(!poses[other.id].isStarred && poses[other.id].wash > 0 && poses[other.id].scale < 1)
+            }
+        }
+    }
+
+    // MARK: Tags
+
+    @Test func eachTagCountsTheSavesThatCarryIt() {
+        let scene = EmptyScene.tags
+        let rows = scene.pieces.filter(\.isTag)
+        #expect(rows.count == 4)
+        for row in rows {
+            guard case .tag(let name, let count) = row.content else { continue }
+            #expect(row.tags == [name])
+            #expect(saves(in: scene).filter { $0.tags.contains(name) }.count == count, "\(name)")
+        }
+        #expect(saves(in: scene).allSatisfy { !$0.tags.isEmpty })
+    }
+
+    @Test func pointingAtATagBringsItsSavesForward() {
+        let scene = EmptyScene.tags
+        for row in scene.pieces.filter(\.isTag) {
+            let poses = scene.poses(pointer: row.centre)
+            #expect(poses[row.id].isLit)
+            for other in scene.pieces.filter(\.isTag) where other.id != row.id {
+                #expect(poses[other.id] == rest)
+            }
+            for save in saves(in: scene) {
+                let pose = poses[save.id]
+                if save.tags.contains(row.tags[0]) {
+                    #expect(pose.isForward && pose.offset.height < 0 && pose.wash == 0 && pose.turn == -save.tilt)
+                } else {
+                    #expect(!pose.isForward && pose.offset.height > 0 && pose.wash > 0)
+                }
+            }
+        }
+    }
+
+    @Test func pointingAtASaveLightsItsTags() {
+        let scene = EmptyScene.tags
+        // The poster, near its top, where nothing lies over it.
+        let poster = scene.pieces[0]
+        let poses = scene.poses(pointer: CGPoint(x: poster.centre.x, y: poster.centre.y - 90))
+        #expect(poses[poster.id].isForward && poses[poster.id].offset.height < 0)
+        #expect(poster.tags.count == 3)
+        for row in scene.pieces.filter(\.isTag) {
+            #expect(poses[row.id].isLit == poster.tags.contains(row.tags[0]))
+        }
+        for save in saves(in: scene) where save.id != poster.id {
+            #expect(poses[save.id] == rest, "the others stay as they are")
+        }
+    }
+
+    @Test func whereSavesOverlapTheOneOnTopAnswers() {
+        let scene = EmptyScene.tags
+        // The film lies over the poster's right side.
+        let film = scene.pieces[2]
+        let poses = scene.poses(pointer: CGPoint(x: film.centre.x - 60, y: film.centre.y))
+        #expect(scene.pieces[0].holds(CGPoint(x: film.centre.x - 60, y: film.centre.y)))
+        #expect(poses[film.id].isForward)
+        #expect(poses[0] == rest)
+    }
+
+    // MARK: Trash
+
+    @Test func trashHoldsBlankSheetsThatDriftFromThePointer() {
+        let scene = EmptyScene.trash
+        #expect(scene.pieces.count == 3)
+        #expect(scene.pieces.allSatisfy { if case .sheet = $0.content { true } else { false } })
+        let sheet = scene.pieces[0]
+        let poses = scene.poses(pointer: CGPoint(x: sheet.centre.x + 50, y: sheet.centre.y))
+        #expect(poses[sheet.id].offset.width < 0)
+        #expect(poses[sheet.id].turn < 0)
+    }
+
+    // MARK: A Space
+
+    @Test(arguments: [CGSize(width: 1184, height: 828), CGSize(width: 960, height: 700), CGSize(width: 1600, height: 1000)])
+    func aSpaceKeepsItsSavesAtTheEdgesAndItsMiddleClear(size: CGSize) {
+        let scene = EmptyScene.room(size: size)
+        #expect(scene.size == size)
+        #expect(scene.pieces.count == 6)
+        #expect(scene.pieces.filter { $0.centre.x < size.width / 2 }.count == 3)
+        for piece in scene.pieces {
+            let isLeading = piece.centre.x < size.width / 2
+            let reach = isLeading ? piece.centre.x + piece.size.width / 2 : size.width - (piece.centre.x - piece.size.width / 2)
+            #expect(reach > 0 && reach <= EmptyScene.Room.peek, "\(piece.id) shows, and no further in than the title allows")
+            // Before it arrives it is out of sight, on its own side.
+            let start = piece.centre.x + piece.entry.offset.width
+            #expect(isLeading ? start + piece.size.width / 2 < 0 : start - piece.size.width / 2 > size.width, "\(piece.id)")
+            #expect((0...size.height).contains(piece.centre.y))
+        }
+    }
+
+    @Test func savesLeanInTowardThePointerAndStopShortOfIt() {
+        let scene = EmptyScene.room(size: sheet)
+        let poster = scene.pieces[1]
+        var last: CGFloat = 0
+        for distance in [400.0, 300, 200, 100] {
+            let pose = scene.poses(pointer: CGPoint(x: poster.centre.x + distance, y: poster.centre.y))[poster.id]
+            #expect(pose.offset.width > last, "nearer pulls further")
+            #expect(pose.offset.width < distance, "never under the pointer")
+            #expect(pose.offset.height == 0)
+            last = pose.offset.width
+        }
+        let far = scene.poses(pointer: CGPoint(x: poster.centre.x + EmptyScene.Room.reach, y: poster.centre.y))
+        #expect(far[poster.id] == rest)
+        // It straightens as it comes, and never turns past upright.
+        let close = scene.poses(pointer: CGPoint(x: poster.centre.x + 135, y: poster.centre.y))[poster.id]
+        #expect(close.turn < 0 && close.turn >= -poster.tilt)
+        #expect(abs(close.turn) > abs(far[poster.id].turn))
     }
 }
 
 @MainActor
-struct FirstSaveLayoutTests {
-    private func used(_ layout: FirstSaveLayout) -> CGFloat {
+struct EmptyPlaceLayoutTests {
+    private func used(_ layout: EmptyPlaceLayout) -> CGFloat {
         layout.art.height + layout.titleStyle.leading + SomewhereControlSize.regular.height + layout.gap * 2
     }
 
     @Test func fullSizeMatchesTheBoard() {
         // The sheet below the toolbar, as drawn.
-        let layout = FirstSaveLayout(size: CGSize(width: 1184, height: 828))
+        let layout = EmptyPlaceLayout.firstSave(size: CGSize(width: 1184, height: 828))
         #expect(layout.scale == 1)
         #expect(layout.gap == SomewhereSpacing.s6)
         #expect(layout.titleStyle == .display)
+        // Centred, with as much above the pile as below the buttons.
+        #expect(layout.artOrigin.x == (1184 - SavePile.size.width) / 2)
+        #expect(layout.artOrigin.y == (828 - used(layout)) / 2)
+        #expect(layout.scenePoint(layout.artOrigin) == .zero)
     }
 
     @Test(arguments: [CGSize(width: 420, height: 336), CGSize(width: 420, height: 900), CGSize(width: 1400, height: 336), CGSize(width: 700, height: 560)])
     func everythingFits(size: CGSize) {
-        let layout = FirstSaveLayout(size: size)
+        let layout = EmptyPlaceLayout.firstSave(size: size)
         #expect(layout.scale > 0.3)
         #expect(used(layout) + SomewhereSpacing.s4 * 2 <= size.height + 0.01)
+        #expect(layout.art.width <= size.width - LibraryMetrics.contentPadding * 2 + 0.01)
         let style = layout.titleStyle
-        let title = NSAttributedString(string: FirstSaveLayout.title, attributes: [.font: style.nsFont, .kern: style.trackingPoints])
+        let title = NSAttributedString(string: EmptyPlaceLayout.firstSaveTitle, attributes: [.font: style.nsFont, .kern: style.trackingPoints])
         #expect(title.size().width <= size.width - LibraryMetrics.contentPadding * 2 + 1)
+    }
+
+    @Test(arguments: [CGSize(width: 1184, height: 828), CGSize(width: 420, height: 336), CGSize(width: 420, height: 900), CGSize(width: 1400, height: 336), CGSize(width: 700, height: 560)])
+    func aSceneAndItsWordsFitWithNoButtons(size: CGSize) {
+        let places: [(EmptyScene, [String])] = [(.filed, ["All sorted", "Nothing left in Unsorted"]), (.favorites, ["No favorites yet"]), (.tags, ["No tags yet"]), (.trash, ["Trash is empty"])]
+        for (scene, titles) in places {
+            let layout = EmptyPlaceLayout(size: size, scene: scene, titles: titles)
+            let words = layout.titleStyle.leading * CGFloat(titles.count)
+            #expect(layout.scale > 0.2 && layout.scale <= scene.kind.fullScale, "\(scene.kind)")
+            #expect(layout.art.height + words + layout.gap * 3 <= size.height + 0.01, "\(scene.kind)")
+            #expect(layout.art.width <= size.width - LibraryMetrics.contentPadding * 2 + 0.01, "\(scene.kind)")
+            // Centred, with as much above the scene as below the words.
+            #expect(abs(layout.artOrigin.y - (size.height - layout.art.height - words - layout.gap) / 2) < 0.01, "\(scene.kind)")
+            #expect(layout.scenePoint(layout.artOrigin) == .zero)
+            for title in titles {
+                let width = NSAttributedString(string: title, attributes: [.font: layout.titleStyle.nsFont, .kern: layout.titleStyle.trackingPoints]).size().width
+                #expect(width <= size.width - LibraryMetrics.contentPadding * 2 + 1, "\(title)")
+            }
+        }
+    }
+
+    @Test func theQuietPlacesAreDrawnSmallerThanThePile() {
+        let size = CGSize(width: 1184, height: 828)
+        #expect(EmptyPlaceLayout(size: size, scene: .trash, titles: ["Trash is empty"]).scale == EmptyScene.Kind.trash.fullScale)
+        #expect(EmptyPlaceLayout(size: size, scene: .filed, titles: ["All sorted", "Nothing left in Unsorted"]).scale == EmptyScene.Kind.filed.fullScale)
+        #expect(EmptyPlaceLayout(size: size, scene: .tags, titles: ["No tags yet"]).scale == 1)
+    }
+
+    @Test func aSpaceFillsItsSheetAndShrinksWithIt() {
+        let title = "Nothing here yet"
+        let full = EmptyRoomLayout(size: CGSize(width: 1184, height: 828), title: title)
+        #expect(full.scale == 1)
+        #expect(full.scene == CGSize(width: 1184, height: 828))
+        #expect(full.titleStyle == .display)
+        #expect(full.scenePoint(CGPoint(x: 10, y: 20)) == CGPoint(x: 10, y: 20))
+
+        for size in [CGSize(width: 480, height: 700), CGSize(width: 960, height: 350), CGSize(width: 420, height: 336)] {
+            let small = EmptyRoomLayout(size: size, title: title)
+            #expect(small.scale < 1 && small.scale > 0.3)
+            #expect(abs(small.scene.width * small.scale - size.width) < 0.01 && abs(small.scene.height * small.scale - size.height) < 0.01)
+            // The title stays between the saves waiting at each side.
+            let style = small.titleStyle
+            let width = NSAttributedString(string: title, attributes: [.font: style.nsFont, .kern: style.trackingPoints]).size().width
+            #expect(width <= size.width - EmptyScene.Room.peek * small.scale * 2 + 1)
+        }
+        #expect(EmptyRoomLayout(size: .zero, title: title).scenePoint(.zero) == nil)
     }
 }
 

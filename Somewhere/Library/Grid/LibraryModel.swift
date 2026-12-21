@@ -178,8 +178,8 @@ final class LibraryModel {
     /// How far the grid has been scrolled in all to keep that card in place.
     var heldScroll: CGFloat = 0
 
-    /// Things fall into the empty library's box once per window, not again after each search.
-    @ObservationIgnored var hasSeenArchiveBox = false
+    /// What an empty place shows arrives once per window, not again after each search or visit.
+    @ObservationIgnored var seenEmptyScenes: Set<EmptyScene.Kind> = []
 
     /// The Settings page, which covers the library while it is open.
     @ObservationIgnored let settings = SettingsNavigation()
