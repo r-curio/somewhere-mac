@@ -223,7 +223,24 @@ struct SaveAnythingTests {
         #expect(SaveAnything.step(selection: .text("Ink"), isBrowser: false) == .saveQuote("Ink"))
     }
 
-    @Test(arguments: [Selection.nothing, .unreadable, .text(" \n")])
+    /// What the address bar has selected once it is clicked.
+    @Test(arguments: ["https://example.com/brush?a=1", "example.com", "example.com/brush"])
+    func anAddressSelectedInABrowserMeansThePage(address: String) {
+        #expect(SaveAnything.step(selection: .text(address), isBrowser: true) == .savePage)
+        #expect(SaveAnything.step(selection: .text(address), isBrowser: false) == .saveQuote(address))
+    }
+
+    @Test(arguments: ["Ink", "Ink.", "See example.com", "me@example.com"])
+    func otherWordsInABrowserAreAQuote(words: String) {
+        #expect(SaveAnything.step(selection: .text(words), isBrowser: true) == .saveQuote(words))
+    }
+
+    @Test func aSelectionThatCannotBeReadIsNotMistakenForThePage() {
+        #expect(SaveAnything.step(selection: .unreadable, isBrowser: true) == .sayQuoteFailed)
+        #expect(SaveAnything.step(selection: .unreadable, isBrowser: false) == .openPanel)
+    }
+
+    @Test(arguments: [Selection.nothing, .text(" \n")])
     func withoutTextItIsThePageOrThePanel(selection: Selection) {
         #expect(SaveAnything.step(selection: selection, isBrowser: true) == .savePage)
         #expect(SaveAnything.step(selection: selection, isBrowser: false) == .openPanel)

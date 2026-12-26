@@ -20,9 +20,11 @@ struct SelectionReader {
     var answerTimeout: Float = 1
     /// How long it gets to copy. A long selection in a PDF takes a while.
     var copyTimeout: Duration = .seconds(2)
+    /// How long reading what is on the clipboard may take. It can be large, or on another device.
+    var clipboardTimeout: Duration = .seconds(10)
 
     /// For when something else happens if nothing is selected, and the user is waiting for it.
-    static let quick = SelectionReader(answerTimeout: 0.5, copyTimeout: .milliseconds(700))
+    static let quick = SelectionReader(answerTimeout: 0.5, copyTimeout: .milliseconds(700), clipboardTimeout: .seconds(1))
 
     func selection(in app: NSRunningApplication) async -> Selection {
         let processID = app.processIdentifier
@@ -44,15 +46,13 @@ struct SelectionReader {
     }
 
     nonisolated private static func ask(_ processID: pid_t, timeout: Float) -> Answer {
+        // Set on this, the limit counts for every element.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), timeout)
         let app = AXUIElementCreateApplication(processID)
-        AXUIElementSetMessagingTimeout(app, timeout)
         guard let focused = attribute(kAXFocusedUIElementAttribute, of: app).value, CFGetTypeID(focused) == AXUIElementGetTypeID() else {
             return canCopy(app) ? .unknown : .known(.nothing)
         }
         let element = unsafeDowncast(focused, to: AXUIElement.self)
-        // The limit counts only for the element it is set on.
-        AXUIElementSetMessagingTimeout(element, timeout)
-
         let subrole = attribute(kAXSubroleAttribute, of: element)
         // A password is never copied, whatever the app would allow. Nor is anything that could be one.
         if subrole.value as? String == kAXSecureTextFieldSubrole { return .known(.nothing) }
@@ -66,16 +66,18 @@ struct SelectionReader {
     }
 
     /// Whether Copy in the app's menus is on. Pressing ⌘C while it is off only makes the Mac beep.
-    /// True as well when there is no such item, or the app doesn't say.
+    /// True as well when there is no such item, or the app doesn't say, or takes too long to.
     nonisolated private static func canCopy(_ app: AXUIElement) -> Bool {
         func children(of element: AXUIElement) -> [AXUIElement] {
             attribute(kAXChildrenAttribute, of: element).value as? [AXUIElement] ?? []
         }
         guard let bar = attribute(kAXMenuBarAttribute, of: app).value, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return true }
-        // Found by its keys, since its name depends on the language.
-        for item in children(of: unsafeDowncast(bar, to: AXUIElement.self)).lazy.flatMap(children).flatMap(children)
-        where attribute(kAXMenuItemCmdCharAttribute, of: item).value as? String == "C"
-            && attribute(kAXMenuItemCmdModifiersAttribute, of: item).value as? Int == 0 {
+        let end = ContinuousClock.now + .milliseconds(300)
+        for item in children(of: unsafeDowncast(bar, to: AXUIElement.self)).lazy.flatMap(children).flatMap(children) {
+            // Found by its keys, since its name depends on the language.
+            let key = attribute(kAXMenuItemCmdCharAttribute, of: item)
+            guard key.error != .cannotComplete, ContinuousClock.now < end else { return true }
+            guard key.value as? String == "C", attribute(kAXMenuItemCmdModifiersAttribute, of: item).value as? Int == 0 else { continue }
             return attribute(kAXEnabledAttribute, of: item).value as? Bool ?? true
         }
         return true
@@ -105,9 +107,10 @@ struct SelectionReader {
     private func copy(from app: NSRunningApplication) async -> Selection {
         await keysReleased()
         // Off the main thread too: another app may have to make its part of the clipboard first.
-        guard let kept = await Task.detached(priority: .userInitiated, operation: { ClipboardCopy(of: .general) }).value else {
-            return .unreadable
-        }
+        let reading = Reading()
+        Task { reading.finish(with: await Task.detached(priority: .userInitiated) { ClipboardCopy(of: .general) }.value) }
+        _ = await wait(atMost: clipboardTimeout) { reading.isDone }
+        guard let kept = reading.copy else { return .unreadable }
         // The user may have moved on, or copied something, while Somewhere was reading.
         let clipboard = NSPasteboard.general
         guard clipboard.changeCount == kept.changeCount,
@@ -119,12 +122,41 @@ struct SelectionReader {
             event?.flags = .maskCommand
             event?.post(tap: .cgSessionEventTap)
         }
-        guard await wait(atMost: copyTimeout, until: { clipboard.changeCount != kept.changeCount }) else { return .nothing }
+        guard await wait(atMost: copyTimeout, until: { clipboard.changeCount != kept.changeCount }) else {
+            restoreLateCopy(over: kept)
+            return .nothing
+        }
         // Some apps clear the clipboard first and write to it a moment later.
         _ = await wait(atMost: .milliseconds(200)) { clipboard.string(forType: .string) != nil }
         let text = Self.selectedText(copiedTo: clipboard)
         kept.restore(to: clipboard)
         return text.map(Selection.text) ?? .nothing
+    }
+
+    private final class Reading {
+        private(set) var copy: ClipboardCopy?
+        private(set) var isDone = false
+
+        func finish(with copy: ClipboardCopy?) {
+            self.copy = copy
+            isDone = true
+        }
+    }
+
+    /// Puts the clipboard back when the app copies after all, some time after Somewhere stopped waiting.
+    /// Left alone once the user has clicked or pressed ⌘, since then it may be something they copied.
+    private func restoreLateCopy(over kept: ClipboardCopy) {
+        func userActions() -> [UInt32] {
+            [.flagsChanged, .leftMouseDown, .rightMouseDown].map { CGEventSource.counterForEventType(.hidSystemState, eventType: $0) }
+        }
+        let before = userActions()
+        Task {
+            let clipboard = NSPasteboard.general
+            guard await wait(atMost: .seconds(4), until: { clipboard.changeCount != kept.changeCount || userActions() != before }),
+                  userActions() == before else { return }
+            _ = await wait(atMost: .milliseconds(200)) { clipboard.string(forType: .string) != nil }
+            kept.restore(to: clipboard)
+        }
     }
 
     /// `nil` when what was copied isn't words the user selected: a file in Finder, which brings its name
