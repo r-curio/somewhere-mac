@@ -92,7 +92,9 @@ enum PasteboardReader {
         let queue = OperationQueue()
         let collector = PromisedFiles(expected: receivers.reduce(0) { $0 + max($1.fileTypes.count, 1) })
         for receiver in receivers {
-            receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { url, error in
+            // `@Sendable` because it is called on the queue. Without it Swift takes it for main actor
+            // code, like the rest of this type, and stops the app.
+            receiver.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { @Sendable url, error in
                 collector.add(error == nil ? url : nil)
             }
         }
