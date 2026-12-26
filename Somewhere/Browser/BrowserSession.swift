@@ -299,7 +299,7 @@ actor BrowserSession {
 
     private func finishLink(_ current: Incoming) async throws -> JSONValue {
         guard let url = current.pageURL else { throw Failure.invalid }
-        if var existing = try store.allItems().first(where: { $0.type == .link && $0.source.url.map(Self.isSame(url)) == true }) {
+        if var existing = try store.allItems().first(where: { $0.isLink(to: url) }) {
             // Saved before Somewhere kept them, or from a link to the page.
             if existing.details == nil, let details = current.details {
                 existing = try store.edit(itemID: existing.id) { if $0.details == nil { $0.details = details } }
@@ -338,7 +338,7 @@ actor BrowserSession {
     private func finishQuote(_ current: Incoming) async throws -> JSONValue {
         guard !current.text.isEmpty else { throw Failure.invalid }
         // The same words on another page are another quote.
-        let isSamePage = { (url: URL?) in current.pageURL.map { page in url.map(Self.isSame(page)) == true } ?? (url == nil) }
+        let isSamePage = { (url: URL?) in current.pageURL.map { page in url?.isSamePage(as: page) == true } ?? (url == nil) }
         if let existing = try store.allItems().first(where: { $0.type == .quote && $0.text == current.text && isSamePage($0.source.url) }) {
             return saved(existing, as: "duplicate")
         }
@@ -361,7 +361,7 @@ actor BrowserSession {
     /// be read is saved by the extension as a link instead.
     private func finishPost(_ current: Incoming) async throws -> JSONValue {
         guard let url = current.pageURL, let post = current.post else { throw Failure.invalid }
-        if let existing = try store.allItems().first(where: { $0.type == .post && $0.source.url.map(Self.isSame(url)) == true }) {
+        if let existing = try store.allItems().first(where: { $0.type == .post && $0.source.url?.isSamePage(as: url) == true }) {
             return saved(existing, as: "duplicate")
         }
         var media: [URL] = []
@@ -407,18 +407,6 @@ actor BrowserSession {
         var item = Item(type: .colour, title: "", text: hex, source: source(current.pageURL))
         item.palette = [hex]
         return saved(try await store.create(item), as: "saved")
-    }
-
-    /// Two addresses of the same page, whichever part of it they point to.
-    private static func isSame(_ url: URL) -> (URL) -> Bool {
-        func page(_ url: URL) -> String {
-            let address = url.absoluteString
-            // Some sites keep their pages after the "#", as in "#/settings".
-            guard let fragment = url.fragment(percentEncoded: true), !fragment.hasPrefix("/"), !fragment.hasPrefix("!") else { return address }
-            return String(address.dropLast(fragment.count + 1))
-        }
-        let wanted = page(url)
-        return { page($0) == wanted }
     }
 
     private func source(_ url: URL?) -> ItemSource {

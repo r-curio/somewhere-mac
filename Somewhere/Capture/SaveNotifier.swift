@@ -8,14 +8,29 @@ import UserNotifications
 enum SaveNote: Equatable, Sendable {
     /// Something was saved, and where.
     case saved(SavedPlace)
+    /// It was in the library before, so nothing new was saved.
+    case alreadySaved
     /// Something wasn't saved, and why, such as “Somewhere can’t save “Report.pdf””.
     case problem(String)
+    /// macOS keeps Somewhere from asking this browser for its page.
+    case automationOff(browser: String)
 
     var title: String {
         switch self {
         case .saved(.inbox): String(localized: "Saved to Unsorted")
         case .saved(.space(let name)): String(localized: "Saved to \(name)")
+        // The same words as the Chrome extension's save card.
+        case .alreadySaved: String(localized: "Already in Somewhere")
         case .problem(let message): message
+        case .automationOff(let browser): String(localized: "Turn on \(browser) in Automation to save its pages")
+        }
+    }
+
+    /// The System Settings page a click opens, when that is where the fix is. Otherwise a click opens the library.
+    var settingsURL: URL? {
+        switch self {
+        case .automationOff: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        default: nil
         }
     }
 }
@@ -26,13 +41,15 @@ enum SaveNote: Equatable, Sendable {
 /// "Notify when something is saved" in Settings turns the confirmations off. Problems are
 /// still shown, because a save that failed would otherwise go unnoticed.
 /// When notifications are off for Somewhere in macOS, nothing is shown; the saved item still appears in
-/// the library. Clicking a notification opens the library.
+/// the library. Clicking a notification opens the library, or System Settings when the fix is there.
 @MainActor
 final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = SaveNotifier()
 
     /// Groups Somewhere's confirmations into one stack in Notification Center.
     static let threadIdentifier = "com.rcurio.Nen.saves"
+
+    nonisolated static let settingsURLKey = "settingsURL"
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Notifications")
 
@@ -41,8 +58,8 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     static func shouldPost(_ note: SaveNote, defaults: UserDefaults = .standard) -> Bool {
         switch note {
-        case .saved: defaults.object(forKey: settingKey) as? Bool ?? true
-        case .problem: true
+        case .saved, .alreadySaved: defaults.object(forKey: settingKey) as? Bool ?? true
+        case .problem, .automationOff: true
         }
     }
 
@@ -85,6 +102,7 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         content.title = note.title
         content.threadIdentifier = threadIdentifier
+        if let settingsURL = note.settingsURL { content.userInfo = [settingsURLKey: settingsURL.absoluteString] }
         if let attachmentURL,
            let attachment = try? UNNotificationAttachment(identifier: "thumbnail", url: attachmentURL) {
             content.attachments = [attachment]
@@ -160,7 +178,12 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        let settings = response.notification.request.content.userInfo[Self.settingsURLKey] as? String
         await MainActor.run {
+            if let url = settings.flatMap(URL.init(string:)) {
+                NSWorkspace.shared.open(url)
+                return
+            }
             AppActions.shared.perform(.openLibrary)
         }
     }

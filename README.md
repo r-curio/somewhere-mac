@@ -42,7 +42,7 @@ Run `xcodegen generate` again after pulling changes that add, move or remove fil
 
 ### Signing
 
-- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
+- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording and Automation stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
 - **Release** builds are signed with a Developer ID Application certificate for direct distribution, with the hardened runtime on.
 
 The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `project.yml`.
@@ -56,6 +56,12 @@ Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Ap
 Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.
 
 Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app does.
+
+### Save the page in your browser
+
+Press ⌃⌥⌘L in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium to save the page in front as a link in Unsorted. The shortcut can be changed in Settings, under General. Somewhere then reads the page itself for its picture, icon and details. A page that is already in the library isn't saved twice.
+
+The first time you use it with each browser, macOS asks whether Somewhere may control it. Somewhere only reads the front tab's address and title. If you refused, turn the browser on for Somewhere in **System Settings → Privacy & Security → Automation**. The code is in `Somewhere/Capture/Page/`; to support another browser, add its bundle ID and the codes from its scripting dictionary to `BrowserTerms`.
 
 ### Chrome extension
 

@@ -19,7 +19,8 @@ enum AppAction: String, CaseIterable, Sendable {
 /// - `openLibrary`: the library window (#14)
 /// - `showCapturePanel`: the capture panel (#7)
 /// - `takeScreenshot`: screen-region capture (#8)
-/// - `savePage` and `saveQuote`: browser page and selected-text capture
+/// - `savePage`: the page in the browser in front (#9)
+/// - `saveQuote`: selected-text capture (#10)
 /// - `openSettings`: the Settings page in the library window (#29)
 ///
 /// Until an action has a handler, performing it only logs that it isn't built yet.
