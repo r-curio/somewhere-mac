@@ -138,8 +138,8 @@ enum ScreenRecordingPermission {
     /// System Settings › Privacy & Security › Screen Recording.
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
 
-    static func nextStep(defaults: UserDefaults = .standard) -> ScreenRecordingStep {
-        ScreenRecordingStep.next(
+    static func nextStep(defaults: UserDefaults = .standard) -> PermissionStep {
+        PermissionStep.next(
             hasAccess: CGPreflightScreenCaptureAccess(),
             hasAskedBefore: defaults.bool(forKey: askedKey)
         )

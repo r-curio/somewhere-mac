@@ -42,17 +42,18 @@ enum ScreenshotError: Error {
     case displayNotFound
 }
 
-/// What to do when the screenshot shortcut is pressed, given the Screen Recording permission.
-enum ScreenRecordingStep: Equatable, Sendable {
-    /// Permission is on: show the region overlay.
+/// What to do when a shortcut that needs a permission is pressed: Screen Recording for the screenshot,
+/// Accessibility for the quote.
+enum PermissionStep: Equatable, Sendable {
+    /// Permission is on: go ahead.
     case capture
     /// Never asked before: let macOS show its own prompt, at the moment of first capture.
     case askSystem
-    /// Asked before and the preflight check says off: confirm with ScreenCaptureKit, then
-    /// explain the fix if it really is off (denied, revoked, or macOS asking again).
+    /// Asked before and it is off (denied, revoked, or macOS asking again): explain the fix. The check
+    /// for Screen Recording can be wrong, so that is confirmed with ScreenCaptureKit first.
     case explainFix
 
-    static func next(hasAccess: Bool, hasAskedBefore: Bool) -> ScreenRecordingStep {
+    static func next(hasAccess: Bool, hasAskedBefore: Bool) -> PermissionStep {
         if hasAccess { return .capture }
         return hasAskedBefore ? .explainFix : .askSystem
     }

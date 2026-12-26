@@ -19,4 +19,11 @@ extension Item {
     func isLink(to page: URL) -> Bool {
         type == .link && source.url?.isSamePage(as: page) == true
     }
+
+    /// Whether these words were saved as a quote before. The same words on another page are another quote.
+    func isQuote(_ words: String, from page: URL?) -> Bool {
+        guard type == .quote, text == words else { return false }
+        guard let page else { return source.url == nil }
+        return source.url?.isSamePage(as: page) == true
+    }
 }

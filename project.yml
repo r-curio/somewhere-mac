@@ -64,6 +64,15 @@ targets:
         NSHumanReadableCopyright: ""
         # Shown when macOS asks whether Somewhere may read from a browser, the first time a page is saved.
         NSAppleEventsUsageDescription: Somewhere reads the address and title of the page you save from
+        # "Save Quote to Somewhere" in every app's Services menu. `QuoteCapture` answers it.
+        NSServices:
+          - NSMenuItem:
+              default: Save Quote to Somewhere
+            NSMessage: saveQuote
+            NSPortName: Somewhere
+            NSSendTypes: [public.utf8-plain-text, NSStringPboardType]
+            # Empty, but without it macOS leaves the item out of the menu until it is turned on.
+            NSRequiredContext: {}
     entitlements:
       path: Somewhere/Somewhere.entitlements
       properties:
