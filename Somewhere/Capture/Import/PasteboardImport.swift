@@ -17,6 +17,20 @@ struct PasteboardContents: Equatable, Sendable {
     var text: String?
 }
 
+extension PasteboardContents {
+    /// See `PasteboardReader.words(on:isDrop:)`.
+    func words(isDrop: Bool) -> String? {
+        // Whole, spaces and all, since they can land in the middle of a sentence.
+        guard files.isEmpty, let text else { return nil }
+        // A copied line break is still something to put in a note.
+        if text.trimmed.isEmpty { return image == nil && webURL == nil && !text.isEmpty ? text : nil }
+        if isDrop, webURL != nil { return nil }
+        // A picture copied in a browser can bring its address. Cells and rich text bring a picture of the words.
+        if image != nil, PasteboardImport.webAddress(in: text.trimmed) != nil { return nil }
+        return text
+    }
+}
+
 struct DroppedFile: Equatable, Sendable {
     var url: URL
     var byteCount: Int64 = 0
@@ -63,6 +77,21 @@ enum ImportRefusal: Equatable, Sendable {
 struct ImportPlan: Equatable, Sendable {
     var candidates: [ImportCandidate] = []
     var refusals: [ImportRefusal] = []
+
+    /// The same plan, with what the user typed kept as each item's note. A text file becomes a note
+    /// itself, which has no other, so there the words go above its own.
+    func adding(note: String?) -> ImportPlan {
+        guard let note = note?.trimmed, !note.isEmpty else { return self }
+        var plan = self
+        for index in plan.candidates.indices {
+            if plan.candidates[index].item.type == .note {
+                plan.candidates[index].item.text = [note, plan.candidates[index].item.text ?? ""].joined(separator: "\n\n")
+            } else {
+                plan.candidates[index].item.note = note
+            }
+        }
+        return plan
+    }
 }
 
 /// Turns what was dropped or pasted into items, following the same rules wherever it lands.
@@ -155,7 +184,7 @@ enum PasteboardImport {
         }
 
         if let text = contents.text?.trimmed, !text.isEmpty {
-            if !text.contains(where: \.isWhitespace), let url = URL(string: text).flatMap(webAddress) {
+            if let url = webAddress(in: text) {
                 plan.candidates.append(ImportCandidate(item: item(.link, url: url), original: nil))
             } else if let hex = hexColour(text) {
                 var swatch = item(.colour, text: hex)
@@ -203,6 +232,12 @@ enum PasteboardImport {
         }
         if type.conforms(to: .movie) { return .video }
         return nil
+    }
+
+    /// The address when that is all `text` is.
+    static func webAddress(in text: String) -> URL? {
+        guard !text.contains(where: \.isWhitespace) else { return nil }
+        return URL(string: text).flatMap(webAddress)
     }
 
     static func webAddress(_ url: URL) -> URL? {

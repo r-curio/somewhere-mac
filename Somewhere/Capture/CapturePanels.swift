@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// What Somewhere shows after a capture or a drop. Save confirmations and errors are macOS
-/// notifications (`SaveNotifier`). The one window here, the Screen Recording panel, keeps the
-/// standard macOS window shadow and has no border, per the design rules.
+/// notifications (`SaveNotifier`). Its floating panels, for Screen Recording and capturing
+/// (`CapturePanel`), keep the standard macOS window shadow and have no border, per the design rules.
 @MainActor
 enum CapturePanels {
     private static var permissionPanel: NSPanel?
@@ -54,20 +54,21 @@ enum CapturePanels {
     // MARK: - Helpers
 
     private static func floatingPanel(content: some View, canBecomeKey: Bool = false, onCancel: (() -> Void)? = nil) -> NSPanel {
-        let hosting = NSHostingView(rootView: content
-            .environment(\.somewhereTheme, ThemeStore.shared.theme)
-            .background(SomewhereColor.bg)
-            .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous)))
-        hosting.layoutSubtreeIfNeeded()
+        floatingPanel(view: NSHostingView(rootView: content.somewherePanel()), canBecomeKey: canBecomeKey, onCancel: onCancel)
+    }
+
+    /// `view` draws the panel's own background, with `somewherePanel()`.
+    static func floatingPanel(view: NSView, canBecomeKey: Bool = false, onCancel: (() -> Void)? = nil) -> NSPanel {
+        view.layoutSubtreeIfNeeded()
         let panel = FloatingPanel(
-            contentRect: CGRect(origin: .zero, size: hosting.fittingSize),
+            contentRect: CGRect(origin: .zero, size: view.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
         panel.allowsKey = canBecomeKey
         panel.onCancel = onCancel
-        panel.contentView = hosting
+        panel.contentView = view
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -78,7 +79,16 @@ enum CapturePanels {
         panel.invalidateShadow()
         return panel
     }
+}
 
+extension View {
+    /// The ground of a floating panel, in the user's theme.
+    @MainActor
+    func somewherePanel() -> some View {
+        environment(\.somewhereTheme, ThemeStore.shared.theme)
+            .background(SomewhereColor.bg)
+            .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous))
+    }
 }
 
 private final class FloatingPanel: NSPanel {

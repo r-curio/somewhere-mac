@@ -57,6 +57,10 @@ Somewhere can let AI apps search the library through a read-only [MCP](https://m
 
 Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app does.
 
+### Capture panel
+
+Press ⌃⌥⌘K over any app to open it, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
+
 ### Save the page in your browser
 
 Press ⌃⌥⌘L in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium to save the page in front as a link in Unsorted. The shortcut can be changed in Settings, under General. Somewhere then reads the page itself for its picture, icon and details. A page that is already in the library isn't saved twice.
