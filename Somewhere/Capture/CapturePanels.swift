@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// What Somewhere shows after a capture or a drop. Save confirmations and errors are macOS
-/// notifications (`SaveNotifier`). Its floating panels, for Screen Recording and capturing
+/// notifications (`SaveNotifier`). Its floating panels, for permissions and capturing
 /// (`CapturePanel`), keep the standard macOS window shadow and have no border, per the design rules.
 @MainActor
 enum CapturePanels {
@@ -25,18 +25,40 @@ enum CapturePanels {
         SaveNotifier.shared.post(.problem(message))
     }
 
-    // MARK: - Screen Recording
+    // MARK: - Permissions
 
     /// Explains how to turn Screen Recording back on, with a button straight to the right pane.
     static func showScreenRecordingOff() {
+        showPermissionOff(String(localized: "Turn on Somewhere in Screen Recording to take screenshots")) {
+            // Puts Somewhere back in the Screen Recording list if it was reset, so there is a
+            // switch to turn on. Done after the panel closes, so it can't cover a macOS prompt.
+            ScreenRecordingPermission.request()
+            NSWorkspace.shared.open(ScreenRecordingPermission.settingsURL)
+        }
+    }
+
+    /// The same for Accessibility, which the save-quote shortcut needs.
+    static func showAccessibilityOff() {
+        // macOS 27 renamed the page. It still has one called Accessibility, which is something else.
+        let message = if #available(macOS 27, *) {
+            String(localized: "Turn on Somewhere in Device Control and Data Access to save selected text")
+        } else {
+            String(localized: "Turn on Somewhere in Accessibility to save selected text")
+        }
+        showPermissionOff(message) {
+            // For the same reason.
+            AccessibilityPermission.request()
+            NSWorkspace.shared.open(AccessibilityPermission.settingsURL)
+        }
+    }
+
+    private static func showPermissionOff(_ message: String, openSettings: @escaping () -> Void) {
         permissionPanel?.orderOut(nil)
-        let panel = floatingPanel(content: ScreenRecordingOffView(
+        let panel = floatingPanel(content: PermissionOffView(
+            message: message,
             openSettings: {
                 closePermissionPanel()
-                // Puts Somewhere back in the Screen Recording list if it was reset, so there is a
-                // switch to turn on. Done after the panel closes, so it can't cover a macOS prompt.
-                ScreenRecordingPermission.request()
-                NSWorkspace.shared.open(ScreenRecordingPermission.settingsURL)
+                openSettings()
             },
             dismiss: { closePermissionPanel() }
         ), canBecomeKey: true, onCancel: { closePermissionPanel() })
@@ -107,13 +129,14 @@ enum SavedPlace: Equatable, Sendable {
     case space(String)
 }
 
-private struct ScreenRecordingOffView: View {
+private struct PermissionOffView: View {
+    let message: String
     let openSettings: () -> Void
     let dismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: SomewhereSpacing.s5) {
-            Text("Turn on Somewhere in Screen Recording to take screenshots")
+            Text(message)
                 .somewhereText(.title)
                 .foregroundStyle(SomewhereColor.text)
                 .fixedSize(horizontal: false, vertical: true)

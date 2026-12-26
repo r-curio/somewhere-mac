@@ -67,6 +67,12 @@ Press ⌃⌥⌘L in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium to sav
 
 The first time you use it with each browser, macOS asks whether Somewhere may control it. Somewhere only reads the front tab's address and title. If you refused, turn the browser on for Somewhere in **System Settings → Privacy & Security → Automation**. The code is in `Somewhere/Capture/Page/`; to support another browser, add its bundle ID and the codes from its scripting dictionary to `BrowserTerms`.
 
+### Save selected text
+
+Select text in any app and press ⌃⌥⌘T to save it as a quote in Unsorted, with the app it came from and, in the browsers above, the page. Or choose **Services → Save Quote to Somewhere** in the app's own menu or by right-clicking the text, which works in most Mac apps and needs no permission.
+
+The first time you press the shortcut, macOS asks you to turn Somewhere on in **System Settings → Privacy & Security → Accessibility**, called **Device Control and Data Access** from macOS 27. Somewhere asks the app in front for its selected text. When the app doesn't say, as in many browsers and PDFs, it presses ⌘C for you and puts back what was on the clipboard. The code is in `Somewhere/Capture/Quote/`.
+
 ### Chrome extension
 
 `extension/` is plain JavaScript with nothing to build. To try it:

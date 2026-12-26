@@ -117,17 +117,17 @@ struct ScreenshotItemTests {
     }
 }
 
-struct ScreenRecordingStepTests {
+struct PermissionStepTests {
     @Test func capturesWhenAllowed() {
-        #expect(ScreenRecordingStep.next(hasAccess: true, hasAskedBefore: false) == .capture)
-        #expect(ScreenRecordingStep.next(hasAccess: true, hasAskedBefore: true) == .capture)
+        #expect(PermissionStep.next(hasAccess: true, hasAskedBefore: false) == .capture)
+        #expect(PermissionStep.next(hasAccess: true, hasAskedBefore: true) == .capture)
     }
 
     @Test func asksMacOSTheFirstTime() {
-        #expect(ScreenRecordingStep.next(hasAccess: false, hasAskedBefore: false) == .askSystem)
+        #expect(PermissionStep.next(hasAccess: false, hasAskedBefore: false) == .askSystem)
     }
 
     @Test func explainsTheFixAfterThat() {
-        #expect(ScreenRecordingStep.next(hasAccess: false, hasAskedBefore: true) == .explainFix)
+        #expect(PermissionStep.next(hasAccess: false, hasAskedBefore: true) == .explainFix)
     }
 }

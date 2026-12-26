@@ -11,6 +11,7 @@ struct SomewhereApp: App {
         CapturePanel.register()
         ScreenCapture.register()
         PageCapture.register()
+        QuoteCapture.register()
         LibraryWindowController.registerHandler()
     }
 
@@ -40,9 +41,19 @@ final class SomewhereAppDelegate: NSObject, NSApplicationDelegate {
             if !SaveNotifier.isRunningTests, LibraryStore.isShowingDefault() {
                 BrowserConnection.register()
             }
+            guard !SaveNotifier.isRunningTests else { return }
+            QuoteCapture.shared.installService()
             // Opening Somewhere shows the library. Starting at login stays quiet in the menu bar.
-            if !SaveNotifier.isRunningTests, !Self.launchedAsLoginItem {
+            guard !Self.launchedAsLoginItem else { return }
+            guard notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool == false else {
                 AppActions.shared.perform(.openLibrary)
+                return
+            }
+            // Perhaps opened by the Services menu, to save a quote for someone busy in another app. Its
+            // words follow at once, but a Mac that has just started can be slow.
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                if !QuoteCapture.shared.hasServedRequest { AppActions.shared.perform(.openLibrary) }
             }
         }
     }

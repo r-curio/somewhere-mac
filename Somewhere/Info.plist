@@ -26,5 +26,26 @@
 	<string>Somewhere reads the address and title of the page you save from</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Save Quote to Somewhere</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>saveQuote</string>
+			<key>NSPortName</key>
+			<string>Somewhere</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+				<string>NSStringPboardType</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

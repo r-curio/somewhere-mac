@@ -337,9 +337,7 @@ actor BrowserSession {
 
     private func finishQuote(_ current: Incoming) async throws -> JSONValue {
         guard !current.text.isEmpty else { throw Failure.invalid }
-        // The same words on another page are another quote.
-        let isSamePage = { (url: URL?) in current.pageURL.map { page in url?.isSamePage(as: page) == true } ?? (url == nil) }
-        if let existing = try store.allItems().first(where: { $0.type == .quote && $0.text == current.text && isSamePage($0.source.url) }) {
+        if let existing = try store.allItems().first(where: { $0.isQuote(current.text, from: current.pageURL) }) {
             return saved(existing, as: "duplicate")
         }
         let item = Item(type: .quote, title: current.title, text: current.text, source: source(current.pageURL))
