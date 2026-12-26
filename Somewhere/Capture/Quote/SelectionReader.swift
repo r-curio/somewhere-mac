@@ -58,10 +58,11 @@ struct SelectionReader {
         if subrole.value as? String == kAXSecureTextFieldSubrole { return .known(.nothing) }
         if subrole.error == .cannotComplete { return .known(.unreadable) }
 
-        if let text = attribute(kAXSelectedTextAttribute, of: element).value as? String {
-            if !text.isEmpty { return .known(.text(text)) }
-            if hasOnlyACursor(element) { return .known(.nothing) }
-        }
+        let selected = attribute(kAXSelectedTextAttribute, of: element)
+        if let text = selected.value as? String, !text.isEmpty { return .known(.text(text)) }
+        // Pressing ⌘C now would make some apps copy the whole line, or Preview the whole page. "No value"
+        // is how an app says that it knows about selected text and there is none.
+        if !isWebContent(element), selected.error == .noValue || hasOnlyACursor(element) { return .known(.nothing) }
         return canCopy(app) ? .unknown : .known(.nothing)
     }
 
@@ -83,17 +84,20 @@ struct SelectionReader {
         return true
     }
 
-    /// Whether the keyboard is in text with nothing selected. Pressing ⌘C there makes some apps copy the
-    /// whole line. Web pages, and apps built like them, say this even when something is selected.
+    /// Web pages, and apps built like them, say that nothing is selected even when something is.
+    nonisolated private static func isWebContent(_ element: AXUIElement) -> Bool {
+        var names: CFArray?
+        guard AXUIElementCopyAttributeNames(element, &names) == .success, let names = names as? [String] else { return true }
+        return names.contains("AXDOMIdentifier")
+    }
+
+    /// Whether the keyboard is in text with nothing selected.
     nonisolated private static func hasOnlyACursor(_ element: AXUIElement) -> Bool {
         guard let range = attribute(kAXSelectedTextRangeAttribute, of: element).value, CFGetTypeID(range) == AXValueGetTypeID() else {
             return false
         }
         var selected = CFRange()
-        guard AXValueGetValue(unsafeDowncast(range, to: AXValue.self), .cfRange, &selected), selected.length == 0 else { return false }
-        var names: CFArray?
-        guard AXUIElementCopyAttributeNames(element, &names) == .success, let names = names as? [String] else { return false }
-        return !names.contains("AXDOMIdentifier")
+        return AXValueGetValue(unsafeDowncast(range, to: AXValue.self), .cfRange, &selected) && selected.length == 0
     }
 
     nonisolated private static func attribute(_ name: String, of element: AXUIElement) -> (value: CFTypeRef?, error: AXError) {
@@ -171,9 +175,10 @@ struct SelectionReader {
     }
 
     /// The shortcut's own keys may still be down, and would turn ⌘C into something else.
+    /// Only the keyboard's own state counts: the other one still has the ⌘ of the last ⌘C from here.
     private func keysReleased() async {
         _ = await wait(atMost: .seconds(1)) {
-            CGEventSource.flagsState(.combinedSessionState)
+            CGEventSource.flagsState(.hidSystemState)
                 .intersection([.maskControl, .maskAlternate, .maskShift, .maskCommand]).isEmpty
         }
     }

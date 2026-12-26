@@ -48,7 +48,7 @@ extension Setting {
     )
 
     static let general = [
-        openAtLogin, notifyWhenSaved, saveAnything, newCapture, takeScreenshot, savePage, saveQuote,
+        openAtLogin, notifyWhenSaved, saveAnything, takeScreenshot, newCapture, savePage, saveQuote,
         importSaves, dailyView, largestVideo, appLanguage,
     ]
 

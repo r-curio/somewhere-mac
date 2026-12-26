@@ -10,8 +10,8 @@ import KeyboardShortcuts
 /// Users can change or clear each one in Settings.
 enum SomewhereShortcut: String, CaseIterable, Sendable {
     case saveAnything
-    case capturePanel
     case screenshot
+    case capturePanel
     case savePage
     case saveQuote
 
