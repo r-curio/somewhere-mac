@@ -28,10 +28,6 @@ extension Setting {
         id: "licenceKey", page: .about, title: String(localized: "Licence key"),
         summary: String(localized: "Use Somewhere after the trial"), keywords: String(localized: "license buy"), isAvailable: false
     )
-    static let account = Setting(
-        id: "account", page: .about, title: String(localized: "Account"),
-        summary: String(localized: "Somewhere works without one"), isAvailable: false
-    )
     static let sendFeedback = Setting(
         id: "sendFeedback", page: .about, title: String(localized: "Send feedback"),
         summary: String(localized: "Tell us what to fix or add"), isAvailable: false
@@ -42,7 +38,7 @@ extension Setting {
     )
 
     static let about = [
-        version, checkForUpdates, updateAutomatically, updatesIncluded, freeTrial, licenceKey, account, sendFeedback, credits,
+        version, checkForUpdates, updateAutomatically, updatesIncluded, freeTrial, licenceKey, sendFeedback, credits,
     ]
 }
 
@@ -59,7 +55,6 @@ struct AboutSettings: View {
         SettingsSection(String(localized: "Licence")) {
             SettingRow(.freeTrial) { Button("Buy Somewhere") {}.buttonStyle(.somewhere()) }
             SettingRow(.licenceKey) { Button("Enter key") {}.buttonStyle(.somewhere()) }
-            SettingRow(.account) { SettingNote(String(localized: "Not needed")) }
         }
         SettingsSection(String(localized: "More")) {
             SettingRow(.sendFeedback) { Button("Write") {}.buttonStyle(.somewhere()) }

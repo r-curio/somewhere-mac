@@ -30,26 +30,15 @@ extension Setting {
         id: "saveQuote", page: .general, title: String(localized: "Save quote"),
         summary: String(localized: "Save the text you have selected"), keywords: shortcutWords
     )
-    static let importSaves = Setting(
-        id: "import", page: .general, title: String(localized: "Import"),
-        summary: String(localized: "Bring in saves from other apps"), isAvailable: false
-    )
-    static let dailyView = Setting(
-        id: "dailyView", page: .general, title: String(localized: "Daily view"),
-        summary: String(localized: "See a few old saves again each day"), isAvailable: false
-    )
-    static let largestVideo = Setting(
-        id: "largestVideo", page: .general, title: String(localized: "Largest video size"),
-        summary: String(localized: "Skip videos bigger than this"), isAvailable: false
-    )
-    static let appLanguage = Setting(
-        id: "appLanguage", page: .general, title: String(localized: "App language"),
-        summary: String(localized: "Choose the language for menus and controls"), isAvailable: false
+    static let libraryLocation = Setting(
+        id: "libraryLocation", page: .general, title: String(localized: "Library location"),
+        summary: String(localized: "Everything you save is kept in a folder on this Mac"),
+        keywords: String(localized: "files folder Finder backup")
     )
 
     static let general = [
         openAtLogin, notifyWhenSaved, saveAnything, takeScreenshot, newCapture, savePage, saveQuote,
-        importSaves, dailyView, largestVideo, appLanguage,
+        libraryLocation,
     ]
 
     private static let shortcutWords = String(localized: "shortcuts keyboard hotkey")
@@ -75,6 +64,7 @@ struct GeneralSettings: View {
     @State private var loginItem = LoginItem()
     @State private var areNotificationsBlocked = false
     @State private var canReadSelection = true
+    @State private var couldNotShowLibrary = false
 
     var body: some View {
         Group {
@@ -108,12 +98,9 @@ struct GeneralSettings: View {
                 }
             }
             SettingsSection(String(localized: "Library")) {
-                SettingRow(.importSaves) { Button("Import") {}.buttonStyle(.somewhere()) }
-                SettingRow(.dailyView) { SomewhereSwitch(Setting.dailyView.title, isOn: .constant(false)) }
-                SettingRow(.largestVideo) { SomewhereMenuValue(String(localized: "500 MB")) }
-            }
-            SettingsSection(String(localized: "Language")) {
-                SettingRow(.appLanguage) { SomewhereMenuValue(String(localized: "Same as Mac")) }
+                SettingRow(.libraryLocation) {
+                    Button("Show in Finder") { couldNotShowLibrary = !LibraryFolder.show() }.buttonStyle(.somewhere())
+                }
             }
         }
         .task { await refresh() }
@@ -122,6 +109,7 @@ struct GeneralSettings: View {
             Task { await refresh() }
         }
         .alert("Couldn’t change Open at login", isPresented: $loginItem.couldNotChange) {}
+        .alert("Couldn’t open the library folder", isPresented: $couldNotShowLibrary) {}
     }
 
     private var openSystemSettings: String { String(localized: "Open System Settings") }
@@ -131,5 +119,16 @@ struct GeneralSettings: View {
         loginItem.refresh()
         canReadSelection = AccessibilityPermission.isOn
         areNotificationsBlocked = await SaveNotifier.shared.isBlocked()
+    }
+}
+
+enum LibraryFolder {
+    /// Opens the library in use in Finder. False if it couldn't, as when the folder has been moved.
+    static func show(
+        at root: URL? = try? LibraryStore.currentRootURL(),
+        open: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    ) -> Bool {
+        guard let root else { return false }
+        return open(root)
     }
 }

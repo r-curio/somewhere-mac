@@ -9,7 +9,7 @@ struct SettingTests {
         #expect(Set(Setting.all.map(\.id)).count == Setting.all.count)
         for page in SettingsPage.allCases { #expect(Setting.all.contains { $0.page == page }) }
         for (settings, page) in [
-            (Setting.general, SettingsPage.general), (Setting.appearance, .appearance), (Setting.sync, .sync), (Setting.ai, .ai), (Setting.about, .about),
+            (Setting.general, SettingsPage.general), (Setting.appearance, .appearance), (Setting.ai, .ai), (Setting.about, .about),
         ] { #expect(settings.allSatisfy { $0.page == page }) }
     }
 
@@ -21,23 +21,17 @@ struct SettingTests {
         }
     }
 
-    @Test func plannedSettingsAreUnavailable() {
-        for setting in [Setting.importSaves, .dailyView, .playVideosOnHover, .cardSize, .titlesOnCards, .font, .largestVideo, .appLanguage] { #expect(!setting.isAvailable) }
-        for setting in [Setting.onThisMac, .withMyOwnKey, .writeTitles, .suggestSpace, .similarSaves, .searchByMeaning, .textInScreenshots] {
-            #expect(!setting.isAvailable)
-        }
-        for setting in [Setting.openAtLogin, .notifyWhenSaved, .theme, .takeScreenshot, .mcpServer] { #expect(setting.isAvailable) }
-    }
-
-    /// Nothing may look as if it syncs until it does (#5).
-    @Test func onlyTheLibraryLocationWorksOnSync() {
-        #expect(Setting.sync.filter(\.isAvailable) == [.libraryLocation])
+    /// Only what licences (#30), updates (#31) and feedback are waiting for may be greyed out.
+    @Test func everythingElseWorks() {
+        #expect(Setting.all.filter { !$0.isAvailable } == [
+            .checkForUpdates, .updateAutomatically, .updatesIncluded, .freeTrial, .licenceKey, .sendFeedback,
+        ])
     }
 
     @Test(arguments: [
-        ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot", "textInScreenshots"]),
+        ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot"]), ("backup", ["libraryLocation"]),
         ("mcp", ["mcpServer"]), ("save quote", ["saveQuote"]), ("setup", ["mcpServer", "setupPrompt", "setupText"]),
-        ("prompt", ["setupPrompt"]), ("nothing like this", []), ("  ", []),
+        ("prompt", ["setupPrompt"]), ("nothing like this", []), ("icloud", []), ("iphone", []), ("import", []), ("font", []), ("  ", []),
     ])
     func searchFindsByName(query: String, ids: [String]) {
         #expect(Setting.matching(query).map(\.id) == ids)
@@ -45,9 +39,8 @@ struct SettingTests {
 
     /// "AI" is inside "daily", and nobody means that.
     @Test func shortWordsStartAWord() {
-        let found = Setting.matching("ai")
-        #expect(!found.contains(.dailyView))
-        #expect(found.contains(.mcpServer))
+        let daily = Setting(id: "daily", page: .general, title: "Daily", summary: "")
+        #expect(Setting.matching("ai", in: [daily, .mcpServer]) == [.mcpServer])
     }
 }
 
@@ -58,10 +51,10 @@ struct SettingsNavigationTests {
     @Test func backAndForwardFollowThePages() {
         settings.open()
         #expect(settings.page == .general && !settings.canGoForward)
-        settings.show(.sync)
+        settings.show(.appearance)
         settings.show(.about)
         settings.goBack()
-        #expect(settings.page == .sync && settings.canGoForward)
+        #expect(settings.page == .appearance && settings.canGoForward)
         settings.goForward()
         #expect(settings.page == .about)
         settings.goBack()
@@ -87,12 +80,12 @@ struct SettingsNavigationTests {
 
     @Test func aResultOpensItsPage() {
         settings.open()
-        settings.query = "screen"
-        #expect(settings.highlighted == "takeScreenshot")
+        settings.query = "setup"
+        #expect(settings.highlighted == "mcpServer")
         settings.moveHighlight(by: 1)
         settings.moveHighlight(by: 1)
         settings.openHighlighted()
-        #expect(settings.page == .ai && !settings.isSearching && settings.revealed == "textInScreenshots")
+        #expect(settings.page == .ai && !settings.isSearching && settings.revealed == "setupText")
     }
 
     @Test func escapeClearsTheSearchThenLeaves() {

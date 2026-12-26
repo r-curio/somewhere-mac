@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Somewhere
 
-struct SyncSettingsTests {
+struct LibraryFolderTests {
     private let root = FileManager.default.temporaryDirectory.appending(path: "SomewhereTests-\(UUID().uuidString)/Library", directoryHint: .isDirectory)
 
     @Test func showInFinderOpensTheLibraryInUse() throws {
@@ -16,8 +16,7 @@ struct SyncSettingsTests {
         #expect(!LibraryFolder.show(at: nil) { _ in true })
     }
 
-    /// What the table says about saves, Spaces, tags, the index and collapsed Spaces rests on this.
-    /// If it fails, the table needs another look.
+    /// Settings says everything saved is in this folder, and docs/library-format.md that copying it is a backup.
     @MainActor
     @Test func savesAndSpacesAreInTheFolderAndTheRestIsNot() async throws {
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
@@ -36,6 +35,5 @@ struct SyncSettingsTests {
         ])
         #expect(defaults.stringArray(forKey: LibraryModel.collapsedKey) == [space.id.uuidString])
         #expect(try !LibraryIndex.defaultDatabaseURL(for: root).path.hasPrefix(root.path))
-        #expect(SyncedData.allCases.filter(\.willSync) == [.library])
     }
 }
