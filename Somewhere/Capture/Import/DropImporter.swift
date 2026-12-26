@@ -330,7 +330,7 @@ enum DropImporter {
         }
     }
 
-    private static func thumbnailImage(for item: Item, in store: LibraryStore) -> CGImage? {
+    static func thumbnailImage(for item: Item, in store: LibraryStore) -> CGImage? {
         let url = store.thumbnailURL(for: item.id)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)

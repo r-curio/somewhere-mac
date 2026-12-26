@@ -42,7 +42,7 @@ Run `xcodegen generate` again after pulling changes that add, move or remove fil
 
 ### Signing
 
-- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
+- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording and Automation stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
 - **Release** builds are signed with a Developer ID Application certificate for direct distribution, with the hardened runtime on.
 
 The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `project.yml`.
@@ -60,6 +60,12 @@ Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app doe
 ### Capture panel
 
 Press ⌃⌥⌘K over any app to open it, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
+
+### Save the page in your browser
+
+Press ⌃⌥⌘L in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium to save the page in front as a link in Unsorted. The shortcut can be changed in Settings, under General. Somewhere then reads the page itself for its picture, icon and details. A page that is already in the library isn't saved twice.
+
+The first time you use it with each browser, macOS asks whether Somewhere may control it. Somewhere only reads the front tab's address and title. If you refused, turn the browser on for Somewhere in **System Settings → Privacy & Security → Automation**. The code is in `Somewhere/Capture/Page/`; to support another browser, add its bundle ID and the codes from its scripting dictionary to `BrowserTerms`.
 
 ### Chrome extension
 

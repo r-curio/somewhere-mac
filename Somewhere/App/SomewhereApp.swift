@@ -10,6 +10,7 @@ struct SomewhereApp: App {
         AppActions.shared.registerGlobalShortcuts()
         CapturePanel.register()
         ScreenCapture.register()
+        PageCapture.register()
         LibraryWindowController.registerHandler()
     }
 
