@@ -57,7 +57,7 @@ struct EmptyLibraryView: View {
 }
 
 /// A place's words: the first line says it, and any after are quieter.
-private struct EmptyTitle: View {
+struct EmptyTitle: View {
     let lines: [String]
     let style: SomewhereTextStyle
 
@@ -148,7 +148,7 @@ private struct EmptyPlaceView: View {
                     }
                 } else {
                     // A Space: its saves wait at the edges of the whole sheet, around the words.
-                    let layout = EmptyRoomLayout(size: proxy.size, title: lines.first ?? "")
+                    let layout = EmptyRoomLayout(size: proxy.size, titles: lines)
                     ZStack {
                         if layout.scale > 0 {
                             sceneView(.room(size: layout.scene), pointer: pointer.flatMap(layout.scenePoint), scale: layout.scale)
@@ -188,7 +188,7 @@ private struct PointerFollower: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func followsPointer(_ pointer: Binding<CGPoint?>) -> some View {
         modifier(PointerFollower(pointer: pointer))
     }
@@ -224,18 +224,19 @@ struct EmptyPlaceLayout: Equatable {
 
     /// The empty library: the pile, its title and the two buttons.
     @MainActor static func firstSave(size: CGSize) -> EmptyPlaceLayout {
-        EmptyPlaceLayout(size: size, scene: .pile, titles: [firstSaveTitle], hasButtons: true)
+        EmptyPlaceLayout(size: size, scene: .pile, titles: [firstSaveTitle], rows: [SomewhereControlSize.regular.height])
     }
 
-    @MainActor init(size: CGSize, scene: EmptyScene, titles: [String], hasButtons: Bool = false) {
+    /// `rows` are the heights of what stands below the title, such as buttons.
+    @MainActor init(size: CGSize, scene: EmptyScene, titles: [String], rows: [CGFloat] = []) {
         let room = max(0, size.width - LibraryMetrics.contentPadding * 2)
         titleStyle = EmptyTitleFit.style(for: titles, room: room)
         self.scene = scene.size
 
         let full = scene.kind.fullScale
-        let spare = size.height - titleStyle.leading * CGFloat(titles.count) - (hasButtons ? SomewhereControlSize.regular.height : 0)
-        // The scene, the title, and the buttons when there are any.
-        let parts: CGFloat = hasButtons ? 3 : 2
+        let spare = size.height - titleStyle.leading * CGFloat(titles.count) - rows.reduce(0, +)
+        // The scene, the title, and the rows.
+        let parts = CGFloat(2 + rows.count)
         // Above the scene, between the parts, and below the last.
         let gaps = parts + 1
         gap = min(SomewhereSpacing.s6, max(SomewhereSpacing.s4, (spare - scene.size.height * full) / gaps))
@@ -258,11 +259,11 @@ struct EmptyRoomLayout: Equatable {
         scale > 0 ? CGPoint(x: point.x / scale, y: point.y / scale) : nil
     }
 
-    @MainActor init(size: CGSize, title: String) {
+    @MainActor init(size: CGSize, titles: [String]) {
         let full = EmptyScene.Room.full
         scale = max(0, min(1, size.width / full.width, size.height / full.height))
         scene = scale > 0 ? CGSize(width: size.width / scale, height: size.height / scale) : .zero
-        titleStyle = EmptyTitleFit.style(for: [title], room: size.width - (EmptyScene.Room.peek * scale + SomewhereSpacing.s4) * 2)
+        titleStyle = EmptyTitleFit.style(for: titles, room: size.width - (EmptyScene.Room.peek * scale + SomewhereSpacing.s4) * 2)
     }
 }
 

@@ -344,14 +344,14 @@ struct EmptyPlaceLayoutTests {
 
     @Test func aSpaceFillsItsSheetAndShrinksWithIt() {
         let title = "Nothing here yet"
-        let full = EmptyRoomLayout(size: CGSize(width: 1184, height: 828), title: title)
+        let full = EmptyRoomLayout(size: CGSize(width: 1184, height: 828), titles: [title])
         #expect(full.scale == 1)
         #expect(full.scene == CGSize(width: 1184, height: 828))
         #expect(full.titleStyle == .display)
         #expect(full.scenePoint(CGPoint(x: 10, y: 20)) == CGPoint(x: 10, y: 20))
 
         for size in [CGSize(width: 480, height: 700), CGSize(width: 960, height: 350), CGSize(width: 420, height: 336)] {
-            let small = EmptyRoomLayout(size: size, title: title)
+            let small = EmptyRoomLayout(size: size, titles: [title])
             #expect(small.scale < 1 && small.scale > 0.3)
             #expect(abs(small.scene.width * small.scale - size.width) < 0.01 && abs(small.scene.height * small.scale - size.height) < 0.01)
             // The title stays between the saves waiting at each side.
@@ -359,7 +359,7 @@ struct EmptyPlaceLayoutTests {
             let width = NSAttributedString(string: title, attributes: [.font: style.nsFont, .kern: style.trackingPoints]).size().width
             #expect(width <= size.width - EmptyScene.Room.peek * small.scale * 2 + 1)
         }
-        #expect(EmptyRoomLayout(size: .zero, title: title).scenePoint(.zero) == nil)
+        #expect(EmptyRoomLayout(size: .zero, titles: [title]).scenePoint(.zero) == nil)
     }
 }
 
