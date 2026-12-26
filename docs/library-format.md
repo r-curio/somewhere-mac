@@ -87,8 +87,9 @@ Library/
    incomplete copy. Child Spaces' files go first and the parent's last. Deleting
    may also correct invalid parents in other Space files.
 4. **The sidecar is written last.** A folder with no `item.json` is incomplete
-   and is skipped. Somewhere logs unreadable sidecars and skips them so one bad
-   file never hides the whole library.
+   and is skipped. A sidecar or Space file that can't be read is left out, so one bad
+   file never hides the whole library. Somewhere says how many were left out and shows
+   them in Finder, and never changes or removes them.
 5. **Writes are atomic** (write to a temporary file, then rename).
 6. **Deleting an item only marks it.** `deletedAt` is set in its own `item.json`, and nothing
    else about it changes: the files, Spaces, tags and `inInbox` all stay. Putting it back clears

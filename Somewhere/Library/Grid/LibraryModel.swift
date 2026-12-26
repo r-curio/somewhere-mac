@@ -36,14 +36,16 @@ struct LibrarySnapshot: Equatable, Sendable {
     var pixelSizes: [UUID: PixelSize] = [:]
     /// The site's icon, for links with no picture.
     var icons: [UUID: URL] = [:]
+    /// Saves and Spaces left out because their files can't be read.
+    var unreadable: [UnreadableFile] = []
 
     static let empty = LibrarySnapshot(items: [], spaces: [], pictures: [:])
 
     /// Reads the library. Pictures already in `known` aren't measured again: thumbnails
     /// and originals are written once, so their size never changes.
     static func load(from store: LibraryStore, known: [UUID: CardPicture] = [:], index: LibraryIndex? = nil) throws -> LibrarySnapshot {
-        let (items, trashed) = try store.readItems()
-        let spaces = try store.allSpaces()
+        let (items, trashed, unreadableItems) = try store.readItems()
+        let (spaces, unreadableSpaces) = try store.readSpaces()
         var pictures: [UUID: CardPicture] = [:]
         var icons: [UUID: URL] = [:]
         for item in items + trashed where item.type.isVisual || item.type == .link || item.type == .post {
@@ -57,7 +59,10 @@ struct LibrarySnapshot: Equatable, Sendable {
         }
         // After reading the items, so the index is never behind what the grid shows.
         let pixelSizes = index?.syncedPixelSizes() ?? [:]
-        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes, icons: icons)
+        return LibrarySnapshot(
+            items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes, icons: icons,
+            unreadable: unreadableItems + unreadableSpaces
+        )
     }
 }
 
@@ -125,6 +130,10 @@ final class LibraryModel {
     }
     @ObservationIgnored var known = Known()
     private(set) var hasLoaded = false
+    /// Whether the last read failed. What was read before that stays on screen.
+    private(set) var couldNotLoad = false
+    /// The unreadable files the user has seen and hidden, until the window closes.
+    private var hiddenUnreadable: Set<UnreadableFile> = []
     /// Finds items by their words. `nil` if it could not be opened.
     @ObservationIgnored let index: LibraryIndex?
     /// Spaces whose nested ones are folded away. Remembered on this Mac, not in the library.
@@ -274,8 +283,10 @@ final class LibraryModel {
                 }
                 // Only after a successful read, so an unreadable library never looks empty.
                 hasLoaded = true
+                couldNotLoad = false
             } catch {
                 Self.logger.error("Could not read the library: \(error)")
+                couldNotLoad = true
             }
         } while needsAnotherLoad
     }
@@ -323,6 +334,13 @@ final class LibraryModel {
     var items: [Item] { snapshot.items }
     var spaces: [Space] { snapshot.spaces }
     var trashed: [Item] { snapshot.trashed }
+
+    /// Every file that can't be read, unless all of them have been hidden.
+    var shownUnreadable: [UnreadableFile] {
+        hiddenUnreadable.isSuperset(of: snapshot.unreadable) ? [] : snapshot.unreadable
+    }
+
+    func hideUnreadable() { hiddenUnreadable.formUnion(snapshot.unreadable) }
 
     var inboxCount: Int { snapshot.items.reduce(0) { $0 + ($1.inInbox ? 1 : 0) } }
 

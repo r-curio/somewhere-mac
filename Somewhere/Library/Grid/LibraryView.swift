@@ -63,6 +63,7 @@ struct LibraryView: View {
                     leadingInset: LibraryMetrics.contentPadding
                         + (LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding) * fold.sheetActions
                 )
+                LibraryProblemBar(model: model)
                 LibraryContent(model: model, isSidebarFolded: isSidebarHidden)
                     // As wide as it will be when the fold ends, so the cards find their places once.
                     .padding(.trailing, (isSidebarHidden ? SidebarFold.folded : .open).width - fold.dockedWidth)
@@ -178,7 +179,9 @@ private struct LibraryContent: View {
 
     var body: some View {
         let items = model.visibleItems
-        if !model.hasLoaded {
+        if !model.hasLoaded, model.couldNotLoad {
+            LibraryUnreadableView(model: model)
+        } else if !model.hasLoaded {
             Color.clear
         } else if items.isEmpty, model.query.isActive {
             NoResults(model: model)
