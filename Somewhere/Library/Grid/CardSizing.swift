@@ -82,6 +82,16 @@ enum LibraryMetrics {
     /// In a small window the panel gives way, so the picture keeps at least half.
     static let detailPanelShare: CGFloat = 0.45
     static let scrimOpacity = 0.4
+
+    // The inspector beside the grid.
+    static let inspectorWidth = SomewhereSpacing.s9 * 4.25
+    static let inspectorPreviewHeight = SomewhereSpacing.s9 * 4
+    /// Its tabs: the serif labels, and the line under the one that is showing.
+    static let inspectorTabSize = SomewhereTextSize.lg + 1
+    static let inspectorTabGap = SomewhereSpacing.s5 - SomewhereSpacing.s1 / 2
+    static let inspectorUnderline: CGFloat = 2
+    /// Between the chips that pick which kinds of save are shown.
+    static let similarChipGap = SomewhereSpacing.s3
 }
 
 extension ItemType {

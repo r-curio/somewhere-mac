@@ -91,6 +91,11 @@ struct LibraryView: View {
             .clipShape(SheetShape(covered: fold.covered))
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
+            // One save on its own opens beside the grid, which stays in view.
+            if let item = model.inspectedItem, model.section != .tags {
+                ItemInspector(model: model, item: item)
+                    .environment(\.colorScheme, .light)
+            }
         }
         .padding(LibraryMetrics.sheetInset)
         // Into the title bar, level with the window buttons.
@@ -368,7 +373,8 @@ private struct GridCard: View {
     }
 }
 
-/// Click selects, with Shift and Command for more than one. Double-click opens.
+/// Click selects one save and shows it beside the grid; Command adds or takes away one more, Shift a range.
+/// Double-click opens it over the window.
 struct ItemClicks: ViewModifier {
     let model: LibraryModel
     let id: UUID

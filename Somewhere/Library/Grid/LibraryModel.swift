@@ -121,6 +121,7 @@ final class LibraryModel {
         var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, order: LibraryViewOptions.Order, items: [Item])?
         var sorted: (section: LibrarySection, order: LibraryViewOptions.Order, items: [Item])?
         var placed: (layout: MasonryLayout, items: [Item], placement: MasonryLayout.Placement)?
+        var similar: (id: UUID, items: [Item])?
     }
     @ObservationIgnored var known = Known()
     private(set) var hasLoaded = false
@@ -164,7 +165,20 @@ final class LibraryModel {
     var revealed: UUID?
     /// The item to scroll to once a new order or layout is on screen.
     @ObservationIgnored var revealedNext: UUID?
-    var selection: Set<UUID> = []
+    var selection: Set<UUID> = [] {
+        didSet {
+            // One save on its own is shown beside the grid. More than one is a selection to act on.
+            guard selection != oldValue else { return }
+            let shown = selection.count == 1 ? selection.first : nil
+            if shown != inspectedID { inspectedID = shown }
+        }
+    }
+    /// The save shown in the inspector beside the grid: the one selected on its own, or a similar
+    /// save picked from the inspector, which may be somewhere the grid doesn't show.
+    var inspectedID: UUID?
+    var inspectorTab = InspectorTab.info
+    /// The kinds of save the inspector's similar saves show. Kept from one save to the next.
+    var similarKinds = Set(SimilarKind.allCases)
     /// The tag the keyboard is on in the list of tags.
     var highlightedTag: String?
     /// Where a Shift-click's range starts.
