@@ -24,41 +24,57 @@ enum TextRecognizer {
     }
 
     static func text(in image: CGImage) throws -> String {
-        try pieces(height: image.height).flatMap { piece -> [String] in
+        let found = try pieces(height: image.height).map { piece -> [Line] in
             try autoreleasepool {
                 let area = CGRect(x: 0, y: piece.seen.lowerBound, width: image.width, height: piece.seen.count)
                 guard let part = image.cropping(to: area) else { throw Failure.unreadable }
-                return try lines(in: part).compactMap { line -> String? in
-                    // From Vision's share of the piece, measured from the bottom, to rows of the picture.
-                    let middle = Double(piece.seen.lowerBound) + (1 - line.middle) * Double(piece.seen.count)
-                    return piece.owned.contains(Int(middle)) ? line.text : nil
-                }
+                return try lines(in: part, at: area).filter { piece.keeps($0) }
             }
-        }.joined(separator: "\n")
+        }
+        return joined(found).map(\.text).joined(separator: "\n")
     }
 
-    /// A stretch of rows. Neighbours see some of the same ones, but each row is owned by one piece,
-    /// which is the one that reports a line there.
+    /// A line of words, and where it is in the picture, measured from the top.
+    struct Line: Equatable {
+        var text: String
+        var frame: CGRect
+    }
+
+    /// A stretch of rows, `owned` by this piece alone, and what it can see around them.
     struct Piece: Equatable {
         var seen: Range<Int>
         var owned: Range<Int>
+
+        /// Keeps lines a little past its own rows too. Vision places the same line slightly differently
+        /// in each piece, so with a sharp edge one that sits on it could be kept by neither.
+        func keeps(_ line: Line) -> Bool {
+            let slack = CGFloat(overlap / 2)
+            return line.frame.midY >= CGFloat(owned.lowerBound) - slack && line.frame.midY < CGFloat(owned.upperBound) + slack
+        }
     }
 
     static func pieces(height: Int) -> [Piece] {
         guard height > pieceHeight + overlap else { return [Piece(seen: 0..<height, owned: 0..<height)] }
-        return stride(from: 0, to: height, by: pieceHeight).map { start in
+        return stride(from: 0, to: height, by: pieceHeight).map { start -> Piece in
             let end = min(start + pieceHeight, height)
             return Piece(seen: max(0, start - overlap)..<min(height, end + overlap), owned: start..<end)
         }
     }
 
-    private struct Line {
-        var text: String
-        /// Its share of the way up the picture.
-        var middle: Double
+    /// The pieces' lines in order, without those the piece before has already given.
+    static func joined(_ pieces: [[Line]]) -> [Line] {
+        var all: [Line] = []
+        var previous: [Line] = []
+        for piece in pieces {
+            all += piece.filter { line in
+                !previous.contains { $0.frame.contains(CGPoint(x: line.frame.midX, y: line.frame.midY)) }
+            }
+            previous = piece
+        }
+        return all
     }
 
-    private static func lines(in image: CGImage) throws -> [Line] {
+    private static func lines(in image: CGImage, at area: CGRect) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -66,7 +82,13 @@ enum TextRecognizer {
         try VNImageRequestHandler(cgImage: image).perform([request])
         return (request.results ?? []).compactMap { found -> Line? in
             guard let best = found.topCandidates(1).first, best.confidence >= minConfidence else { return nil }
-            return Line(text: best.string, middle: Double(found.boundingBox.midY))
+            // Vision gives shares of the piece, measured from the bottom.
+            let box = found.boundingBox
+            let frame = CGRect(
+                x: area.minX + box.minX * area.width, y: area.minY + (1 - box.maxY) * area.height,
+                width: box.width * area.width, height: box.height * area.height
+            )
+            return Line(text: best.string, frame: frame)
         }
     }
 

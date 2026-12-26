@@ -27,12 +27,29 @@ struct TextRecognizerTests {
         #expect(throws: (any Error).self) { try TextRecognizer.text(inImageAt: url) }
     }
 
-    /// One line sits right where two pieces meet, and has to come out once.
-    @Test func readsAFullPageScreenshotInOrder() throws {
+    /// Vision never places a line in exactly the same spot twice. One where two pieces meet has to
+    /// come out once wherever each of them puts it.
+    @Test(arguments: [(2_999.0, 3_001.0), (3_001, 2_999), (2_998, 2_999), (3_001, 3_002)])
+    func aLineWherePiecesMeetIsKeptOnce(first: Double, second: Double) {
+        func line(_ text: String, middle: Double, x: Double = 60) -> TextRecognizer.Line {
+            .init(text: text, frame: CGRect(x: x, y: middle - 25, width: 300, height: 50))
+        }
+        let pieces = TextRecognizer.pieces(height: 9_000)
+        let found = [
+            [line("Before", middle: 2_800), line("Edge", middle: first), line("Beside", middle: first, x: 600)],
+            [line("Edge", middle: second), line("Beside", middle: second, x: 600), line("After", middle: 3_200)],
+        ]
+        let kept = zip(pieces, found).map { piece, lines in lines.filter { piece.keeps($0) } }
+        #expect(TextRecognizer.joined(kept).map(\.text) == ["Before", "Edge", "Beside", "After"])
+    }
+
+    @Test(arguments: [2_900, 2_950, 2_970, 3_000, 3_080])
+    func readsAFullPageScreenshotInOrder(top: Int) throws {
         let folder = try TemporaryFolder()
         let url = folder.url.appending(path: "page.png")
-        try writePicture(height: 9_000, words: [(100, "First heading"), (2_970, "Middle section"), (8_800, "Final footer")], to: url)
-        #expect(try TextRecognizer.text(inImageAt: url) == "First heading\nMiddle section\nFinal footer")
+        try writePicture(height: 9_000, words: [(100, "First heading"), (top, "Middle section"), (8_800, "Final footer")], to: url)
+        let text = try TextRecognizer.text(inImageAt: url)
+        #expect(text == "First heading\nMiddle section\nFinal footer", "Read \(text.debugDescription)")
     }
 
     /// Black words on white, each at its distance from the top.
