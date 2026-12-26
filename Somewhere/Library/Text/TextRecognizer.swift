@@ -52,15 +52,21 @@ enum TextRecognizer {
         }
     }
 
-    private static func lines(in image: CGImage) throws -> [(text: String, middle: Double)] {
+    private struct Line {
+        var text: String
+        /// Its share of the way up the picture.
+        var middle: Double
+    }
+
+    private static func lines(in image: CGImage) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { found -> (text: String, middle: Double)? in
+        return (request.results ?? []).compactMap { found -> Line? in
             guard let best = found.topCandidates(1).first, best.confidence >= minConfidence else { return nil }
-            return (best.string, found.boundingBox.midY)
+            return Line(text: best.string, middle: Double(found.boundingBox.midY))
         }
     }
 
