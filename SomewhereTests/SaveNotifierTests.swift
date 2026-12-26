@@ -17,6 +17,22 @@ struct SaveNotifierTests {
         #expect(SaveNote.problem("Somewhere can’t save “Report.pdf”").title == "Somewhere can’t save “Report.pdf”")
     }
 
+    @Test func aPageSavedBeforeSaysSo() {
+        #expect(SaveNote.alreadySaved.title == "Already in Somewhere")
+    }
+
+    /// A click on it goes to the switch it names. A click on any other opens the library.
+    @Test @MainActor func automationOffNamesTheFixAndLeadsToIt() throws {
+        let note = SaveNote.automationOff(browser: "Safari")
+        #expect(note.title == "Turn on Safari in Automation to save its pages")
+        let request = SaveNotifier.request(for: note, attachmentURL: nil)
+        let address = try #require(request.content.userInfo[SaveNotifier.settingsURLKey] as? String)
+        #expect(address.hasSuffix("?Privacy_Automation"))
+        for other in [SaveNote.saved(.inbox), .alreadySaved, .problem("No page to save")] {
+            #expect(SaveNotifier.request(for: other, attachmentURL: nil).content.userInfo.isEmpty)
+        }
+    }
+
     @Test @MainActor func requestHasOnlyATitleAndIsGrouped() {
         let request = SaveNotifier.request(for: .saved(.inbox), attachmentURL: nil)
         #expect(request.content.title == "Saved to Unsorted")
@@ -45,6 +61,7 @@ struct SaveNotifierSettingTests {
         #expect(SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
         defaults.set(false, forKey: SaveNotifier.settingKey)
         #expect(!SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
+        #expect(!SaveNotifier.shouldPost(.alreadySaved, defaults: defaults))
         defaults.set(true, forKey: SaveNotifier.settingKey)
         #expect(SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
     }
@@ -53,6 +70,7 @@ struct SaveNotifierSettingTests {
     @Test func problemsAreAlwaysShown() {
         defaults.set(false, forKey: SaveNotifier.settingKey)
         #expect(SaveNotifier.shouldPost(.problem("Couldn’t save that"), defaults: defaults))
+        #expect(SaveNotifier.shouldPost(.automationOff(browser: "Safari"), defaults: defaults))
     }
 }
 

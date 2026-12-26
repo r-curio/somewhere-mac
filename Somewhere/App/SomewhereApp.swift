@@ -9,6 +9,7 @@ struct SomewhereApp: App {
         if !SaveNotifier.isRunningTests { SomewhereShortcut.moveScreenshotDefault() }
         AppActions.shared.registerGlobalShortcuts()
         ScreenCapture.register()
+        PageCapture.register()
         LibraryWindowController.registerHandler()
     }
 

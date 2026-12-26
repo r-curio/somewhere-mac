@@ -22,6 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Somewhere reads the address and title of the page you save from</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
 </dict>
