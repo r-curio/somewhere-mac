@@ -20,14 +20,14 @@ extension LibraryModel {
         // The plus shares a key with the equals sign.
         case .character("="), .character("+"): if modifiers.contains(.command) { resizeCards(.bigger) } else { return false }
         case .character("-") where modifiers == .command: resizeCards(.smaller)
-        case .escape where !selection.isEmpty: clearSelection()
+        case .escape where !selection.isEmpty || inspectedID != nil: clearSelection()
         case .escape where query.isActive: clearSearch()
         case .left where modifiers != .command: moveSelection(.left, extending: modifiers == .shift)
         case .right where modifiers != .command: moveSelection(.right, extending: modifiers == .shift)
         case .up where modifiers != .command: moveSelection(.up, extending: modifiers == .shift)
         case .down where modifiers != .command: moveSelection(.down, extending: modifiers == .shift)
         case .enter, .space:
-            guard let id = selection.count == 1 ? selection.first : showsResultList ? currentResult(in: visibleItems) : nil else { return false }
+            guard let id = itemToOpen else { return false }
             open(id)
         case .delete where !selection.isEmpty: deleteSelection()
         case .character("f") where modifiers.isEmpty && !selection.isEmpty && section != .trash: toggleFavorites(selection)
@@ -37,6 +37,14 @@ extension LibraryModel {
             if selection.isEmpty { visibleItems.first.map { reveal($0.id) } } else { sort(selection, action) }
         }
         return true
+    }
+
+    /// What Return and Space open: the save selected on its own, the one in the inspector, or the result the keyboard is on.
+    private var itemToOpen: UUID? {
+        if selection.count == 1 { return selection.first }
+        guard selection.isEmpty else { return nil }
+        if let inspectedID { return inspectedID }
+        return showsResultList ? currentResult(in: visibleItems) : nil
     }
 
     /// One item in the Inbox goes straight to the Trash, like the other sorting keys. Anything else asks first.

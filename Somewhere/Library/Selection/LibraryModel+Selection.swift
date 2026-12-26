@@ -35,9 +35,11 @@ extension LibraryModel {
         selection = Set(visibleItems.map(\.id))
     }
 
+    /// Also closes the inspector, which may be on a save that isn't selected.
     func clearSelection() {
         selection = []
         selectionAnchor = nil
+        inspectedID = nil
     }
 
     /// Items that left the library, the place or the results aren't selected any more.

@@ -4,11 +4,14 @@ import SwiftUI
 struct ItemPanel: View {
     let model: LibraryModel
     let item: Item
+    /// In the inspector beside the grid, which has its own buttons above and shows the save at the top.
+    /// Its page is opened from the link alone.
+    var isInspector = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SomewhereSpacing.s6) {
-                controls
+            VStack(alignment: .leading, spacing: isInspector ? SomewhereSpacing.s5 : SomewhereSpacing.s6) {
+                if isInspector { preview } else { controls }
                 if item.isTrashed {
                     if !item.title.isEmpty {
                         Text(item.title)
@@ -19,7 +22,7 @@ struct ItemPanel: View {
                     trashActions
                 } else {
                     EditableText(text: item.title, prompt: "Title", style: .title) { title in model.edit([item.id]) { $0.title = title } }
-                    if page != nil || copyableText != nil { actions }
+                    if (page != nil && !isInspector) || copyableText != nil { actions }
                 }
                 VStack(alignment: .leading, spacing: SomewhereSpacing.s3) {
                     if item.isTrashed {
@@ -92,10 +95,24 @@ struct ItemPanel: View {
                     }
                 }
             }
-            .padding(SomewhereSpacing.s6)
+            .padding(isInspector ? SomewhereSpacing.s5 : SomewhereSpacing.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.never)
+    }
+
+    /// The save as its card, as wide as the panel. A very tall one is cut to a size that leaves room for the rest.
+    private var preview: some View {
+        let width = LibraryMetrics.inspectorWidth - SomewhereSpacing.s5 * 2
+        return ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), width: width)
+            .frame(width: width)
+            .frame(maxHeight: LibraryMetrics.inspectorPreviewHeight)
+            .clipShape(cardShape)
+            .contentShape(cardShape)
+            .onTapGesture(count: 2) { model.open(item.id) }
+            .help("Double-click to see it larger")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.open(item.id) }
     }
 
     /// The user's own words. A note item is already nothing but that, so it has no second one.
@@ -198,7 +215,7 @@ struct ItemPanel: View {
 
     private var actions: some View {
         HStack(spacing: SomewhereSpacing.s2) {
-            if let page {
+            if let page, !isInspector {
                 Button { NSWorkspace.shared.open(page) } label: {
                     Text("Open page")
                 }
