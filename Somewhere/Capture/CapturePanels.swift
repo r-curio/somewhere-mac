@@ -40,6 +40,8 @@ enum CapturePanels {
     /// The same for Accessibility, which the save-quote shortcut needs.
     static func showAccessibilityOff() {
         showPermissionOff(String(localized: "Turn on Somewhere in Accessibility to save selected text")) {
+            // For the same reason.
+            AccessibilityPermission.request()
             NSWorkspace.shared.open(AccessibilityPermission.settingsURL)
         }
     }

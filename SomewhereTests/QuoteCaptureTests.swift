@@ -85,6 +85,15 @@ struct QuoteSaverTests {
         #expect(try store.allItems().count == 3)
     }
 
+    @Test func bookAppsAddACitationThatIsNotTheQuote() {
+        let books = "“Ink is patient.”\n\nExcerpt From\nOn Ink\nA. Writer\nThis material may be protected by copyright."
+        let kindle = "Ink is patient.\n\nWriter, A.. On Ink (p. 12). Press. Kindle Edition. "
+        #expect(QuoteSaver.withoutCitation(books, bundleID: "com.apple.iBooksX") == "Ink is patient.")
+        #expect(QuoteSaver.withoutCitation(kindle, bundleID: "com.amazon.Lassen").trimmingCharacters(in: .newlines) == "Ink is patient.")
+        #expect(QuoteSaver.withoutCitation(kindle, bundleID: "com.apple.Notes") == kindle, "other apps are left alone")
+        #expect(QuoteSaver.withoutCitation("“Ink”", bundleID: "com.apple.iBooksX") == "“Ink”")
+    }
+
     @Test(arguments: ["", " \n\t ", "\u{FFFC}"])
     func nothingSelectedSavesNothing(text: String) async throws {
         let result = await save(text, from: notes)
@@ -101,7 +110,7 @@ struct ClipboardCopyTests {
         return pasteboard
     }
 
-    @Test func everythingComesBack() {
+    @Test func everythingComesBack() throws {
         let board = pasteboard()
         defer { board.releaseGlobally() }
         let first = NSPasteboardItem(), second = NSPasteboardItem()
@@ -110,7 +119,7 @@ struct ClipboardCopyTests {
         second.setString("https://example.com", forType: .URL)
         board.writeObjects([first, second])
 
-        let kept = ClipboardCopy(of: board)
+        let kept = try #require(ClipboardCopy(of: board))
         board.clearContents()
         board.setString("The quote", forType: .string)
         kept.restore(to: board)
@@ -121,14 +130,59 @@ struct ClipboardCopyTests {
         #expect(board.pasteboardItems?.last?.string(forType: .URL) == "https://example.com")
     }
 
-    @Test func anEmptyClipboardStaysEmpty() {
+    @Test func anEmptyClipboardStaysEmpty() throws {
         let board = pasteboard()
         defer { board.releaseGlobally() }
-        let kept = ClipboardCopy(of: board)
+        let kept = try #require(ClipboardCopy(of: board))
         board.setString("The quote", forType: .string)
         kept.restore(to: board)
         #expect(board.string(forType: .string) == nil)
     }
+
+    /// It couldn't be put back, so nothing may be copied over it.
+    @Test func aClipboardThatCannotBeReadIsNotTouched() {
+        let board = pasteboard()
+        defer { board.releaseGlobally() }
+        let provider = SilentProvider()
+        let item = NSPasteboardItem()
+        item.setDataProvider(provider, forTypes: [.tiff])
+        board.writeObjects([item])
+        #expect(ClipboardCopy(of: board) == nil)
+    }
+
+    @Test func copiedWordsAreTheSelection() {
+        let board = pasteboard()
+        defer { board.releaseGlobally() }
+        board.setString("Ink", forType: .string)
+        #expect(SelectionReader.selectedText(copiedTo: board) == "Ink")
+    }
+
+    @Test func aFileInFinderIsNotSelectedText() {
+        let board = pasteboard()
+        defer { board.releaseGlobally() }
+        let item = NSPasteboardItem()
+        item.setString("file:///tmp/Report.pdf", forType: .fileURL)
+        item.setString("Report.pdf", forType: .string)
+        board.writeObjects([item])
+        #expect(SelectionReader.selectedText(copiedTo: board) == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func theLineACodeEditorCopiesByItselfIsNotSelected(isFromEmptySelection: Bool) throws {
+        let board = pasteboard()
+        defer { board.releaseGlobally() }
+        let details = "vscode-editor-data{\"version\":1,\"isFromEmptySelection\":\(isFromEmptySelection)}"
+        let item = NSPasteboardItem()
+        item.setString("let ink = 1\n", forType: .string)
+        item.setData(try #require(details.data(using: .utf16LittleEndian)), forType: .init("org.chromium.web-custom-data"))
+        board.writeObjects([item])
+        #expect(SelectionReader.selectedText(copiedTo: board) == (isFromEmptySelection ? nil : "let ink = 1\n"))
+    }
+}
+
+/// An app that promised to put something on the clipboard and never does.
+private final class SilentProvider: NSObject, NSPasteboardItemDataProvider {
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {}
 }
 
 @MainActor
@@ -145,7 +199,8 @@ struct QuoteServiceTests {
     }
 
     @Test func aKeyIsFoundForCopying() throws {
-        #expect(KeyboardLayout.keyCode(for: "c") != nil)
+        let code = try #require(KeyboardLayout.keyCode(for: "c"))
+        #expect(KeyboardLayout.keyCode(for: "v") != code)
         #expect(KeyboardLayout.keyCode(for: "字") == nil)
     }
 }

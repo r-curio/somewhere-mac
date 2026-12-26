@@ -49,9 +49,10 @@ final class SomewhereAppDelegate: NSObject, NSApplicationDelegate {
                 AppActions.shared.perform(.openLibrary)
                 return
             }
-            // Perhaps opened by the Services menu, to save a quote for someone busy in another app.
+            // Perhaps opened by the Services menu, to save a quote for someone busy in another app. Its
+            // words follow at once, but a Mac that has just started can be slow.
             Task {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .seconds(2))
                 if !QuoteCapture.shared.hasServedRequest { AppActions.shared.perform(.openLibrary) }
             }
         }

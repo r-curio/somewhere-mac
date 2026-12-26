@@ -12,9 +12,15 @@ final class QuoteCapture: NSObject {
     /// Whether macOS has passed on words from the Services menu since Somewhere opened.
     private(set) var hasServedRequest = false
     private var isSaving = false
+    /// The app the user was in before Somewhere came to the front.
+    private var previousApp: NSRunningApplication?
+    private var cameToFront: ContinuousClock.Instant?
 
+    /// Call as early as possible: when the Services menu opens Somewhere, the app it was used in is
+    /// still in front for a moment.
     static func register() {
         AppActions.shared.setHandler(for: .saveQuote) { shared.saveSelection() }
+        shared.followFrontApp()
     }
 
     /// Puts "Save Quote to Somewhere" to work. `NSServices` in Info.plist adds it to the menu.
@@ -31,7 +37,7 @@ final class QuoteCapture: NSObject {
         // Read before anything appears, so it is the app the user was looking at.
         guard !isSaving, let app = NSWorkspace.shared.frontmostApplication else { return }
         guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-            show(.noText, in: nil)
+            show(.noText)
             return
         }
         switch AccessibilityPermission.nextStep() {
@@ -46,11 +52,11 @@ final class QuoteCapture: NSObject {
         isSaving = true
         Task {
             defer { isSaving = false }
-            guard let text = await SelectionReader().selectedText(in: app) else {
-                show(.noText, in: nil)
-                return
+            switch await SelectionReader().selection(in: app) {
+            case .text(let text): await save(text, from: app)
+            case .nothing: show(.noText)
+            case .unreadable: show(.failed)
             }
-            await save(text, from: app)
         }
     }
 
@@ -59,26 +65,65 @@ final class QuoteCapture: NSObject {
     /// Named by `NSMessage` in Info.plist. The words are on `pasteboard`, which isn't the clipboard.
     @objc func saveQuote(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         hasServedRequest = true
-        let app = NSWorkspace.shared.frontmostApplication
-        guard let text = pasteboard.string(forType: .string) else {
-            show(.noText, in: nil)
-            return
+        let text = pasteboard.string(forType: .string)
+        let app = appUsingServices()
+        Task {
+            if let app { await handBack(to: app) }
+            guard let text else {
+                show(.noText)
+                return
+            }
+            await save(text, from: app)
         }
-        Task { await save(text, from: app) }
+    }
+
+    /// The app whose Services menu was used, or `nil` when it was Somewhere's own. macOS doesn't say, and
+    /// brings Somewhere to the front just before or just after it passes on the words.
+    private func appUsingServices() -> NSRunningApplication? {
+        let front = NSWorkspace.shared.frontmostApplication
+        guard front == .current else { return front }
+        let wasInFront = NSApp.isActive && cameToFront.map { ContinuousClock.now - $0 > .seconds(1) } ?? false
+        return wasInFront ? nil : previousApp
+    }
+
+    /// Lets the user carry on in `app`, so that saving doesn't put the library over what they are reading.
+    private func handBack(to app: NSRunningApplication) async {
+        let end = ContinuousClock.now + .seconds(1)
+        while !NSApp.isActive, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+        guard NSApp.isActive else { return }
+        NSApp.yieldActivation(to: app)
+        app.activate(from: .current)
+    }
+
+    private func followFrontApp() {
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApp = front == .current ? nil : front
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(appCameToFront), name: NSWorkspace.didActivateApplicationNotification, object: nil
+        )
+    }
+
+    @objc private func appCameToFront(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        if app == .current {
+            cameToFront = .now
+        } else {
+            previousApp = app
+        }
     }
 
     // MARK: - Saving
 
     private func save(_ text: String, from app: NSRunningApplication?) async {
         guard let store = try? LibraryStore(rootURL: LibraryStore.currentRootURL()) else {
-            show(.failed, in: nil)
+            show(.failed)
             return
         }
         let source = app.map { FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier) }
-        show(await QuoteSaver().save(text, from: source, processID: app?.processIdentifier, in: store), in: store)
+        show(await QuoteSaver().save(text, from: source, processID: app?.processIdentifier, in: store))
     }
 
-    private func show(_ result: QuoteSaveResult, in store: LibraryStore?) {
+    private func show(_ result: QuoteSaveResult) {
         if case .saved = result {
             CapturePanels.showSaved(thumbnail: nil)
         } else {

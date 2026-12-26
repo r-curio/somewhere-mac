@@ -32,7 +32,7 @@ struct QuoteSaver: Sendable {
     ) async -> QuoteSaveResult {
         // Its own punctuation stays. A picture among the words leaves a mark that means nothing without it.
         let words = String(
-            text.replacingOccurrences(of: "\u{FFFC}", with: "")
+            Self.withoutCitation(text, bundleID: app?.bundleID).replacingOccurrences(of: "\u{FFFC}", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxTextLength)
         )
         guard !words.isEmpty else { return .noText }
@@ -51,6 +51,25 @@ struct QuoteSaver: Sendable {
         } catch {
             Self.logger.error("Could not save a quote: \(error)")
             return .failed
+        }
+    }
+
+    /// Book apps add where the words are from to what they copy. Only the words are the quote.
+    static func withoutCitation(_ text: String, bundleID: String?) -> String {
+        switch bundleID {
+        case "com.apple.iBooksX":
+            // “Words”⏎⏎Excerpt From⏎Title⏎Author⏎This material may be protected by copyright.
+            guard let citation = text.range(of: "\n\nExcerpt From", options: .backwards) else { return text }
+            let words = text[..<citation.lowerBound]
+            guard words.hasPrefix("“"), words.hasSuffix("”") else { return String(words) }
+            return String(words.dropFirst().dropLast())
+        case "com.amazon.Kindle", "com.amazon.Lassen":
+            // Words⏎⏎Author. Title (p. 12). Publisher. Kindle Edition.
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.hasSuffix("Kindle Edition."), let citation = trimmed.range(of: "\n", options: .backwards) else { return text }
+            return String(trimmed[..<citation.lowerBound])
+        default:
+            return text
         }
     }
 }
