@@ -131,4 +131,15 @@ enum LibraryFolder {
         guard let root else { return false }
         return open(root)
     }
+
+    /// Opens the library, or the closest folder above it when it has gone.
+    static func showNearest(to root: URL?) {
+        if let root { NSWorkspace.shared.open(nearest(to: root)) }
+    }
+
+    static func nearest(to url: URL) -> URL {
+        var url = url.standardizedFileURL
+        while !FileManager.default.fileExists(atPath: url.path), url.path != "/" { url.deleteLastPathComponent() }
+        return url
+    }
 }

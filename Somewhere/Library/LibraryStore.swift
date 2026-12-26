@@ -199,9 +199,10 @@ struct LibraryStore: Sendable {
     }
 
     /// Every finished item, newest first, and apart from them what is in the Trash, last deleted
-    /// first. An item whose sidecar can't be read is skipped and logged, so one bad file never
+    /// first. An item whose sidecar can't be read is left out and reported, so one bad file never
     /// hides the whole library.
-    func readItems() throws -> (kept: [Item], trashed: [Item]) {
+    func readItems() throws -> (kept: [Item], trashed: [Item], unreadable: [UnreadableFile]) {
+        var unreadable: [UnreadableFile] = []
         let items = try subfolderIDs(of: itemsURL)
             .compactMap { id -> Item? in
                 guard FileManager.default.fileExists(atPath: sidecarURL(for: id).path) else { return nil }
@@ -209,12 +210,14 @@ struct LibraryStore: Sendable {
                     return try item(id: id)
                 } catch {
                     Self.logger.error("Skipping item \(id): \(error)")
+                    if let file = UnreadableFile(.save, at: sidecarURL(for: id), after: error) { unreadable.append(file) }
                     return nil
                 }
             }
         return (
             items.filter { !$0.isTrashed }.sorted(by: Item.newestFirst),
-            items.filter(\.isTrashed).sorted(by: Item.lastDeletedFirst)
+            items.filter(\.isTrashed).sorted(by: Item.lastDeletedFirst),
+            unreadable
         )
     }
 
@@ -296,8 +299,14 @@ struct LibraryStore: Sendable {
     /// Every Space in sidebar order, each followed by the ones inside it. See `SpaceTree`.
     /// Spaces that were never ordered come last, by name.
     func allSpaces() throws -> [Space] {
+        try readSpaces().spaces
+    }
+
+    /// The same, and apart from them the files that can't be read.
+    func readSpaces() throws -> (spaces: [Space], unreadable: [UnreadableFile]) {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: spacesURL.path) else { return [] }
+        guard fileManager.fileExists(atPath: spacesURL.path) else { return ([], []) }
+        var unreadable: [UnreadableFile] = []
         let spaces = try fileManager.contentsOfDirectory(at: spacesURL, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
             .compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) }
@@ -306,10 +315,11 @@ struct LibraryStore: Sendable {
                     return try space(id: id)
                 } catch {
                     Self.logger.error("Skipping space \(id): \(error)")
+                    if let file = UnreadableFile(.space, at: spaceURL(for: id), after: error) { unreadable.append(file) }
                     return nil
                 }
             }
-        return SpaceTree.arranged(spaces)
+        return (SpaceTree.arranged(spaces), unreadable)
     }
 
     /// Moves a Space to `index` among the ones inside `parent`, or at the top level. Usually writes

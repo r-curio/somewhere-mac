@@ -19,8 +19,19 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var buttonsLeading = LibraryMetrics.windowButtonsLeading { didSet { buttons?.leading = buttonsLeading } }
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
+    private let rootURL: () async throws -> URL
+    private let askAboutFailure: @MainActor () -> LibraryOpenFailure.Answer
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
+
+    /// Tests pass their own folder and answers.
+    init(
+        rootURL: @escaping () async throws -> URL = { try await LibraryWindowController.libraryRootURL() },
+        askAboutFailure: @escaping @MainActor () -> LibraryOpenFailure.Answer = LibraryOpenFailure.ask
+    ) {
+        self.rootURL = rootURL
+        self.askAboutFailure = askAboutFailure
+    }
 
     /// Hooks the window up to `AppAction.openLibrary`. Called once when the app launches.
     static func registerHandler() {
@@ -41,13 +52,13 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     /// Shows the library, or the Settings page over it.
     func show(settings: Bool = false) async {
         if window == nil {
-            let opening = self.opening ?? Task { try await makeWindow() }
+            let opening = self.opening ?? Task { try await makeWindowOrAsk() }
             self.opening = opening
             defer { self.opening = nil }
             do {
                 try await opening.value
             } catch {
-                Self.logger.error("Could not open the library: \(error)")
+                // Already logged, and the user has been told.
                 return
             }
         }
@@ -69,8 +80,25 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         if !wasVisible { window?.makeFirstResponder(nil) }
     }
 
+    /// Builds the window. If that fails it says so, and tries again for as long as the user asks.
+    private func makeWindowOrAsk() async throws {
+        while true {
+            do {
+                return try await makeWindow()
+            } catch {
+                Self.logger.error("Could not open the library: \(error)")
+                switch askAboutFailure() {
+                case .tryAgain: continue
+                case .showInFinder: LibraryFolder.showNearest(to: try? LibraryStore.currentRootURL())
+                case .cancel: break
+                }
+                throw error
+            }
+        }
+    }
+
     private func makeWindow() async throws {
-        let store = LibraryStore(rootURL: try await Self.libraryRootURL())
+        let store = LibraryStore(rootURL: try await rootURL())
         let model = LibraryModel(store: store, index: await Self.makeIndex(for: store), defaults: .standard)
         let palettes = PaletteBackfill(store: store)
         let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes] in
