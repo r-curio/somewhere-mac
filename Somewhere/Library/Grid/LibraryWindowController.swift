@@ -12,6 +12,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var model: LibraryModel?
     private var watcher: LibraryWatcher?
     private var palettes: PaletteBackfill?
+    private var texts: TextBackfill?
     private var keys: LibraryKeyMonitor?
     private var isFollowingTheme = false
     private var buttons: WindowButtonPlacement?
@@ -101,11 +102,13 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         let store = LibraryStore(rootURL: try await rootURL())
         let model = LibraryModel(store: store, index: await Self.makeIndex(for: store), defaults: .standard)
         let palettes = PaletteBackfill(store: store)
-        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes] in
+        let texts = TextBackfill(store: store)
+        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes, weak texts] in
             Task { @MainActor in
                 guard let model else { return }
                 await model.reload()
                 palettes?.update(with: model.items)
+                texts?.update(with: model.items)
             }
         }
         try watcher.start()
@@ -144,9 +147,11 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         buttons = WindowButtonPlacement(window: window, leading: buttonsLeading)
         self.watcher = watcher
         self.palettes = palettes
+        self.texts = texts
         keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }
         await model.reload()
         palettes.update(with: model.items)
+        texts.update(with: model.items)
     }
 
     /// Dresses the open window in the theme, and again each time the theme changes.
@@ -185,6 +190,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         watcher = nil
         palettes?.stop()
         palettes = nil
+        texts?.stop()
+        texts = nil
         buttons = nil
         keys?.stop()
         keys = nil

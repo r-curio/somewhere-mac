@@ -29,7 +29,7 @@ struct SettingTests {
     }
 
     @Test(arguments: [
-        ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot"]), ("backup", ["libraryLocation"]),
+        ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot", "textInScreenshots"]), ("ocr", ["textInScreenshots"]), ("backup", ["libraryLocation"]),
         ("mcp", ["mcpServer"]), ("save quote", ["saveQuote"]), ("setup", ["mcpServer", "setupPrompt", "setupText"]),
         ("prompt", ["setupPrompt"]), ("nothing like this", []), ("icloud", []), ("iphone", []), ("import", []), ("font", []), ("  ", []),
     ])
