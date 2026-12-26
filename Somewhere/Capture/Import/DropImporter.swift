@@ -62,6 +62,13 @@ enum PasteboardReader {
         }
     }
 
+    /// The words to put in the capture panel's field, or `nil` when the pasteboard holds something to
+    /// save as it is. A dropped link is saved, with the title it brings. A pasted one goes in the field.
+    static func words(on pasteboard: NSPasteboard, isDrop: Bool) -> String? {
+        if isDrop, pasteboard.availableType(from: NSFilePromiseReceiver.readableDraggedTypes.map { .init($0) }) != nil { return nil }
+        return read(pasteboard).words(isDrop: isDrop)
+    }
+
     /// Fills in what `read(_:)` left for later: each file's size and type, and TIFF pictures as PNG.
     nonisolated static func prepared(_ contents: PasteboardContents) -> PasteboardContents {
         var contents = contents
@@ -204,7 +211,14 @@ enum DropImporter {
     /// Call from `performDragOperation` (`acceptsPromises: true`) or a paste. Reads the pasteboard
     /// straight away, then works out and saves the items off the main thread.
     static func importContents(of pasteboard: NSPasteboard, to target: Target, acceptsPromises: Bool) {
-        let sourceApp = PasteboardReader.sourceApp(of: pasteboard)
+        importContents(of: pasteboard, to: target, acceptsPromises: acceptsPromises, from: PasteboardReader.sourceApp(of: pasteboard))
+    }
+
+    /// `note` is what the user typed to go with it. The result is whether anything was saved.
+    @discardableResult
+    static func importContents(
+        of pasteboard: NSPasteboard, to target: Target, acceptsPromises: Bool, from sourceApp: FrontmostApp?, note: String? = nil
+    ) -> Task<Bool, Never> {
         var contents = PasteboardReader.read(pasteboard)
         let promiseFolder = FileManager.default.temporaryDirectory
             .appending(path: "Somewhere-drop-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -213,13 +227,18 @@ enum DropImporter {
             ? PasteboardReader.receivePromisedFiles(from: pasteboard, into: promiseFolder)
             : nil
 
-        Task {
+        return Task {
             defer { try? FileManager.default.removeItem(at: promiseFolder) }
             if let promised {
                 contents.files = await promised.files()
             }
-            await save(contents, from: sourceApp, to: target)
+            return await save(contents, from: sourceApp, to: target, note: note)
         }
+    }
+
+    /// Saves words by the same rules as pasted ones: an address is a link, a hex code a colour and the rest a note.
+    static func importText(_ text: String, from sourceApp: FrontmostApp?, to target: Target) -> Task<Bool, Never> {
+        Task { await save(PasteboardContents(text: text), from: sourceApp, to: target) }
     }
 
     /// Saves files the user chose, by the same rules as files dropped from Finder.
@@ -229,7 +248,10 @@ enum DropImporter {
         Task { await save(contents, from: nil, to: target) }
     }
 
-    private static func save(_ contents: PasteboardContents, from sourceApp: FrontmostApp?, to target: Target) async {
+    @discardableResult
+    private static func save(
+        _ contents: PasteboardContents, from sourceApp: FrontmostApp?, to target: Target, note: String? = nil
+    ) async -> Bool {
         let ownBundleID = Bundle.main.bundleIdentifier
         let destination = target.destination
         let plan = await Task.detached(priority: .userInitiated) {
@@ -238,19 +260,19 @@ enum DropImporter {
                 destination: destination,
                 sourceApp: sourceApp,
                 ownBundleID: ownBundleID
-            )
+            ).adding(note: note)
         }.value
-        await save(plan, to: target)
+        return await save(plan, to: target)
     }
 
-    private static func save(_ plan: ImportPlan, to target: Target) async {
+    private static func save(_ plan: ImportPlan, to target: Target) async -> Bool {
         let store: LibraryStore
         do {
             store = try target.store ?? LibraryStore(rootURL: LibraryStore.currentRootURL())
         } catch {
             logger.error("Could not open the library: \(error)")
             CapturePanels.showMessage(String(localized: "Couldn’t save that"))
-            return
+            return false
         }
 
         var saved: [Item] = []
@@ -277,6 +299,7 @@ enum DropImporter {
             let thumbnail = saved.lazy.compactMap { thumbnailImage(for: $0, in: store) }.first
             CapturePanels.showSaved(thumbnail: thumbnail, place: place)
         }
+        return !saved.isEmpty
     }
 
     /// Also used for saves from the browser.
