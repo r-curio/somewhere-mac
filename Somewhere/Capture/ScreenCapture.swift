@@ -114,10 +114,12 @@ enum RegionCapturer {
         guard let display = content.displays.first(where: { $0.displayID == region.display.id }) else {
             throw ScreenshotError.displayNotFound
         }
-        // Leave Somewhere's own windows (the overlay, a panel) out of the picture.
+        // Leave what Somewhere floats over the screen (the overlay, a panel) out of the picture. The library
+        // window stays in, or a part picked out of it would show what is behind.
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let somewhere = content.applications.filter { $0.processID == ownPID }
-        let filter = SCContentFilter(display: display, excludingApplications: somewhere, exceptingWindows: [])
+        let library = content.windows.filter { $0.owningApplication?.processID == ownPID && $0.windowLayer == 0 }
+        let filter = SCContentFilter(display: display, excludingApplications: somewhere, exceptingWindows: library)
 
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = region.displayRect

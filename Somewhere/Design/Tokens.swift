@@ -282,6 +282,7 @@ enum SomewhereSwitchSize {
 /// One key of a shortcut, on the sheet.
 enum SomewhereKeyCapSize {
     static let side: CGFloat = 32
+    static let large: CGFloat = 48
 }
 
 /// Controls come in two heights: regular (36) and small (28).

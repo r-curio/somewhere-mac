@@ -51,6 +51,12 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
 
+### First steps
+
+A new library opens on three steps: ⌥⌘S to try, ⌥⌘4 to try, and a choice of starting with a Space of example saves or an empty library. Saving something goes on to the next step, and any step can be skipped. macOS asks for Screen Recording when the screenshot is tried, and if it reopens Somewhere the steps carry on where they were. A library with anything in it never shows them. The code is in `Somewhere/Welcome/`.
+
+To see them again without touching your library, run a debug build with `-SomewhereFixtureItems 0 -WelcomeStep save`.
+
 ### Text in screenshots
 
 While the library window is open, Somewhere reads the words in saved pictures, screenshots, GIFs (first frame) and posts' photos, newest first, and adds them to search. It uses Apple's Vision on the Mac, so it works on every Mac Somewhere runs on and nothing leaves it. It can be turned off in Settings, under AI. The code is in `Somewhere/Library/Text/`.

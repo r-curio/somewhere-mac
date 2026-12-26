@@ -208,6 +208,9 @@ final class LibraryModel {
     /// The Settings page, which covers the library while it is open.
     @ObservationIgnored let settings = SettingsNavigation()
 
+    /// The first steps, which cover a new library.
+    @ObservationIgnored let welcome: Welcome
+
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
     @ObservationIgnored var openOrder: [UUID] = []
@@ -240,6 +243,7 @@ final class LibraryModel {
         self.store = store
         self.index = index
         self.defaults = defaults
+        welcome = Welcome(defaults: defaults)
         view = defaults.map(LibraryViewOptions.init) ?? LibraryViewOptions()
         collapsedSpaces = Set((defaults?.stringArray(forKey: Self.collapsedKey) ?? []).compactMap(UUID.init))
         self.loader = loader
@@ -293,6 +297,7 @@ final class LibraryModel {
                 // Only after a successful read, so an unreadable library never looks empty.
                 hasLoaded = true
                 couldNotLoad = false
+                welcome.libraryRead(snapshot)
             } catch {
                 Self.logger.error("Could not read the library: \(error)")
                 couldNotLoad = true

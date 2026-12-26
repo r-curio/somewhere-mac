@@ -5,6 +5,8 @@ extension LibraryModel {
     func handle(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
         let modifiers = modifiers.intersection([.command, .shift])
         if settings.isOpen { return settings.handle(key, modifiers: modifiers) }
+        // Its buttons have the keys they need.
+        if welcome.isOpen { return false }
         if key == .character("f"), modifiers == .command {
             focusSearch()
             return true

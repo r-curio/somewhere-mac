@@ -14,14 +14,14 @@ struct LibraryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let isCovered = model.openItem != nil || model.settings.isOpen
+        let isCovered = model.openItem != nil || model.settings.isOpen || model.welcome.isOpen
         let peek = dropState.peek
         let target = SidebarFold(openness: isSidebarHidden && !peek.isOpen ? 0 : 1, docked: isSidebarHidden ? 0 : 1)
         SidebarFolding(fold: target) { fold in
             library(fold)
                 // The fold is the only thing moving here. Anything else would lag behind it.
                 .transaction(value: target) { $0.animation = nil }
-                .onChange(of: model.settings.isOpen ? LibraryMetrics.windowButtonsLeading : fold.windowButtonsLeading, initial: true) {
+                .onChange(of: model.settings.isOpen || model.welcome.isOpen ? LibraryMetrics.windowButtonsLeading : fold.windowButtonsLeading, initial: true) {
                     moveWindowButtons($1)
                 }
         }
@@ -49,7 +49,7 @@ struct LibraryView: View {
             .contentShape(Rectangle().inset(by: -LibraryMetrics.sheetInset))
             .onContinuousHover(coordinateSpace: .global) { phase in
                 // An open save or Settings lies over it, and a sidebar that is open already has nothing to show.
-                let canPeek = isSidebarHidden && model.openItem == nil && !model.settings.isOpen
+                let canPeek = isSidebarHidden && model.openItem == nil && !model.settings.isOpen && !model.welcome.isOpen
                 if canPeek, case .active(let point) = phase { dropState.peek.move(to: point) } else { dropState.peek.leave() }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -102,15 +102,22 @@ struct LibraryView: View {
         // Into the title bar, level with the window buttons.
         .ignoresSafeArea(edges: .top)
         .background(themes.theme.window.color.ignoresSafeArea())
-        // Keeps Tab and VoiceOver inside the open item or Settings.
-        .disabled(model.openItem != nil || model.settings.isOpen)
-        .accessibilityHidden(model.openItem != nil || model.settings.isOpen)
+        // Keeps Tab and VoiceOver inside the open item, the first steps or Settings.
+        .disabled(model.openItem != nil || model.settings.isOpen || model.welcome.isOpen)
+        .accessibilityHidden(model.openItem != nil || model.settings.isOpen || model.welcome.isOpen)
         // Over the window rather than in place of the grid, so the grid keeps its scroll position.
         .overlay {
             if let item = model.openItem {
                 ItemDetailView(model: model, item: item)
                     .environment(\.colorScheme, .light)
                     .ignoresSafeArea()
+                    .disabled(model.settings.isOpen)
+                    .accessibilityHidden(model.settings.isOpen)
+            }
+        }
+        .overlay {
+            if let step = model.welcome.step {
+                WelcomeView(model: model, step: step)
                     .disabled(model.settings.isOpen)
                     .accessibilityHidden(model.settings.isOpen)
             }

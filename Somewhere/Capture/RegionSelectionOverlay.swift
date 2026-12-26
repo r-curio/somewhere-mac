@@ -4,6 +4,8 @@ import AppKit
 /// Esc, a right click, or switching away cancels. A selection stays on the display it started on.
 @MainActor
 final class RegionSelectionOverlay {
+    static let dim = NSColor.black.withAlphaComponent(0.25)
+
     private var windows: [OverlayWindow] = []
     private var continuation: CheckedContinuation<CaptureRegion?, Never>?
     private var resignObserver: NSObjectProtocol?
@@ -111,8 +113,6 @@ private final class RegionSelectionView: NSView {
     private var start: CGPoint?
     private var selection: CGRect?
 
-    private static let dim = NSColor.black.withAlphaComponent(0.25)
-
     init(display: CaptureDisplay) {
         self.display = display
         super.init(frame: CGRect(origin: .zero, size: display.frame.size))
@@ -178,7 +178,7 @@ private final class RegionSelectionView: NSView {
     override func cancelOperation(_ sender: Any?) { onFinish?(nil) }
 
     override func draw(_ dirtyRect: NSRect) {
-        Self.dim.setFill()
+        RegionSelectionOverlay.dim.setFill()
         bounds.fill()
 
         guard let selection else { return }
