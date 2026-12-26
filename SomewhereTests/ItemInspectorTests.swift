@@ -46,7 +46,7 @@ struct SimilarSavesTests {
 @MainActor
 struct ItemInspectorModelTests {
     private func makeModel(_ items: [Item]) async -> LibraryModel {
-        let model = LibraryModel { _ in LibrarySnapshot(items: items, spaces: [], pictures: [:]) }
+        let model = LibraryModel { _, _ in LibrarySnapshot(items: items, spaces: [], pictures: [:]) }
         await model.reload()
         return model
     }

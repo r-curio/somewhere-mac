@@ -48,10 +48,10 @@ struct LibrarySnapshot: Equatable, Sendable {
         let (spaces, unreadableSpaces) = try store.readSpaces()
         var pictures: [UUID: CardPicture] = [:]
         var icons: [UUID: URL] = [:]
-        for item in items + trashed where item.type.isVisual || item.type == .link || item.type == .post {
-            if let picture = known[item.id] {
-                pictures[item.id] = picture
-            } else if let picture = store.cardPicture(for: item) {
+        let drawn = (items + trashed).filter { $0.type.isVisual || $0.type == .link || $0.type == .post }
+        let measured = drawn.concurrentMap { known[$0.id] ?? store.cardPicture(for: $0) }
+        for (item, picture) in zip(drawn, measured) {
+            if let picture {
                 pictures[item.id] = picture
             } else if item.type == .link, FileManager.default.fileExists(atPath: store.iconURL(for: item.id).path) {
                 icons[item.id] = store.iconURL(for: item.id)
@@ -113,7 +113,8 @@ enum ImageMetrics {
 @MainActor
 @Observable
 final class LibraryModel {
-    typealias Loader = @Sendable (_ known: [UUID: CardPicture]) async throws -> LibrarySnapshot
+    /// `isFirst` asks for what can be shown at once, leaving out anything slow.
+    typealias Loader = @Sendable (_ known: [UUID: CardPicture], _ isFirst: Bool) async throws -> LibrarySnapshot
 
     private(set) var snapshot = LibrarySnapshot.empty { didSet { known = Known() } }
     /// Answers that take reading every item, kept until the items change. Several views ask
@@ -229,6 +230,8 @@ final class LibraryModel {
     @ObservationIgnored private let loader: Loader
     @ObservationIgnored private var isLoading = false
     @ObservationIgnored private var needsAnotherLoad = false
+    /// The saves are shown, but the index hasn't been brought up to date with them.
+    @ObservationIgnored private var isIndexBehind = false
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
@@ -243,13 +246,13 @@ final class LibraryModel {
     }
 
     convenience init(store: LibraryStore, index: LibraryIndex? = nil, defaults: UserDefaults? = nil) {
-        self.init(store: store, index: index, defaults: defaults) { known in
+        self.init(store: store, index: index, defaults: defaults) { known, isFirst in
             // A dispatch queue rather than a task: syncing the index can wait on another
             // process, and tasks must not block the few threads they share.
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     continuation.resume(with: Result {
-                        try LibrarySnapshot.load(from: store, known: known, index: index)
+                        try LibrarySnapshot.load(from: store, known: known, index: isFirst ? nil : index)
                     })
                 }
             }
@@ -269,18 +272,24 @@ final class LibraryModel {
             loadCount += 1
             let editsBefore = editCount
             do {
-                let next = try await loader(snapshot.pictures)
+                // The index can take a while to build, so the saves are shown before it is.
+                let isFirst = index != nil && !hasLoaded
+                let next = try await loader(snapshot.pictures, isFirst)
                 // An edit came in meanwhile, so this read may be missing it. Read again, or
                 // leave that to the edit if it's still being written.
                 guard editsBefore == editCount, pendingEdits == 0 else {
                     needsAnotherLoad = pendingEdits == 0
                     continue
                 }
+                let previous = snapshot
                 if next != snapshot {
                     snapshot = next
                     keepSectionValid()
-                    if query.hasText { updateTextMatches() }
                 }
+                // Also with nothing else new, when the index has just caught up.
+                if query.hasText, next != previous || isIndexBehind { updateTextMatches() }
+                isIndexBehind = isFirst
+                if isFirst { needsAnotherLoad = true }
                 // Only after a successful read, so an unreadable library never looks empty.
                 hasLoaded = true
                 couldNotLoad = false

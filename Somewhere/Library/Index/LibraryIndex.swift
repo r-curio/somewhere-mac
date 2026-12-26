@@ -134,6 +134,7 @@ final class LibraryIndex: Sendable {
         // once the second one waits, then finds the work done. An older read never lands last.
         try pool.write { db in
             var known = try IndexedItem.fetchAllByID(db)
+            var changed: [(id: UUID, stamp: FileStamp, existing: IndexedItem?)] = []
             for id in try store.subfolderIDs(of: store.itemsURL) {
                 // Taken before reading: a save that lands in between is seen as a change next time.
                 guard let stamp = FileStamp(of: store.sidecarURL(for: id)) else { continue }
@@ -146,16 +147,23 @@ final class LibraryIndex: Sendable {
                     }
                     continue
                 }
+                changed.append((id, stamp, existing))
+            }
+            // The slow part of a first sync: opening every sidecar and picture.
+            let read = changed.concurrentMap { change -> (item: Item, picture: IndexedPicture)? in
                 // Left out of the index like it is left out of the grid, and tried again next time.
-                guard let item = try? store.item(id: id) else { continue }
-                known[id] = nil
-
-                var picture = existing?.picture ?? IndexedPicture()
+                guard let item = try? store.item(id: change.id) else { return nil }
+                var picture = change.existing?.picture ?? IndexedPicture()
                 picture.describe(item)
                 if picture.needsMeasuring(in: store) {
                     picture.measure(in: store)
                 }
-                try IndexedItem.save(item, sidecar: stamp, picture: picture, replacing: existing?.rowID, in: db)
+                return (item, picture)
+            }
+            for (change, read) in zip(changed, read) {
+                guard let read else { continue }
+                known[change.id] = nil
+                try IndexedItem.save(read.item, sidecar: change.stamp, picture: read.picture, replacing: change.existing?.rowID, in: db)
                 indexed += 1
             }
             // What is left has no readable sidecar any more.

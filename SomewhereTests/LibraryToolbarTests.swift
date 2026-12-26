@@ -268,7 +268,7 @@ final class LibraryToolbarModelTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         var saved: LibraryViewOptions { LibraryViewOptions(defaults) }
-        let model = LibraryModel(defaults: defaults) { _ in .empty }
+        let model = LibraryModel(defaults: defaults) { _, _ in .empty }
         model.holdPlace()
         model.setCardSize(300)
         #expect(saved.cardSize == LibraryMetrics.defaultCardSize)

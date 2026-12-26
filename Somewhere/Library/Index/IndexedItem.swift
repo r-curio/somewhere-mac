@@ -54,16 +54,17 @@ struct IndexedItem {
         _ item: Item, sidecar: FileStamp, picture: IndexedPicture, replacing oldRowID: Int64?, in db: Database
     ) throws {
         if let oldRowID { try delete(rowID: oldRowID, in: db) }
-        try db.execute(sql: """
+        // Kept prepared: a first sync saves every item in the library.
+        try db.cachedStatement(sql: """
             INSERT INTO item (id, modified, size, createdAt, trashed, type, original, width, height, pictureStamp)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, arguments: [
+            """).execute(arguments: [
                 item.id.uuidString, sidecar.modified, sidecar.size, item.createdAt.timeIntervalSince1970,
                 item.isTrashed, item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
             ])
-        try db.execute(sql: """
+        try db.cachedStatement(sql: """
             INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, arguments: [
+            """).execute(arguments: [
                 db.lastInsertedRowID, item.title, item.tags.joined(separator: "\n"),
                 [item.text, item.note].compactMap { $0 }.joined(separator: "\n"),
                 item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),

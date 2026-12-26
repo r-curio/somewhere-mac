@@ -177,7 +177,7 @@ final class LibraryModelTests {
     @Test func reloadsAskedForDuringALoadAreFoldedIntoOne() async throws {
         let calls = Counter()
         let gate = AsyncGate()
-        let model = LibraryModel { _ in
+        let model = LibraryModel { _, _ in
             calls.increment()
             await gate.wait()
             return .empty
@@ -197,7 +197,7 @@ final class LibraryModelTests {
 
     @Test func anUnreadableLibraryDoesNotLookEmpty() async {
         struct Unreadable: Error {}
-        let model = LibraryModel { _ in throw Unreadable() }
+        let model = LibraryModel { _, _ in throw Unreadable() }
         await model.reload()
         #expect(!model.hasLoaded)
     }
