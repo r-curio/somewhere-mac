@@ -427,7 +427,7 @@ struct AddFilesTests {
 @MainActor
 struct ShortcutKeysTests {
     @Test func defaultScreenshotKeysReadAsSymbols() {
-        #expect(SomewhereShortcut.screenshot.defaultShortcut.description == "⌥⌘4")
+        #expect(SomewhereShortcut.screenshot.defaultShortcut?.description == "⌥⌘4")
     }
 }
 

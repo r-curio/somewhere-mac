@@ -57,19 +57,25 @@ Somewhere can let AI apps search the library through a read-only [MCP](https://m
 
 Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app does.
 
+### One shortcut to save anything
+
+Press ⌥⌘S in any app. Selected text is saved as a quote. With none selected, a browser's page is saved as a link, and anywhere else the capture panel opens. The first time, macOS asks for the permission that reading selected text needs. Without it, Somewhere still saves pages and opens the panel. ⌥⌘4 takes a screenshot.
+
+Each of the three can also have a shortcut of its own in Settings, under General. They have none to begin with. The code is in `Somewhere/Capture/SaveAnything.swift`.
+
 ### Capture panel
 
-Press ⌃⌥⌘K over any app to open it, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
+Press ⌥⌘S in any app but a browser with nothing selected, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
 
 ### Save the page in your browser
 
-Press ⌃⌥⌘L in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium to save the page in front as a link in Unsorted. The shortcut can be changed in Settings, under General. Somewhere then reads the page itself for its picture, icon and details. A page that is already in the library isn't saved twice.
+Press ⌥⌘S in Safari, Chrome, Arc, Brave, Edge, Vivaldi or Chromium with nothing selected to save the page in front as a link in Unsorted. Somewhere then reads the page itself for its picture, icon and details. A page that is already in the library isn't saved twice.
 
 The first time you use it with each browser, macOS asks whether Somewhere may control it. Somewhere only reads the front tab's address and title. If you refused, turn the browser on for Somewhere in **System Settings → Privacy & Security → Automation**. The code is in `Somewhere/Capture/Page/`; to support another browser, add its bundle ID and the codes from its scripting dictionary to `BrowserTerms`.
 
 ### Save selected text
 
-Select text in any app and press ⌃⌥⌘T to save it as a quote in Unsorted, with the app it came from and, in the browsers above, the page. Or choose **Services → Save Quote to Somewhere** in the app's own menu or by right-clicking the text, which works in most Mac apps and needs no permission.
+Select text in any app and press ⌥⌘S to save it as a quote in Unsorted, with the app it came from and, in the browsers above, the page. Or choose **Services → Save Quote to Somewhere** in the app's own menu or by right-clicking the text, which works in most Mac apps and needs no permission.
 
 The first time you press the shortcut, macOS asks you to turn Somewhere on in **System Settings → Privacy & Security → Accessibility**, called **Device Control and Data Access** from macOS 27. Somewhere asks the app in front for its selected text. When the app doesn't say, as in many browsers and PDFs, it presses ⌘C for you and puts back what was on the clipboard. The code is in `Somewhere/Capture/Quote/`.
 

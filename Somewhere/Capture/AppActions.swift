@@ -4,6 +4,7 @@ import OSLog
 /// Everything the menu bar menu and the global shortcuts can ask Somewhere to do.
 enum AppAction: String, CaseIterable, Sendable {
     case openLibrary
+    case saveAnything
     case showCapturePanel
     case takeScreenshot
     case savePage
@@ -17,6 +18,7 @@ enum AppAction: String, CaseIterable, Sendable {
 /// `setHandler(for:_:)` when the app launches:
 ///
 /// - `openLibrary`: the library window (#14)
+/// - `saveAnything`: the selected text, the page in the browser, or the capture panel
 /// - `showCapturePanel`: the capture panel (#7)
 /// - `takeScreenshot`: screen-region capture (#8)
 /// - `savePage`: the page in the browser in front (#9)

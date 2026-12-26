@@ -39,16 +39,8 @@ enum CapturePanels {
 
     /// The same for Accessibility, which the save-quote shortcut needs.
     static func showAccessibilityOff() {
-        // macOS 27 renamed the page. It still has one called Accessibility, which is something else.
-        let message = if #available(macOS 27, *) {
-            String(localized: "Turn on Somewhere in Device Control and Data Access to save selected text")
-        } else {
-            String(localized: "Turn on Somewhere in Accessibility to save selected text")
-        }
-        showPermissionOff(message) {
-            // For the same reason.
-            AccessibilityPermission.request()
-            NSWorkspace.shared.open(AccessibilityPermission.settingsURL)
+        showPermissionOff(String(localized: "Turn on Somewhere in \(AccessibilityPermission.pageName) to save selected text")) {
+            AccessibilityPermission.openSystemSettings()
         }
     }
 

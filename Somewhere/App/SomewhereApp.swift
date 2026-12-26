@@ -6,12 +6,13 @@ struct SomewhereApp: App {
 
     init() {
         // Before anything reads a shortcut.
-        if !SaveNotifier.isRunningTests { SomewhereShortcut.moveScreenshotDefault() }
+        if !SaveNotifier.isRunningTests { SomewhereShortcut.moveDefaults() }
         AppActions.shared.registerGlobalShortcuts()
         CapturePanel.register()
         ScreenCapture.register()
         PageCapture.register()
         QuoteCapture.register()
+        SaveAnything.register()
         LibraryWindowController.registerHandler()
     }
 

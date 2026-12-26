@@ -114,7 +114,7 @@ final class QuoteCapture: NSObject {
 
     // MARK: - Saving
 
-    private func save(_ text: String, from app: NSRunningApplication?) async {
+    func save(_ text: String, from app: NSRunningApplication?) async {
         guard let store = try? LibraryStore(rootURL: LibraryStore.currentRootURL()) else {
             show(.failed)
             return
@@ -140,8 +140,20 @@ enum AccessibilityPermission {
     /// System Settings › Privacy & Security › Accessibility, or Device Control and Data Access from macOS 27.
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
+    /// What System Settings calls it. macOS 27 renamed the page, and still has one called Accessibility,
+    /// which is something else.
+    static var pageName: String {
+        if #available(macOS 27, *) {
+            String(localized: "Device Control and Data Access")
+        } else {
+            String(localized: "Accessibility")
+        }
+    }
+
+    static var isOn: Bool { AXIsProcessTrusted() }
+
     static func nextStep(defaults: UserDefaults = .standard) -> PermissionStep {
-        PermissionStep.next(hasAccess: AXIsProcessTrusted(), hasAskedBefore: defaults.bool(forKey: askedKey))
+        PermissionStep.next(hasAccess: isOn, hasAskedBefore: defaults.bool(forKey: askedKey))
     }
 
     /// Shows the macOS prompt, which offers to open System Settings, and adds Somewhere to the list there.
@@ -149,5 +161,11 @@ enum AccessibilityPermission {
         defaults.set(true, forKey: askedKey)
         // The value of `kAXTrustedCheckOptionPrompt`, a global that Swift 6 doesn't let through.
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+    }
+
+    static func openSystemSettings() {
+        // Puts Somewhere back in the list if it was reset, so there is a switch to turn on.
+        request()
+        NSWorkspace.shared.open(settingsURL)
     }
 }

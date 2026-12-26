@@ -10,15 +10,15 @@ final class PageCapture {
 
     static func register() {
         AppActions.shared.setHandler(for: .savePage) {
-            shared.savePage()
+            shared.savePage(in: NSWorkspace.shared.frontmostApplication)
         }
     }
 
-    func savePage() {
+    /// `ifNoPage` runs instead of telling the user, when there is nothing on the web in front.
+    func savePage(in app: NSRunningApplication?, ifNoPage: (@MainActor () -> Void)? = nil) {
         // Pressed again while macOS asks for permission, or while a browser is slow to answer.
         guard !isSaving else { return }
-        // Read before anything appears, so it is the app the user was looking at.
-        guard let app = NSWorkspace.shared.frontmostApplication else {
+        guard let app else {
             Self.show(.noPage, in: nil)
             return
         }
@@ -34,7 +34,11 @@ final class PageCapture {
             }
             let result = await PageSaver().save(from: source, processID: processID, in: store)
             if case .saved(let item) = result { LinkReader.fill(item, in: store) }
-            Self.show(result, in: store)
+            if let ifNoPage, result == .noPage || result == .notWebPage {
+                ifNoPage()
+            } else {
+                Self.show(result, in: store)
+            }
         }
     }
 
