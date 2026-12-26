@@ -2,12 +2,12 @@ import Foundation
 
 /// A page in Settings, in sidebar order.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, appearance, sync, ai, about
+    case general, appearance, ai, about
     /// Opened from About.
     case credits
 
     /// The pages in the sidebar, which leaves out Credits.
-    static let allCases: [SettingsPage] = [.general, .appearance, .sync, .ai, .about]
+    static let allCases: [SettingsPage] = [.general, .appearance, .ai, .about]
 
     /// The row that stays selected in the sidebar.
     var sidebarPage: SettingsPage { self == .credits ? .about : self }
@@ -18,7 +18,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: String(localized: "General")
         case .appearance: String(localized: "Appearance")
-        case .sync: String(localized: "Sync")
         case .ai: String(localized: "AI")
         case .about: String(localized: "About")
         case .credits: String(localized: "Credits")
@@ -29,7 +28,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .general: .hauntedSettings
         case .appearance: .hauntedPalette
-        case .sync: .hauntedCloud
         case .ai: .hauntedSparkles
         case .about, .credits: .hauntedInformation
         }
@@ -49,7 +47,7 @@ struct Setting: Identifiable, Equatable {
     /// False for a setting that is planned for later or waits on another one. It is shown greyed out.
     var isAvailable = true
 
-    static let all: [Setting] = general + appearance + sync + ai + about
+    static let all: [Setting] = general + appearance + ai + about
 
     /// The settings matching every word typed, in page order. Short words have to start a word,
     /// or "AI" would find "daily".

@@ -121,7 +121,7 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
 
 - Store originals, attachments, item metadata and Spaces in the [library folder](../docs/library-format.md). Keep IDs stable and attachment filenames relative to each item.
 - Rebuild the search index and embeddings on each device. Settings, shortcuts and collapsed Spaces stay device-specific.
-- Mac v1 saves locally. The disabled iCloud Drive and iPhone controls in [Sync settings](../Somewhere/Settings/Pages/SyncSettings.swift) are placeholders from the earlier plan. During polish, make Settings accurately describe local storage and remove promises of unavailable features.
+- Mac v1 saves locally. [General settings](../Somewhere/Settings/Pages/GeneralSettings.swift) says so and opens the library folder. A feature gets its row in Settings when it works.
 - Later, Somewhere Sync will carry library changes between devices. Define conflict handling, deletions, recovery and storage limits before offering the service. Sharing a file format alone does not resolve concurrent edits.
 
 ## Sales and updates

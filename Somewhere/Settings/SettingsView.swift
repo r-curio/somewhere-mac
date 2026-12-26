@@ -39,7 +39,6 @@ struct SettingsView: View {
                 switch navigation.page {
                 case .general: GeneralSettings(recorder: navigation.recorder)
                 case .appearance: AppearanceSettings(navigation: navigation)
-                case .sync: SyncSettings()
                 case .ai: AISettings()
                 case .about: AboutSettings(navigation: navigation)
                 case .credits: CreditsSettings()

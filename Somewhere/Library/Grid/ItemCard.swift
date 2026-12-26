@@ -54,10 +54,11 @@ private struct PictureCard: View {
     let width: CGFloat
 
     @State private var isHovered = false
+    @AppStorage(CardMotion.settingKey) private var playsOnHover = true
     /// Off while the detail view or Settings covers the grid, which can keep the pointer from ever leaving.
     @Environment(\.isEnabled) private var isEnabled
 
-    private var isPlaying: Bool { isHovered && isEnabled && motion != nil }
+    private var isPlaying: Bool { playsOnHover && isHovered && isEnabled && motion != nil }
 
     var body: some View {
         let height = CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width)
@@ -100,6 +101,9 @@ private struct PictureCard: View {
 /// A GIF or a silent video, looping. Made when the pointer arrives and let go when it leaves,
 /// so only the card under the pointer decodes anything.
 struct CardMotion: NSViewRepresentable {
+    /// "Play videos on hover" in Settings. On until it is turned off.
+    static let settingKey = "PlayVideosOnHover"
+
     let url: URL
 
     /// Whether the grid can play this file. WebM and Ogg need WebKit, which is too heavy for a card.
