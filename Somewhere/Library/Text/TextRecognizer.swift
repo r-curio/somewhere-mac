@@ -24,11 +24,11 @@ enum TextRecognizer {
     }
 
     static func text(in image: CGImage) throws -> String {
-        try pieces(height: image.height).flatMap { piece in
+        try pieces(height: image.height).flatMap { piece -> [String] in
             try autoreleasepool {
                 let area = CGRect(x: 0, y: piece.seen.lowerBound, width: image.width, height: piece.seen.count)
                 guard let part = image.cropping(to: area) else { throw Failure.unreadable }
-                return try lines(in: part).compactMap { line in
+                return try lines(in: part).compactMap { line -> String? in
                     // From Vision's share of the piece, measured from the bottom, to rows of the picture.
                     let middle = Double(piece.seen.lowerBound) + (1 - line.middle) * Double(piece.seen.count)
                     return piece.owned.contains(Int(middle)) ? line.text : nil
@@ -58,7 +58,7 @@ enum TextRecognizer {
         request.usesLanguageCorrection = true
         request.automaticallyDetectsLanguage = true
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return (request.results ?? []).compactMap { found in
+        return (request.results ?? []).compactMap { found -> (text: String, middle: Double)? in
             guard let best = found.topCandidates(1).first, best.confidence >= minConfidence else { return nil }
             return (best.string, found.boundingBox.midY)
         }
