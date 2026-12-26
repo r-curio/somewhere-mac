@@ -85,7 +85,7 @@ final class LibraryProblemTests {
 
     @Test func aFailedReadIsShownUntilOneWorks() async {
         let works = Tally()
-        let model = LibraryModel { _ in
+        let model = LibraryModel { _, _ in
             guard works.count == 1 else { throw Unreadable() }
             return .empty
         }

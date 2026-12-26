@@ -112,7 +112,7 @@ struct SettingsNavigationTests {
     /// The library is covered, so its keys must not sort, trash or open anything.
     @Test func libraryKeysDoNothingMeanwhile() {
         let item = Item(type: .note, text: "Waiting")
-        let model = LibraryModel { _ in .empty }
+        let model = LibraryModel { _, _ in .empty }
         model.selection = [item.id]
         model.openItemID = item.id
         model.settings.open()
