@@ -1,8 +1,13 @@
 import SwiftUI
 
-// Model (#26), Organising and Finding (#22 to #25) each get their rows when they are built.
+// Model (#26), Organising (#23, #24) and the rest of Finding (#25) each get their rows when they are built.
 
 extension Setting {
+    static let textInScreenshots = Setting(
+        id: "textInScreenshots", page: .ai, title: String(localized: "Text in screenshots"),
+        summary: String(localized: "Read the words in new screenshots and pictures, so search finds them"),
+        keywords: String(localized: "OCR recognise images")
+    )
     static let mcpServer = Setting(
         id: "mcpServer", page: .ai, title: String(localized: "MCP server"),
         summary: String(localized: "Let your other AI apps search and read your library"),
@@ -20,7 +25,7 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [mcpServer, setupPrompt, setupText]
+    static let ai = [textInScreenshots, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -33,8 +38,12 @@ extension Setting {
 struct AISettings: View {
     /// The read-only MCP server, off until turned on here.
     @AppStorage(MCPSetting.key) private var isServerOn = false
+    @AppStorage(TextBackfill.settingKey) private var readsText = true
 
     var body: some View {
+        SettingsSection(String(localized: "Finding")) {
+            SettingRow(.textInScreenshots) { SomewhereSwitch(Setting.textInScreenshots.title, isOn: $readsText) }
+        }
         SettingsSection(String(localized: "Connect your AI")) {
             SettingRow(.mcpServer) { SomewhereSwitch(Setting.mcpServer.title, isOn: $isServerOn) }
             // The server refuses to start while it is off, so there is nothing to set up yet.

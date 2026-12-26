@@ -51,7 +51,8 @@ struct ItemAI: Codable, Hashable, Sendable {
     var suggestedSpaceID: UUID?
     /// Labels found in the picture, used by search.
     var imageLabels: [String]
-    /// Text found inside the picture (OCR), used by search.
+    /// Text found inside the picture (OCR), used by search. Empty when it was read and has none,
+    /// `nil` when it hasn't been read. See `TextBackfill`.
     var ocrText: String?
     /// When AI last processed the item. `nil` means it is still waiting to be processed.
     var processedAt: Date?

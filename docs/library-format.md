@@ -160,7 +160,7 @@ Every file has a top-level `schemaVersion`.
 | `modifiedAt` | date | When the sidecar was last saved. |
 | `ai.suggestedSpaceID` | UUID string, optional | Space suggested in Unsorted. |
 | `ai.imageLabels` | array of strings | Labels found in the picture, for search. |
-| `ai.ocrText` | string, optional | Text found in the picture, for search. |
+| `ai.ocrText` | string, optional | Text found in the pictures of an `image`, `screenshot`, `gif` or `post`, for search. Empty when they were read and have none. Missing means they haven't been read yet. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
 
 Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor

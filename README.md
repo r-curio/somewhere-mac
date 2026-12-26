@@ -51,6 +51,10 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
 
+### Text in screenshots
+
+While the library window is open, Somewhere reads the words in saved pictures, screenshots, GIFs (first frame) and posts' photos, newest first, and adds them to search. It uses Apple's Vision on the Mac, so it works on every Mac Somewhere runs on and nothing leaves it. It can be turned off in Settings, under AI. The code is in `Somewhere/Library/Text/`.
+
 ### MCP server
 
 Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.
