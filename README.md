@@ -57,6 +57,10 @@ Somewhere can let AI apps search the library through a read-only [MCP](https://m
 
 Debug builds accept `-SomewhereLibraryPath <folder>` after `mcp`, as the app does.
 
+### Capture panel
+
+Press ⌃⌥⌘K over any app to open it, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
+
 ### Chrome extension
 
 `extension/` is plain JavaScript with nothing to build. To try it:

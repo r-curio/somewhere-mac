@@ -76,6 +76,8 @@ final class CapturePanel {
         guard let draft, PasteboardReader.canRead(pasteboard) else { return false }
         if let words = PasteboardReader.words(on: pasteboard, isDrop: isDrop) {
             draft.insert(words)
+            // Dragging them out of another app gave that one the keyboard.
+            panel?.makeKeyAndOrderFront(nil)
             return true
         }
         // With the source taken off, the user doesn't want one recorded. A paste comes from the app
