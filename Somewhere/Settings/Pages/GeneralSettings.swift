@@ -10,6 +10,10 @@ extension Setting {
         id: "notifyWhenSaved", page: .general, title: String(localized: "Notify when something is saved"),
         summary: String(localized: "Show a notification after each save"), keywords: String(localized: "notifications alerts banner")
     )
+    static let saveAnything = Setting(
+        id: "saveAnything", page: .general, title: String(localized: "Save anything"),
+        summary: String(localized: "Save the text you have selected, the page in your browser or a new capture"), keywords: shortcutWords
+    )
     static let newCapture = Setting(
         id: "newCapture", page: .general, title: String(localized: "New capture"),
         summary: String(localized: "Open the capture panel from any app"), keywords: shortcutWords
@@ -44,7 +48,7 @@ extension Setting {
     )
 
     static let general = [
-        openAtLogin, notifyWhenSaved, newCapture, takeScreenshot, savePage, saveQuote,
+        openAtLogin, notifyWhenSaved, saveAnything, newCapture, takeScreenshot, savePage, saveQuote,
         importSaves, dailyView, largestVideo, appLanguage,
     ]
 
@@ -55,6 +59,7 @@ extension SomewhereShortcut {
     /// Its row in Settings.
     var setting: Setting {
         switch self {
+        case .saveAnything: .saveAnything
         case .capturePanel: .newCapture
         case .screenshot: .takeScreenshot
         case .savePage: .savePage
@@ -69,6 +74,7 @@ struct GeneralSettings: View {
     @AppStorage(SaveNotifier.settingKey) private var notifies = true
     @State private var loginItem = LoginItem()
     @State private var areNotificationsBlocked = false
+    @State private var canReadSelection = true
 
     var body: some View {
         Group {
@@ -90,7 +96,15 @@ struct GeneralSettings: View {
             }
             SettingsSection(String(localized: "Shortcuts")) {
                 ForEach(SomewhereShortcut.allCases, id: \.self) { shortcut in
-                    SettingRow(shortcut.setting) { ShortcutControl(shortcut: shortcut, recorder: recorder) }
+                    let needsPermission = shortcut == .saveAnything && !canReadSelection
+                    SettingRow(
+                        shortcut.setting,
+                        summary: needsPermission
+                            ? String(localized: "Turn on Somewhere in \(AccessibilityPermission.pageName) to include selected text") : nil,
+                        fix: needsPermission ? .init(title: openSystemSettings) { AccessibilityPermission.openSystemSettings() } : nil
+                    ) {
+                        ShortcutControl(shortcut: shortcut, recorder: recorder)
+                    }
                 }
             }
             SettingsSection(String(localized: "Library")) {
@@ -115,6 +129,7 @@ struct GeneralSettings: View {
 
     private func refresh() async {
         loginItem.refresh()
+        canReadSelection = AccessibilityPermission.isOn
         areNotificationsBlocked = await SaveNotifier.shared.isBlocked()
     }
 }

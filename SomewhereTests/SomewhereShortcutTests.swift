@@ -5,7 +5,7 @@ import Testing
 
 struct SomewhereShortcutTests {
     @Test func coversEveryCaptureShortcutFromTheSpec() {
-        #expect(Set(SomewhereShortcut.allCases) == [.capturePanel, .screenshot, .savePage, .saveQuote])
+        #expect(Set(SomewhereShortcut.allCases) == [.saveAnything, .capturePanel, .screenshot, .savePage, .saveQuote])
     }
 
     @Test func storageNamesAreUniqueAndValid() {
@@ -24,26 +24,21 @@ struct SomewhereShortcutTests {
     }
 
     @Test func defaultShortcutsAreUnique() {
-        let defaults = SomewhereShortcut.allCases.map(\.defaultShortcut)
+        let defaults = SomewhereShortcut.allCases.compactMap(\.defaultShortcut)
         #expect(Set(defaults).count == defaults.count)
     }
 
-    @Test(arguments: SomewhereShortcut.allCases)
-    func defaultUsesAQuietChord(shortcut: SomewhereShortcut) {
-        let modifiers = shortcut.defaultShortcut.modifiers
-            .intersection([.control, .option, .command, .shift])
-        #expect(modifiers == (shortcut == .screenshot ? [.option, .command] : [.control, .option, .command]))
-        #expect(shortcut.defaultShortcut.key != nil)
-    }
-
-    @Test func screenshotIsOptionCommandFour() {
+    /// Two to learn. The others are there for anyone who wants them.
+    @Test func onlySavingAndScreenshotsHaveKeys() {
+        #expect(SomewhereShortcut.allCases.filter { $0.defaultShortcut != nil } == [.saveAnything, .screenshot])
+        #expect(SomewhereShortcut.saveAnything.defaultShortcut == .init(.s, modifiers: [.option, .command]))
         #expect(SomewhereShortcut.screenshot.defaultShortcut == .init(.four, modifiers: [.option, .command]))
     }
 
     @MainActor
     @Test(arguments: SomewhereShortcut.allCases)
     func defaultIsNotTakenBySystem(shortcut: SomewhereShortcut) {
-        #expect(!shortcut.defaultShortcut.isTakenBySystem)
+        #expect(shortcut.defaultShortcut?.isTakenBySystem != true)
     }
 
     @Test func titlesAreUniqueAndFollowTheDesignRules() {
@@ -58,6 +53,7 @@ struct SomewhereShortcutTests {
     @Test func eachShortcutTriggersItsOwnAction() {
         let actions = SomewhereShortcut.allCases.map(\.action)
         #expect(Set(actions).count == actions.count)
+        #expect(SomewhereShortcut.saveAnything.action == .saveAnything)
         #expect(SomewhereShortcut.capturePanel.action == .showCapturePanel)
         #expect(SomewhereShortcut.screenshot.action == .takeScreenshot)
         #expect(SomewhereShortcut.savePage.action == .savePage)
@@ -164,5 +160,72 @@ struct ScreenshotDefaultMoveTests {
         try store(new, for: .savePage)
         SomewhereShortcut.moveScreenshotDefault(in: defaults)
         #expect(stored == old)
+    }
+}
+
+/// Macs that ran Somewhere before have ⌃⌥⌘K, L and T stored as if they had been chosen.
+struct OldDefaultsTests {
+    private let defaults = UserDefaults(suiteName: "SomewhereTests-\(UUID().uuidString)")!
+    private let modifiers: NSEvent.ModifierFlags = [.control, .option, .command]
+
+    private func store(_ shortcut: KeyboardShortcuts.Shortcut, for action: SomewhereShortcut) throws {
+        defaults.set(String(decoding: try JSONEncoder().encode(shortcut), as: UTF8.self), forKey: action.storageKey)
+    }
+
+    private func isCleared(_ action: SomewhereShortcut) -> Bool { defaults.object(forKey: action.storageKey) as? Bool == false }
+    private func isUntouched(_ action: SomewhereShortcut) -> Bool { defaults.object(forKey: action.storageKey) == nil }
+
+    @Test func theOldKeysGoAndTheNewOneIsFree() throws {
+        try store(.init(.k, modifiers: modifiers), for: .capturePanel)
+        try store(.init(.l, modifiers: modifiers), for: .savePage)
+        try store(.init(.t, modifiers: modifiers), for: .saveQuote)
+        try store(.init(.four, modifiers: [.option, .command]), for: .screenshot)
+        SomewhereShortcut.moveDefaults(in: defaults)
+        #expect(isCleared(.capturePanel) && isCleared(.savePage) && isCleared(.saveQuote))
+        #expect(defaults.string(forKey: SomewhereShortcut.screenshot.storageKey) != nil)
+        #expect(isUntouched(.saveAnything), "it gets its default when it is first read")
+    }
+
+    @Test func chosenKeysStay() throws {
+        try store(.init(.f5), for: .capturePanel)
+        // The page's old keys, but on another action.
+        try store(.init(.l, modifiers: modifiers), for: .saveQuote)
+        SomewhereShortcut.moveDefaults(in: defaults)
+        #expect(defaults.string(forKey: SomewhereShortcut.capturePanel.storageKey) != nil)
+        #expect(defaults.string(forKey: SomewhereShortcut.saveQuote.storageKey) != nil)
+    }
+
+    @Test func theOldKeysCanBeChosenAgain() throws {
+        SomewhereShortcut.moveDefaults(in: defaults)
+        try store(.init(.k, modifiers: modifiers), for: .capturePanel)
+        SomewhereShortcut.moveDefaults(in: defaults)
+        #expect(!isCleared(.capturePanel))
+    }
+
+    /// Both would run.
+    @Test func theNewKeysAreLeftToWhateverHasThem() throws {
+        try store(.init(.s, modifiers: [.option, .command]), for: .savePage)
+        SomewhereShortcut.moveDefaults(in: defaults)
+        #expect(isCleared(.saveAnything))
+        #expect(!isCleared(.savePage))
+    }
+
+    @Test func aNewMacIsLeftToTheDefaults() {
+        SomewhereShortcut.moveDefaults(in: defaults)
+        #expect(SomewhereShortcut.allCases.allSatisfy(isUntouched))
+    }
+}
+
+@MainActor
+struct SaveAnythingTests {
+    @Test func selectedTextComesFirst() {
+        #expect(SaveAnything.step(selection: .text("Ink"), isBrowser: true) == .saveQuote("Ink"))
+        #expect(SaveAnything.step(selection: .text("Ink"), isBrowser: false) == .saveQuote("Ink"))
+    }
+
+    @Test(arguments: [Selection.nothing, .unreadable, .text(" \n")])
+    func withoutTextItIsThePageOrThePanel(selection: Selection) {
+        #expect(SaveAnything.step(selection: selection, isBrowser: true) == .savePage)
+        #expect(SaveAnything.step(selection: selection, isBrowser: false) == .openPanel)
     }
 }
