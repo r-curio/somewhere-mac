@@ -137,7 +137,7 @@ final class QuoteCapture: NSObject {
 enum AccessibilityPermission {
     private static let askedKey = "accessibilityAsked"
 
-    /// System Settings › Privacy & Security › Accessibility.
+    /// System Settings › Privacy & Security › Accessibility, or Device Control and Data Access from macOS 27.
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     static func nextStep(defaults: UserDefaults = .standard) -> PermissionStep {
