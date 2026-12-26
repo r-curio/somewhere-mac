@@ -106,12 +106,22 @@ struct CapturePanelTests {
         #expect(try await savedItems().map(\.type) == [type])
     }
 
+    /// The last syllable in Korean, or a phrase in Japanese, is marked until the input method is done with it.
+    @Test func wordsStillBeingComposedAreKept() async throws {
+        let (draft, textView) = try open()
+        textView.insertText("안", replacementRange: textView.selectedRange())
+        textView.setMarkedText("녕", selectedRange: NSRange(location: 1, length: 0), replacementRange: textView.selectedRange())
+        #expect(textView.hasMarkedText())
+        #expect(draft.text == "안녕")
+        capture.save()
+        #expect(try await savedItems().first?.text == "안녕")
+    }
+
     @Test func theSourceCanBeTakenOff() async throws {
         let (draft, textView) = try open(source: safari)
-        draft.source = nil
+        draft.removeSource()
         textView.insertText("Mine", replacementRange: textView.selectedRange())
         capture.save()
-        _ = textView
         #expect(try await savedItems().first?.source == ItemSource())
     }
 
@@ -203,6 +213,57 @@ struct CapturePanelTests {
         defer { capture.close() }
         #expect(capture.draft?.text == "Do not lose me")
         #expect((capture.panel?.firstResponder as? NSTextView)?.string == "Do not lose me")
+    }
+
+    /// The first save can fail long after, when a file it waited for never came.
+    @Test func wordsWaitForTheNoteBeingWritten() async throws {
+        let file = folder.url.appending(path: "song.mp3")
+        try Data([1, 2, 3]).write(to: file)
+        let (_, first) = try open()
+        first.insertText("First", replacementRange: first.selectedRange())
+        #expect(capture.take(pasteboard { $0.writeObjects([file as NSURL]) }, isDrop: true))
+        let (draft, second) = try open()
+        defer { capture.close() }
+        second.insertText("Second", replacementRange: second.selectedRange())
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(capture.draft === draft, "the note being written stays")
+
+        second.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(capture.draft?.text == "First")
+        #expect(try await savedItems().map(\.text) == ["Second"])
+    }
+
+    @Test func aPasteComesFromTheAppOnTheChipUnlessAnotherSaysSo() async throws {
+        let file = folder.url.appending(path: "poster.png")
+        try Fixtures.writeImage(width: 40, height: 20, to: file)
+        let data = try Data(contentsOf: file)
+
+        _ = try open(source: safari)
+        #expect(capture.take(pasteboard { $0.setData(data, forType: .png) }, isDrop: false))
+        #expect(try await savedItems().first?.source.bundleID == "com.apple.Safari")
+
+        // Opened over Somewhere, so with no chip to take off.
+        _ = try open()
+        let declared = pasteboard {
+            $0.setData(data, forType: .png)
+            $0.setString("com.apple.Preview", forType: .init("org.nspasteboard.source"))
+        }
+        #expect(capture.take(declared, isDrop: false))
+        #expect(try await savedItems(count: 2).contains { $0.source.bundleID == "com.apple.Preview" })
+
+        let (draft, _) = try open(source: safari)
+        draft.removeSource()
+        #expect(capture.take(declared, isDrop: false))
+        #expect(try await savedItems(count: 3).filter { $0.source.bundleID == nil }.count == 1)
+    }
+
+    @Test func aPastedLineBreakGoesInTheField() throws {
+        let (draft, textView) = try open()
+        defer { capture.close() }
+        textView.insertText("One", replacementRange: textView.selectedRange())
+        #expect(capture.take(pasteboard { $0.setString("\n", forType: .string) }, isDrop: false))
+        #expect(draft.text == "One\n")
+        #expect(capture.panel != nil)
     }
 
     @Test func anEmptyPasteboardIsRefused() throws {

@@ -14,6 +14,8 @@ final class CapturePanel {
     private let target: DropImporter.Target
     private(set) var panel: NSPanel?
     private(set) var draft: CaptureDraft?
+    /// Notes that couldn't be saved while another was being written. Each opens again in turn.
+    private var unsaved: [CaptureDraft] = []
 
     init(target: DropImporter.Target = .inbox) {
         self.target = target
@@ -25,11 +27,15 @@ final class CapturePanel {
     }
 
     func show() {
-        if let panel {
-            // Pressed again: back to the note in progress, which may be behind another app's focus.
+        if let panel, let draft, draft.canSave || panel.isKeyWindow {
+            // Pressed again: back to the note in progress, on the screen in use now.
+            if let screen = NSScreen.main, screen != panel.screen {
+                panel.setFrameOrigin(Self.origin(for: panel.frame.size, on: screen.visibleFrame))
+            }
             panel.makeKeyAndOrderFront(nil)
             return
         }
+        // An empty panel left open somewhere starts again, from the app in front now.
         // Read before anything appears, so the source is the app the user was looking at.
         let frontmost = NSWorkspace.shared.frontmostApplication.map {
             FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
@@ -41,17 +47,17 @@ final class CapturePanel {
         close()
         let editor = CaptureEditor(draft: draft)
         editor.textView.onSave = { [weak self] in self?.save() }
-        editor.textView.onCancel = { [weak self] in self?.close() }
+        editor.textView.onCancel = { [weak self] in self?.dismiss() }
         editor.textView.onPaste = { [weak self] in self?.take($0, isDrop: false) ?? false }
 
         let content = CaptureDropView(rootView: CapturePanelView(
             draft: draft, editor: editor,
             save: { [weak self] in self?.save() },
-            cancel: { [weak self] in self?.close() }
+            cancel: { [weak self] in self?.dismiss() }
         ).somewherePanel())
         content.onDrop = { [weak self] in self?.take($0, isDrop: true) ?? false }
 
-        let panel = CapturePanels.floatingPanel(view: content, canBecomeKey: true) { [weak self] in self?.close() }
+        let panel = CapturePanels.floatingPanel(view: content, canBecomeKey: true) { [weak self] in self?.dismiss() }
         self.draft = draft
         self.panel = panel
         draft.onResize = { [weak self] in self?.fitContent() }
@@ -66,8 +72,16 @@ final class CapturePanel {
         draft = nil
     }
 
+    /// Closes the note in hand, and brings back the next that couldn't be saved.
+    private func dismiss() {
+        close()
+        if !unsaved.isEmpty { open(unsaved.removeFirst()) }
+    }
+
     func save() {
-        guard let draft, draft.canSave else { return }
+        guard let draft else { return }
+        draft.finishComposing()
+        guard draft.canSave else { return }
         finish(DropImporter.importText(draft.text, from: draft.source, to: target), draft)
     }
 
@@ -80,9 +94,16 @@ final class CapturePanel {
             panel?.makeKeyAndOrderFront(nil)
             return true
         }
-        // With the source taken off, the user doesn't want one recorded. A paste comes from the app
-        // that declared itself, else the one the panel was opened over.
-        let source = draft.source == nil ? nil : PasteboardReader.sourceApp(of: pasteboard)
+        draft.finishComposing()
+        // A drop comes from the app it was dragged out of. A paste comes from the app that declared
+        // itself, else the one on the chip. With the chip taken off, the user doesn't want either.
+        let source: FrontmostApp? = if draft.isSourceRemoved {
+            nil
+        } else if isDrop {
+            PasteboardReader.sourceApp(of: pasteboard)
+        } else {
+            PasteboardReader.declaredSourceApp(of: pasteboard) ?? draft.source
+        }
         let saving = DropImporter.importContents(
             of: pasteboard, to: target, acceptsPromises: isDrop, from: source, note: draft.canSave ? draft.text : nil
         )
@@ -92,10 +113,14 @@ final class CapturePanel {
 
     /// Closes at once, so the user is back where they were, and returns what was typed if it couldn't be kept.
     private func finish(_ saving: Task<Bool, Never>, _ draft: CaptureDraft) {
-        close()
+        dismiss()
         Task {
-            guard await !saving.value, draft.canSave, panel == nil else { return }
-            open(draft)
+            guard await !saving.value, draft.canSave else { return }
+            if self.draft?.canSave == true {
+                unsaved.append(draft)
+            } else {
+                open(draft)
+            }
         }
     }
 
@@ -126,7 +151,8 @@ final class CapturePanel {
 final class CaptureDraft {
     var text: String
     /// The app that was in front. `nil` when that was Somewhere, or once the user takes it off.
-    var source: FrontmostApp?
+    private(set) var source: FrontmostApp?
+    private(set) var isSourceRemoved = false
     var editorHeight = CaptureMetrics.minEditorHeight {
         didSet { if editorHeight != oldValue { onResize() } }
     }
@@ -134,10 +160,17 @@ final class CaptureDraft {
     @ObservationIgnored var onResize: () -> Void = {}
     /// Puts words where the caret is.
     @ObservationIgnored var insert: (String) -> Void = { _ in }
+    /// Keeps words an input method is still working on, such as the last syllable in Korean.
+    @ObservationIgnored var finishComposing: () -> Void = {}
 
     init(text: String = "", source: FrontmostApp? = nil) {
         self.text = text
         self.source = source
+    }
+
+    func removeSource() {
+        source = nil
+        isSourceRemoved = true
     }
 
     var canSave: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -170,7 +203,7 @@ private struct CapturePanelView: View {
                 .padding(.bottom, SomewhereSpacing.s3)
             HStack(spacing: SomewhereSpacing.s2) {
                 if let source = draft.source, let name = source.name {
-                    CaptureSourceChip(name: name, bundleID: source.bundleID) { draft.source = nil }
+                    CaptureSourceChip(name: name, bundleID: source.bundleID) { draft.removeSource() }
                 }
                 Spacer(minLength: SomewhereSpacing.s4)
                 Button("esc", action: cancel)
@@ -289,10 +322,21 @@ private final class CaptureEditor: NSObject, NSTextViewDelegate {
             guard let textView = self?.textView else { return }
             textView.insertText(words, replacementRange: textView.selectedRange())
         }
+        draft.finishComposing = { [weak self] in
+            guard let textView = self?.textView, textView.hasMarkedText() else { return }
+            textView.unmarkText()
+            textView.inputContext?.discardMarkedText()
+            self?.update()
+        }
+        textView.onCompose = { [weak self] in self?.update() }
         if !draft.text.isEmpty { draft.insert(draft.text) }
     }
 
     func textDidChange(_ notification: Notification) {
+        update()
+    }
+
+    private func update() {
         draft.text = textView.string
         guard let container = textView.textContainer, let layout = textView.layoutManager else { return }
         layout.ensureLayout(for: container)
@@ -320,6 +364,13 @@ private final class CaptureTextView: NSTextView {
     var onSave: () -> Void = {}
     var onCancel: () -> Void = {}
     var onPaste: (NSPasteboard) -> Bool = { _ in false }
+    var onCompose: () -> Void = {}
+
+    /// Words still being composed don't count as a change to the text, but they are in it.
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        onCompose()
+    }
 
     /// Drops anywhere on the panel go to `CaptureDropView`, by one set of rules.
     override func updateDragTypeRegistration() {

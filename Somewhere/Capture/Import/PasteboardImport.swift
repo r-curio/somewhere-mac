@@ -21,7 +21,9 @@ extension PasteboardContents {
     /// See `PasteboardReader.words(on:isDrop:)`.
     func words(isDrop: Bool) -> String? {
         // Whole, spaces and all, since they can land in the middle of a sentence.
-        guard files.isEmpty, let text, !text.trimmed.isEmpty else { return nil }
+        guard files.isEmpty, let text else { return nil }
+        // A copied line break is still something to put in a note.
+        if text.trimmed.isEmpty { return image == nil && webURL == nil && !text.isEmpty ? text : nil }
         if isDrop, webURL != nil { return nil }
         // A picture copied in a browser can bring its address. Cells and rich text bring a picture of the words.
         if image != nil, PasteboardImport.webAddress(in: text.trimmed) != nil { return nil }

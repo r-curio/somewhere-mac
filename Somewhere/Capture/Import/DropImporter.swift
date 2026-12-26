@@ -52,14 +52,17 @@ enum PasteboardReader {
     /// During a drop that is the app dragged from. During ⌘V it is Somewhere, which is never
     /// recorded, so a paste has a source only when the copying app declared itself.
     static func sourceApp(of pasteboard: NSPasteboard) -> FrontmostApp? {
-        if let bundleID = pasteboard.string(forType: sourceType), !bundleID.isEmpty {
-            let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
-                .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
-            return FrontmostApp(name: name, bundleID: bundleID)
-        }
-        return NSWorkspace.shared.frontmostApplication.map {
+        declaredSourceApp(of: pasteboard) ?? NSWorkspace.shared.frontmostApplication.map {
             FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
         }
+    }
+
+    /// The app the pasteboard names, if any.
+    static func declaredSourceApp(of pasteboard: NSPasteboard) -> FrontmostApp? {
+        guard let bundleID = pasteboard.string(forType: sourceType), !bundleID.isEmpty else { return nil }
+        let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
+        return FrontmostApp(name: name, bundleID: bundleID)
     }
 
     /// The words to put in the capture panel's field, or `nil` when the pasteboard holds something to
