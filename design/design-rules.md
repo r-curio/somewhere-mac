@@ -23,6 +23,9 @@ On a new save, Wisp dips, blinks and lifts the bookmark once. A burst of saves s
 
 15. **No beige.** No beige, cream or warm paper in the interface. Quiet fills, such as the note box and hovered controls, are a cool light grey (`#F3F5F8`), and everything else sits on white. Saved content keeps its own colours, beige included.
 
+16. **Every action answers, where it happened.** "Copy" turns into a tick and "Copied" for a moment, a star fills, a count rolls to its new number, a card says "Added to Favorites" in its middle. What can't be done shakes. The control keeps its width while it answers, so nothing beside it moves. Say nothing extra when the change already shows, such as a card leaving the grid. Never a toast in a corner of the window. See [How actions answer](#how-actions-answer).
+17. **Nothing jumps.** What appears, leaves or makes room for something else moves there, in under a third of a second, and leaves a little faster than it came. Things grow from almost their own size, never from nothing, and only what is done (a star, a tick) bounces. Typing and arrow keys never wait for motion. With Reduce Motion things fade and don't move. Views use the shared animations and never make up their own times. See [Which animation to use](#which-animation-to-use).
+
 ## Proposed rules (follow these unless the user says otherwise)
 
 5. **No all-caps tracked labels.** Use sentence case everywhere. Label text uses normal tracking.
@@ -33,6 +36,61 @@ On a new save, Wisp dips, blinks and lifts the bookmark once. A burst of saves s
 10. **Prefer fewer elements.** When choosing between adding something and removing something, remove it.
 11. **One shape per job.** Anything you can click (buttons, search, sidebar rows, tag chips, pickers, icon buttons) uses `--radius-sm`. Containers (cards, sheets, the selection bar, saved images, text boxes, app icons) use `--radius-md`. The library sheet set into the window uses `--radius-lg`. Only status marks (selection checks, the AI badge) and the buttons floating at the bottom of the info sheet are fully round. Controls come in two heights: regular (36px: `--spacing-2` × `--spacing-4` padding, `--text-sm`) and small (28px: `--spacing-1` × `--spacing-3`). Buttons have a 1px `--color-border-strong` outline, tags are white with the same outline and a small grey # before the name (a folder for a Space), with the remove cross showing on hover, and a theme-coloured fill is kept for the one primary action on screen. The selection bar is frosted white with icons only; the one under the pointer grows to show its name.
 13. **Haunted in the sidebar, MingCute everywhere else.** Sidebar places, Spaces and the pages of Settings use our own filled Haunted set: soft, solid things, most with one piece (a lid, a flap, a lens) hovering a little free of the rest. No eyes, smiles or marks that read as a face, because Wisp is the only one with those. Change or add one in `design/sidebar-icons/draw.js`, never by editing the SVG, and check that it reads at 20px before using it. Every other icon in our own windows, such as buttons and toolbars, comes from the outline version of [MingCute](https://github.com/mingcute-design/mingcute-icons) (`add-line`, `sidebar-left-line`, Apache 2.0), or its solid version for a button that is on (`star-fill`) and marks on a card. Don't mix in a third set. A Space can have its own icon and colour, with a folder as the default. Never red, which means unsorted.
+
+## Motion and feedback
+
+How to follow rules 16 and 17. Look here before adding a control or a screen. If nothing fits, add it here and to the shared code rather than making something up in one view.
+
+### How actions answer
+
+| What happened | How it answers | In code |
+|---|---|---|
+| A control is pressed or hovered | It gives a little, and its fill fades in | `answersPointer`, `.somewherePress`, `.somewhereIconPress` |
+| A button copied something | Its words become a tick and "Copied" for 1.6 seconds, at the same width | `SomewhereCopyButton` |
+| A round button copied something | Its icon becomes a tick, with "Copied" above it | `SomewhereFloatingButton(done:)` with `Confirmation` |
+| A menu did something to a card | The card says it in its middle: "Added to Favorites", "Copied" | `cardNotes.show` |
+| Something is turned on or off | Its icon becomes the other one with a small bounce | `SomewhereSwappingIcon` |
+| Typed words were kept | A tick beside the field | `Confirmation` |
+| A number changed | Its digits roll | `.contentTransition(.numericText(value:))` |
+| It can't be done | It shakes | `.shakes(with:)` |
+| It takes a while | The button says so and can't be pressed again, for at least half a second | `SomewhereSwappingLabel`, `SomewhereMotion.shortestWait` |
+
+- Say it only once it's true. A copy that failed never says "Copied".
+- Use a few words in the past tense: "Copied", "Saved", "Added to Recipes".
+- Tell VoiceOver too. `Confirmation` and `cardNotes` already do.
+- Saves made from another app are confirmed by a macOS notification and Wisp, as in rule 9. Errors that need a decision use the standard macOS alert.
+
+### Which animation to use
+
+| What changes | Use | Time |
+|---|---|---|
+| A fill or outline under the pointer | `.somewherePress` | 0.1 s |
+| One icon becomes another | `SomewhereSwappingIcon`, or `.somewhereSwap` | 0.32 s in, 0.16 s out |
+| A card, tag or row joins or leaves, or a sheet opens | `.somewhereGrow(from:)`, from where it was clicked | 0.24 s in, 0.16 s out |
+| A bar or panel comes from an edge | `.somewhereRise(from:)` | 0.24 s in, 0.16 s out |
+| Something is laid over the window or the grid | `.somewhereFade` | 0.24 s in, 0.16 s out |
+| All of a place, page or save is replaced | `.fadesIn(with:)` | 0.2 s |
+| Things make room for each other | `.animatesLayout(with:)` | 0.32 s |
+
+- The selection bar's growing buttons have a curve of their own, in `SelectionBarMetrics`, with the shared times.
+- What was clicked stays under the pointer. When the info sheet opens, the grid makes room around the clicked card.
+- A change halfway through another carries on from where things are. It never waits for the first to end or starts over.
+- The times are in `SomewhereMotion` in [Tokens.swift](../Somewhere/Design/Tokens.swift) and the animations in [Motion.swift](../Somewhere/Design/Motion.swift). The extension repeats the times at the top of [card.js](../extension/card.js) and [tools.js](../extension/tools.js), so change them together. [MotionTests.swift](../SomewhereTests/MotionTests.swift) fails if one goes over a third of a second.
+
+### What stays instant
+
+- Typing, arrow keys and scrolling
+- The capture panel growing as you type
+- The overlay for choosing part of the screen, which goes at once so it's never in the picture
+
+Only illustrations and the moment of saving may take longer than a third of a second: Wisp's gesture, the save card in Chrome, the welcome steps and the empty library.
+
+### Before it counts as done
+
+- Turn on Reduce Motion. Things fade or are simply there, nothing slides, grows, bounces or shakes, and every answer still shows.
+- Do it twice quickly, and undo it halfway.
+- Try it in a library of thousands of saves. If the grid stutters, use a simpler animation.
+- Watch what is beside it. Nothing else should shift.
 
 ## Somewhere and Wisp
 

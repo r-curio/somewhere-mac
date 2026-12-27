@@ -9,6 +9,9 @@
   /** How long the card stays once the save is done, shown by the border growing along its top. */
   const VISIBLE_FOR = 3000;
   const FADE = 200;
+  /** What a button does under the pointer, and something small arriving. The times are the app's. */
+  const PRESS = 100;
+  const ARRIVE = 240;
   /** From "Saving" to "Saved": the ensō gives way to the logo and the card makes room for the tag field. */
   const SETTLE = 420;
   const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -55,20 +58,26 @@
     }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
+    .button, .square { transition: background-color ${PRESS}ms ease-out, opacity ${PRESS}ms ease-out, transform ${PRESS}ms ease-out; }
     .button:hover, .square:hover { background: #f3f5f8; }
+    .button:active { transform: scale(0.97); }
+    .square:active { transform: scale(0.9); }
+    .button[disabled] { opacity: 0.4; cursor: default; transform: none; }
     .primary { border-color: #12233c; background: #12233c; color: #ffffff; }
     .primary:hover { background: #12233c; opacity: 0.9; }
     .square { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
+    @media (prefers-reduced-motion: reduce) { .button:active, .square:active { transform: none; } }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
     .quick { display: flex; flex-direction: column; gap: 4px; }
     .line { display: flex; align-items: flex-start; gap: 8px; }
     svg { display: block; flex-shrink: 0; }
-    .field { display: flex; flex: 1; min-width: 0; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; }
+    .field { display: flex; flex: 1; min-width: 0; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; transition: border-color ${PRESS}ms ease-out; }
     .field > svg { margin: 0 0 0 9px; }
     .field:focus-within, textarea:focus { border-color: #161616; }
     .chip { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 9px; overflow: hidden; border: 1px solid #dadada; border-radius: 6px; background: #ffffff; font: 500 13px/20px "Somewhere Sans", system-ui, sans-serif; }
     .chip::before { content: "#"; color: #6b778a; }
     .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip { transition: border-color ${PRESS}ms ease-out; }
     .chip:hover, .chip:focus-within { border-color: #a9b4c4; }
     .chip button { position: absolute; inset: 0 0 0 auto; display: flex; align-items: center; justify-content: flex-end; width: 38px; padding-right: 7px; background: linear-gradient(to right, #ffffff00, #ffffff 45%); opacity: 0; transition: opacity 0.15s; }
     .chip:hover button, .chip button:focus-visible { opacity: 1; }
@@ -172,6 +181,12 @@
   const ENSO = "M9.14 3.58L10.54 3.04L12.01 2.69L13.5 2.54L15 2.59L16.48 2.83L17.91 3.27L19.26 3.89L20.52 4.68L21.67 5.63L22.67 6.72L23.52 7.93L24.2 9.24L24.71 10.62L25.02 12.06L25.15 13.51L25.08 14.97L24.82 16.4L24.37 17.78L23.76 19.08L22.97 20.28L22.04 21.37L20.98 22.32L19.81 23.12L18.55 23.76L17.22 24.23L15.85 24.51L14.46 24.61L13.08 24.53L11.72 24.26L10.42 23.83L9.2 23.23L8.07 22.47L7.05 21.58L6.17 20.57L5.42 19.46L4.84 18.27L4.42 17.02L4.17 15.73L4.09 14.43L4.19 13.14L4.69 13.19L4.72 14.4L4.92 15.6L5.27 16.75L5.76 17.84L6.38 18.85L7.13 19.77L7.98 20.57L8.92 21.25L9.94 21.8L11.01 22.21L12.12 22.48L13.25 22.6L14.37 22.57L15.48 22.4L16.55 22.09L17.56 21.64L18.5 21.07L19.36 20.38L20.11 19.6L20.75 18.73L21.27 17.79L21.67 16.79L21.93 15.76L22.05 14.7L22.04 13.65L21.89 12.61L21.6 11.6L21.2 10.64L20.67 9.75L20.04 8.94L19.3 8.21L18.49 7.59L17.6 7.08L16.66 6.69L15.68 6.42L14.67 6.29L13.66 6.28L12.66 6.4L11.68 6.65L10.75 7.02Z";
 
   const prefersLessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** Something small joining the rest: it fades in while growing from almost its own size. */
+  function arrive(node) {
+    const from = prefersLessMotion() ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" };
+    node.animate([from, { opacity: 1, transform: "none" }], { duration: ARRIVE, easing: EASE_OUT });
+  }
 
   /** Never throws: a page outlives the extension when that is updated or removed. */
   const send = async (message) => {
@@ -335,9 +350,21 @@
       this.card.classList.add("hidden");
       if (cards.get(this.id) === this) cards.delete(this.id);
       setTimeout(() => {
-        this.card.remove();
+        this.leaveStack();
         if (!cards.size) host.remove();
       }, FADE);
+    }
+
+    /** The cards below move up into the room it leaves. */
+    leaveStack() {
+      const below = [...stack.children].slice([...stack.children].indexOf(this.card) + 1);
+      const tops = below.map((card) => card.getBoundingClientRect().top);
+      this.card.remove();
+      if (prefersLessMotion()) return;
+      below.forEach((card, i) => {
+        const moved = tops[i] - card.getBoundingClientRect().top;
+        if (moved) card.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], { duration: ARRIVE, easing: EASE_OUT });
+      });
     }
 
     /** Makes one change in Somewhere. It takes the place of earlier ones to the same tag, or to the note, so
@@ -367,22 +394,28 @@
       this.drawError();
     }
 
+    /** The line at the bottom says what couldn't be saved, or that it is being tried again. */
     drawError() {
+      const line = this.errorLine();
+      if (!line && !this.error) return;
+      const height = this.card.getBoundingClientRect().height;
+      const isNew = line && line.textContent !== this.error?.textContent;
       this.error?.remove();
+      this.error = line;
+      if (line) this.card.append(line);
+      if (isNew) line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ARRIVE, easing: EASE_OUT });
+      this.resize(height);
+    }
+
+    errorLine() {
       const { failed } = this;
-      if (!failed.length) {
-        if (!this.unsaved.some((change) => change.isRetry)) return;
-        this.error = this.message("Saving");
-        this.card.append(this.error);
-        return;
-      }
+      if (!failed.length) return this.unsaved.some((change) => change.isRetry) ? this.message("Saving") : null;
       const notes = failed.filter((change) => change.about === "note").length;
       const text = !notes ? "Couldn’t save the tags" : notes === failed.length ? "Couldn’t save the note" : "Couldn’t save your changes";
       // The page has outlived the extension, which can't be reached again from here.
-      if (!chrome.runtime?.id) this.error = this.message(notes ? `${text}, copy it and reload the page` : text);
-      else if (failed.every((change) => change.isOutdated)) this.error = this.message("The note was changed in Somewhere");
-      else this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
-      this.card.append(this.error);
+      if (!chrome.runtime?.id) return this.message(notes ? `${text}, copy it and reload the page` : text);
+      if (failed.every((change) => change.isOutdated)) return this.message("The note was changed in Somewhere");
+      return this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
     }
 
     render() {
@@ -496,8 +529,13 @@
         retry.disabled = true;
         // Only fails when the extension was updated or removed since the page was opened.
         const answer = await send({ type: "retry", request, id: this.id });
-        if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
-        else this.close();
+        if (answer?.type === "failed") {
+          const height = this.card.getBoundingClientRect().height;
+          const message = this.message("Reload the page to try again");
+          this.card.replaceChildren(message);
+          arrive(message);
+          this.resize(height);
+        } else this.close();
       });
       const text = reason === "youtubeDownload" ? "Couldn’t download this YouTube video" : `Couldn’t save this ${what}`;
       return this.message(text, ...(request && !request.noRetry ? [retry] : []));
@@ -561,10 +599,12 @@
         drawList();
       };
       const change = (type, tag) => {
+        const isNew = type === "addTag" && !this.tags.some((each) => fold(each) === fold(tag));
         this.tags = this.tags.filter((each) => fold(each) !== fold(tag));
         if (type === "addTag") this.tags.push(tag);
         this.change({ type, tag });
         draw();
+        if (isNew) arrive(input.previousElementSibling);
         input.focus();
       };
       const add = (text) => {

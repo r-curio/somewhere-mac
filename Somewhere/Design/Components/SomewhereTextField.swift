@@ -76,6 +76,7 @@ private struct SomewhereFieldChrome: ViewModifier {
             .background(shape.fill(SomewhereColor.bg))
             .overlay(
                 shape.strokeBorder(isFocused ? SomewhereColor.brand : SomewhereColor.borderStrong, lineWidth: SomewhereStroke.hairline)
+                    .animation(.somewhereQuick, value: isFocused)
             )
     }
 }

@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// The "MCP server" switch in Settings. Off until the user turns it on.
 enum MCPSetting {
@@ -48,10 +48,5 @@ enum MCPSetting {
           }
         }
         """
-    }
-
-    static func copy(_ text: String, to pasteboard: NSPasteboard = .general) {
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
     }
 }

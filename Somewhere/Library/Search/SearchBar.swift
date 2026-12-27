@@ -39,9 +39,10 @@ struct SearchField: View {
                         .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewhereIconPress)
                 .accessibilityLabel("Clear search")
                 .help("Clear search")
+                .transition(.somewhereSwap)
             } else {
                 hint("⌘F").accessibilityHidden(true)
             }
@@ -55,6 +56,7 @@ struct SearchField: View {
             RoundedRectangle(cornerRadius: SomewhereRadius.md + SomewhereStroke.hairline, style: .continuous)
                 .strokeBorder(isFocused ? SomewhereColor.brand : SomewhereColor.ring, lineWidth: SomewhereStroke.hairline)
                 .padding(-SomewhereStroke.hairline)
+                .animation(.somewhereQuick, value: isFocused)
         }
         .contentShape(Rectangle())
         .onTapGesture { isFocused = true }
@@ -134,6 +136,8 @@ struct FoundCount: View {
             .monospacedDigit()
             .foregroundStyle(SomewhereColor.textMuted)
             .fixedSize()
+            .contentTransition(.numericText(value: Double(count)))
+            .animatesLayout(.somewhereQuick, with: count)
             .accessibilityLabel(count == 1 ? Text("1 save") : Text("\(count) saves"))
     }
 }

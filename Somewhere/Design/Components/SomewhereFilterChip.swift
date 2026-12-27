@@ -32,7 +32,8 @@ struct SomewhereFilterChip<Icon: View>: View {
             .background(shape.fill(SomewhereColor.surface))
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
+        .answersPointer(isHovered: isHovered)
         .onHover { isHovered = $0 }
         .accessibilityLabel("Remove \(name)")
         .help("Remove")

@@ -13,11 +13,18 @@ struct ItemMenu: ViewModifier {
                 if item.isTrashed {
                     Button(ids.count == 1 ? "Put back" : "Put \(ids.count) back") { model.putBack(ids) }
                 } else {
-                    Button(model.areFavorites(ids) ? "Remove from Favorites" : "Add to Favorites") { model.toggleFavorites(ids) }
-                    Menu("Spaces") { SpaceChoices(model: model, ids: ids) }
+                    let areFavorites = model.areFavorites(ids)
+                    Button(areFavorites ? "Remove from Favorites" : "Add to Favorites") {
+                        model.toggleFavorites(ids)
+                        model.cardNotes.show(
+                            areFavorites ? String(localized: "Removed from Favorites") : String(localized: "Added to Favorites"),
+                            icon: areFavorites ? .starLine : .starFill, on: ids
+                        )
+                    }
+                    Menu("Spaces") { SpaceChoices(model: model, ids: ids, saysSoOnCards: true) }
                 }
                 if ids.count == 1 {
-                    ItemFileActions(model: model, item: item)
+                    ItemFileActions(model: model, item: item) { model.cardNotes.show(SomewhereCopyButton.done, on: [item.id]) }
                 } else if item.isTrashed {
                     Button("Delete \(ids.count)") { model.confirmDelete(ids) }
                 } else {
@@ -31,6 +38,8 @@ struct ItemMenu: ViewModifier {
 struct SpaceChoices: View {
     let model: LibraryModel
     let ids: Set<UUID>
+    /// Where nothing else shows which Spaces they are in.
+    var saysSoOnCards = false
 
     var body: some View {
         let items = model.items.filter { ids.contains($0.id) }
@@ -39,6 +48,7 @@ struct SpaceChoices: View {
                 items.allSatisfy { $0.spaceIDs.contains(space.id) }
             } set: { isMember in
                 if isMember { model.moveSelected(ids, toSpace: space.id) } else { model.remove(ids, fromSpace: space.id) }
+                if saysSoOnCards { model.cardNotes.show(isIn: isMember, space: space.name, on: ids) }
             })
         }
     }
@@ -48,13 +58,15 @@ struct SpaceChoices: View {
 struct ItemFileActions: View {
     let model: LibraryModel
     let item: Item
+    /// Something was copied. The menu closes on the way, so whatever opened it says so.
+    let copied: () -> Void
 
     var body: some View {
         if item.type == .link, let url = item.source.url {
-            Button("Copy link") { ItemPasteboard.copy(url.absoluteString) }
+            Button("Copy link") { if ItemPasteboard.copy(url.absoluteString) { copied() } }
         }
         if let original = model.store?.originalURL(for: item) {
-            Button(item.type == .link ? "Copy picture" : "Copy") { ItemPasteboard.copyFile(at: original) }
+            Button(item.type == .link ? "Copy picture" : "Copy") { if ItemPasteboard.copyFile(at: original) { copied() } }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([original]) }
         }
         Divider()
@@ -83,7 +95,8 @@ enum ItemCopy: Equatable {
         }
     }
 
-    @MainActor func perform() {
+    /// Whether it worked.
+    @MainActor func perform() -> Bool {
         switch self {
         case .file(let url): ItemPasteboard.copyFile(at: url)
         case .text(let text): ItemPasteboard.copy(text)
@@ -91,20 +104,28 @@ enum ItemCopy: Equatable {
     }
 }
 
+/// Each says whether it worked, so a button can say so too. If not, macOS tells the user.
+@MainActor
 enum ItemPasteboard {
-    @MainActor static func copyFile(at url: URL) {
+    static func copyFile(at url: URL, to pasteboard: NSPasteboard = .general) -> Bool {
+        guard FileManager.default.isReadableFile(atPath: url.path) else { return report(false) }
         // The file for Finder and chat apps, the picture for editors that paste pixels.
         let item = NSPasteboardItem()
         item.setString(url.absoluteString, forType: .fileURL)
         if let image = NSImage(contentsOf: url), let data = image.tiffRepresentation {
             item.setData(data, forType: .tiff)
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([item])
+        pasteboard.clearContents()
+        return report(pasteboard.writeObjects([item]))
     }
 
-    @MainActor static func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+    static func copy(_ text: String, to pasteboard: NSPasteboard = .general) -> Bool {
+        pasteboard.clearContents()
+        return report(pasteboard.setString(text, forType: .string))
+    }
+
+    private static func report(_ worked: Bool) -> Bool {
+        if !worked { CapturePanels.showMessage(String(localized: "Couldn’t copy that")) }
+        return worked
     }
 }

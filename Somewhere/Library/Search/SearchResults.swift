@@ -18,8 +18,11 @@ struct SearchResults: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { model.open(item.id) }
+                    .transition(.somewhereGrow())
             }
         }
+        // Saves leaving the place. Results for other words are another list.
+        .animatesLayout(with: items.map(\.id))
         .frame(maxWidth: SomewhereContainer.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -75,8 +78,9 @@ private struct ResultRow: View {
                 .frame(width: LibraryMetrics.resultPlaceWidth, alignment: .leading)
         }
         .padding(SomewhereSpacing.s3)
-        .background(cardShape.fill(isCurrent || isHovered ? SomewhereColor.surface : .clear))
+        .background(cardShape.fill(isCurrent || isHovered ? SomewhereColor.surface : .clear).animation(.somewherePress, value: isCurrent || isHovered))
         .contentShape(cardShape)
+        .modifier(CardNoteMark(note: model.cardNotes.note(on: item.id)))
         .onHover { isHovered = $0 }
     }
 

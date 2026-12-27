@@ -51,7 +51,7 @@ struct SomewhereTagChip: View {
         .overlay(shape.strokeBorder(showsRemove ? SomewhereColor.iconOff : SomewhereColor.borderStrong, lineWidth: SomewhereStroke.hairline))
         .contentShape(shape)
         .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: SomewhereMotion.quick), value: showsRemove)
+        .animation(.somewhereQuick, value: showsRemove)
         .help(name)
         // The cross is only drawn under the pointer, so VoiceOver gets removing as an action.
         .accessibilityElement(children: .ignore)
@@ -69,7 +69,7 @@ struct SomewhereTagChip: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewhereIconPress)
         .frame(width: SomewhereChipSize.fade, alignment: .trailing)
         .background(
             LinearGradient(

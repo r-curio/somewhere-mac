@@ -22,7 +22,7 @@ struct ColourPicker: View {
                     Button { choose(swatch.hex) } label: {
                         SomewhereSwatch(colour: Color(hexString: swatch.hex) ?? SomewhereColor.surface, size: SomewhereControlSize.small.height)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.somewhereIconPress)
                     .accessibilityLabel(swatch.name)
                     .help(swatch.name)
                 }

@@ -19,7 +19,7 @@ struct SomewhereIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            SomewhereIcon(icon, size: size.iconSize)
+            SomewhereSwappingIcon(icon, size: size.iconSize)
         }
         .buttonStyle(SomewhereIconButtonStyle(size: size, isOutlined: isOutlined))
         .accessibilityLabel(label)
@@ -53,6 +53,7 @@ private struct SomewhereIconButtonBody: View {
             .overlay(shape.strokeBorder(isOutlined ? SomewhereColor.borderStrong : .clear, lineWidth: SomewhereStroke.hairline))
             .contentShape(shape)
             .opacity(isEnabled && !configuration.isPressed ? 1 : SomewhereOpacity.muted)
+            .answersPointer(isPressed: configuration.isPressed, isHovered: isHovered, scale: SomewhereMotion.pressedIconScale)
             .onHover { isHovered = $0 }
     }
 }

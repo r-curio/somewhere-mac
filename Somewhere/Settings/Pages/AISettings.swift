@@ -48,16 +48,18 @@ struct AISettings: View {
             SettingRow(.mcpServer) { SomewhereSwitch(Setting.mcpServer.title, isOn: $isServerOn) }
             // The server refuses to start while it is off, so there is nothing to set up yet.
             SettingRow(.setupPrompt.available(isServerOn)) {
-                Button("Copy prompt") { MCPSetting.copy(MCPSetting.prompt) }.buttonStyle(.somewhere(.primary))
+                SomewhereCopyButton(title: String(localized: "Copy prompt"), prominence: .primary) { ItemPasteboard.copy(MCPSetting.prompt) }
             }
             if isServerOn {
                 PromptBox(prompt: MCPSetting.prompt)
                     .padding([.horizontal, .bottom], SettingsMetrics.rowPadding)
+                    .transition(.somewhereRise(from: .top))
             }
             SettingRow(.setupText.available(isServerOn)) {
-                Button("Copy text") { MCPSetting.copy(MCPSetting.configuration) }.buttonStyle(.somewhere())
+                SomewhereCopyButton(title: String(localized: "Copy text")) { ItemPasteboard.copy(MCPSetting.configuration) }
             }
         }
+        .animatesLayout(with: isServerOn)
     }
 }
 

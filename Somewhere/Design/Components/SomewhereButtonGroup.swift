@@ -34,7 +34,7 @@ struct SomewhereGroupButton: View {
     }
 
     var body: some View {
-        Button(action: action) { SomewhereIcon(icon) }
+        Button(action: action) { SomewhereSwappingIcon(icon) }
             .buttonStyle(SomewhereGroupButtonStyle())
             .accessibilityLabel(label)
             .help(label)
@@ -65,6 +65,7 @@ private struct SomewhereGroupButtonBody: View {
             .background(shape.fill(hover))
             .contentShape(shape)
             .opacity(configuration.isPressed || (isOnWindow && !isEnabled) ? SomewhereOpacity.muted : SomewhereOpacity.full)
+            .answersPointer(isPressed: configuration.isPressed, isHovered: isHovered, scale: SomewhereMotion.pressedIconScale)
             .onHover { isHovered = $0 }
     }
 

@@ -32,12 +32,14 @@ struct LibraryProblemBar: View {
                 ShowLibraryButton(model: model, size: .small)
                 TryAgainButton(model: model).buttonStyle(.somewhere(size: .small))
             }
+            .transition(.somewhereRise(from: .top))
         } else if !files.isEmpty {
             bar(UnreadableFile.messages(for: files)) {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(files.map(\.url)) }
                     .buttonStyle(.somewhere(size: .small))
                 SomewhereIconButton(String(localized: "Hide"), icon: .closeLine, size: .small) { model.hideUnreadable() }
             }
+            .transition(.somewhereRise(from: .top))
         }
     }
 
@@ -61,8 +63,25 @@ struct LibraryProblemBar: View {
 private struct TryAgainButton: View {
     let model: LibraryModel
 
+    @State private var isTrying = false
+    @State private var failures = 0
+
     var body: some View {
-        Button("Try again") { Task { await model.reload() } }
+        Button { Task { await tryAgain() } } label: {
+            SomewhereSwappingLabel(title: String(localized: "Try again"), other: String(localized: "Trying"), showsOther: isTrying)
+        }
+        .disabled(isTrying)
+        .shakes(with: failures)
+    }
+
+    /// A read can fail too fast to see that anything was tried, so it says so for a moment.
+    private func tryAgain() async {
+        isTrying = true
+        async let pause: Void? = try? Task.sleep(for: .seconds(SomewhereMotion.shortestWait))
+        await model.reload()
+        _ = await pause
+        isTrying = false
+        if model.couldNotLoad { failures += 1 }
     }
 }
 

@@ -7,6 +7,10 @@
 
   /** Images smaller than this on both sides are icons and spacers, not worth offering. */
   const MIN_IMAGE_SIDE = 100;
+  /** What answers the pointer, and a layer coming and going. The times are the app's. */
+  const PRESS = 100;
+  const ARRIVE = 240;
+  const LEAVE = 160;
 
   const STYLE = `
     :host { all: initial !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; }
@@ -14,11 +18,15 @@
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; background: #fff; }
+    .button { transition: background-color ${PRESS}ms ease-out, opacity ${PRESS}ms ease-out, transform ${PRESS}ms ease-out; }
     .button:hover { background: #f3f5f8; }
-    .button[disabled] { opacity: 0.4; cursor: default; }
+    .button:active { transform: scale(0.97); }
+    .button[disabled] { opacity: 0.4; cursor: default; transform: none; }
+    .steady { min-width: 104px; font-variant-numeric: tabular-nums; }
     .primary { border-color: #12233c; background: #12233c; color: #ffffff; }
     .primary:hover { background: #12233c; opacity: 0.9; }
     .icon { width: 28px; padding: 0; }
+    .icon:active { transform: scale(0.9); }
     .strong { font-weight: 500; }
     .muted { color: #566377; }
     .row { display: flex; align-items: center; gap: 8px; }
@@ -40,12 +48,26 @@
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 8px; padding: 16px; overflow-y: auto; }
     .tile { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #f3f5f8; }
     .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .tile::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(18 35 60 / 0.1); }
+    .tile { transition: transform ${PRESS}ms ease-out; }
+    .tile:active { transform: scale(0.97); }
+    .tile::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(18 35 60 / 0.1); transition: box-shadow ${PRESS}ms ease-out; }
     .tile.on::after { box-shadow: inset 0 0 0 3px #12233c; }
-    .tick { position: absolute; top: 8px; right: 8px; display: none; width: 20px; height: 20px; border-radius: 10px; background: #12233c; }
-    .tile.on .tick { display: block; }
+    .tick { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 10px; background: #12233c; opacity: 0; transform: scale(0.6);
+      transition: opacity 150ms ease-out, transform 150ms ease-out; }
+    .tile.on .tick { opacity: 1; transform: none; }
     .empty { padding: 48px 16px; text-align: center; }
     svg { display: block; flex-shrink: 0; }
+
+    @keyframes fade { from { opacity: 0; } }
+    @keyframes grow { from { opacity: 0; transform: scale(0.96); } }
+    .hint, .scrim { animation: fade ${ARRIVE}ms ease-out; }
+    .sheet, .float { animation: grow ${ARRIVE}ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    /* The page can be used again while the layer fades. */
+    :host(.leaving) { opacity: 0 !important; pointer-events: none !important; transition: opacity ${LEAVE}ms ease-in !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .sheet, .float { animation-name: fade; }
+      .button:active, .tile:active, .tick { transform: none; }
+    }
   `;
 
   const ICONS = {
@@ -87,8 +109,9 @@
     return node;
   }
 
-  /** A layer over the whole page. Resolves with what `build` passes to `finish`. */
-  function overlay(build) {
+  /** A layer over the whole page. Resolves with what `build` passes to `finish`, and fades away after that
+   *  unless it `leavesAtOnce`. */
+  function overlay(build, { leavesAtOnce = false } = {}) {
     return new Promise((resolve) => {
       const host = document.createElement("div");
       const root = host.attachShadow({ mode: "closed" });
@@ -104,7 +127,9 @@
         if (isDone) return;
         isDone = true;
         removeEventListener("keydown", onKey, true);
-        host.remove();
+        host.classList.add("leaving");
+        if (leavesAtOnce) host.remove();
+        else setTimeout(() => host.remove(), LEAVE);
         resolve(value);
       };
       const onKey = (event) => {
@@ -150,7 +175,7 @@
         finish({ ...rect, viewWidth: innerWidth });
       });
       return area;
-    }).then(async (rect) => {
+    }, { leavesAtOnce: true }).then(async (rect) => {
       // Gone from the screen before it is captured.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return rect;
@@ -180,8 +205,9 @@
     return overlay((finish) => {
       const chosen = new Set();
       const count = el("p", "muted");
-      const save = button("", "button primary", () => finish([...chosen]));
-      const all = button("Select all", "button", () => {
+      // Both keep their width as their words change, so neither moves from under the pointer.
+      const save = button("", "button primary steady", () => finish([...chosen]));
+      const all = button("Select all", "button steady", () => {
         const isAll = chosen.size === urls.length;
         chosen.clear();
         if (!isAll) urls.forEach((url) => chosen.add(url));

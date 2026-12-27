@@ -88,7 +88,9 @@ struct SelectionBarTests {
 
         // One that only some are in takes the rest, and one they are all in lets them go.
         menu().performActionForItem(at: 3)
+        #expect(ids.allSatisfy { model.cardNotes.note(on: $0)?.text == "Added to Some" })
         menu().performActionForItem(at: 2)
+        #expect(ids.allSatisfy { model.cardNotes.note(on: $0)?.text == "Removed from All" })
         await settle(model)
         #expect(model.items.allSatisfy { $0.spaceIDs == [some] })
     }

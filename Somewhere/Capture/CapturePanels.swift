@@ -88,6 +88,8 @@ enum CapturePanels {
         panel.hasShadow = true
         panel.level = .floating
         panel.isReleasedWhenClosed = false
+        // macOS fades it in and out. The keyboard goes over at once either way, so nobody types into thin air.
+        panel.animationBehavior = .utilityWindow
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.invalidateShadow()

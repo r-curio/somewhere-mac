@@ -6,6 +6,8 @@ struct InspectorInfo: View {
     let model: LibraryModel
     let item: Item
 
+    @State private var copied = Confirmation()
+
     var body: some View {
         ScrollView {
             VStack(spacing: SomewhereSpacing.s5) {
@@ -18,6 +20,8 @@ struct InspectorInfo: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // A tag or Space added or taken away makes the rest move over.
+            .animatesLayout(with: item.sorting)
             .padding(.horizontal, SomewhereSpacing.s5)
             .padding(.top, SomewhereSpacing.s3)
             // The last of it scrolls clear of the buttons.
@@ -70,7 +74,7 @@ struct InspectorInfo: View {
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .buttonStyle(.plain)
+            .buttonStyle(.somewhereIconPress)
             .fixedSize()
             .disabled(model.spaces.isEmpty)
             .accessibilityLabel("Spaces")
@@ -81,6 +85,7 @@ struct InspectorInfo: View {
                 FlowLayout(spacing: SomewhereChipSize.spacing) {
                     ForEach(spaces) { space in
                         SomewhereTagChip(space.name, mark: .folder) { model.remove([item.id], fromSpace: space.id) }
+                            .transition(.somewhereGrow())
                     }
                 }
             }
@@ -128,7 +133,12 @@ struct InspectorInfo: View {
     private var buttons: some View {
         HStack(spacing: SomewhereSpacing.s1) {
             if let copy = ItemCopy(item, original: model.store?.originalURL(for: item)) {
-                SomewhereFloatingButton(String(localized: "Copy"), icon: .copy2Line) { copy.perform() }
+                SomewhereFloatingButton(
+                    String(localized: "Copy"), icon: copied.isShown ? .checkLine : .copy2Line,
+                    done: copied.isShown ? SomewhereCopyButton.done : nil
+                ) {
+                    if copy.perform() { copied.show(saying: SomewhereCopyButton.done) }
+                }
             }
             if let page = ItemDetailText.page(item) {
                 SomewhereFloatingButton(String(localized: "Open page"), icon: .externalLinkLine, help: ItemDetailText.address(page)) {
@@ -192,4 +202,9 @@ struct InspectorAddIcon: View {
             .frame(width: SomewhereSpacing.s6, height: SomewhereSpacing.s6, alignment: .trailing)
             .contentShape(Rectangle())
     }
+}
+
+extension Item {
+    /// The Spaces and tags it is in. When they change, whatever stands around their chips moves over.
+    var sorting: [String] { spaceIDs.map(\.uuidString) + tags }
 }

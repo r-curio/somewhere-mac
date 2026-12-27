@@ -14,6 +14,8 @@ final class ShortcutRecorder {
     var isRecording: Bool { recording != nil }
     /// Goes up with each shortcut saved or cleared, so the rows read theirs again.
     private(set) var changes = 0
+    /// Goes up with each key press that can't be a shortcut.
+    private(set) var refusals = 0
 
     @ObservationIgnored private var monitor: Any?
     /// Tells one recording from the next.
@@ -126,7 +128,9 @@ final class ShortcutRecorder {
         switch Self.answer(to: event) {
         case .cancel: stop()
         case .clear: clear()
-        case .refuse: NSSound.beep()
+        case .refuse:
+            NSSound.beep()
+            refusals += 1
         case .moveOn:
             stop()
             return false

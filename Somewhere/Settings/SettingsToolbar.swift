@@ -20,6 +20,7 @@ struct SettingsToolbar: View {
                 .padding(.bottom, SomewhereSpacing.s1)
                 .padding(.leading, SomewhereSpacing.s1)
                 .accessibilityAddTraits(.isHeader)
+                .fadesIn(with: navigation.isSearching ? nil : navigation.page)
             Spacer(minLength: .zero)
             SettingsSearchField(navigation: navigation)
                 .frame(minWidth: SettingsMetrics.minSearchWidth, maxWidth: SettingsMetrics.searchWidth)
@@ -59,9 +60,10 @@ private struct SettingsSearchField: View {
                         .foregroundStyle(SomewhereColor.textSubtle)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewhereIconPress)
                 .accessibilityLabel("Clear search")
                 .help("Clear search")
+                .transition(.somewhereSwap)
             } else if !isFocused, width >= SettingsMetrics.searchHintWidth {
                 Text(verbatim: "⌘F")
                     .somewhereText(.key)
@@ -79,6 +81,7 @@ private struct SettingsSearchField: View {
         .overlay {
             shape.inset(by: -SomewhereStroke.hairline)
                 .strokeBorder(isFocused ? SomewhereColor.brand : SomewhereColor.ring, lineWidth: SomewhereStroke.hairline)
+                .animation(.somewhereQuick, value: isFocused)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(shape)

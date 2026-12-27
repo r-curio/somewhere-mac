@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Opening one item over the grid and moving between its neighbours.
 extension LibraryModel {
@@ -8,8 +8,9 @@ extension LibraryModel {
     }
 
     /// Opens an item from what the grid shows now. The order is remembered, so sorting or
-    /// retagging the open item doesn't change what comes next.
-    func open(_ id: UUID) {
+    /// retagging the open item doesn't change what comes next. `place` is where in the window it was clicked.
+    func open(_ id: UUID, from place: UnitPoint = .center) {
+        openedFrom = place
         openOrder = visibleItems.map(\.id)
         openItemID = id
     }
@@ -20,7 +21,10 @@ extension LibraryModel {
     }
 
     func showItem(offset: Int) {
-        if let id = neighbour(offset: offset) { openItemID = id }
+        guard let id = neighbour(offset: offset) else { return }
+        // It didn't come out of the card that was clicked, so it doesn't go back there.
+        openedFrom = .center
+        openItemID = id
     }
 
     /// The nearest item in that direction that is still in the library, or in the Trash when that is what's open.

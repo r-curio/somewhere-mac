@@ -109,5 +109,5 @@ Chrome starts Somewhere itself for each save (native messaging), so Somewhere do
 - [Chrome extension](extension/) runs directly from source.
 - [Project definition](project.yml) generates the Xcode project and scheme.
 - [Product spec](spec/Somewhere%20v1%20spec.md) covers Mac v1, the desktop roadmap and planned pricing. The [issues](../../issues) track progress.
-- [Design rules](design/design-rules.md), [brand assets](design/logo/) and [mascot explorations](design/mascots/) document the visual identity.
+- [Design rules](design/design-rules.md), [brand assets](design/logo/) and [mascot explorations](design/mascots/) document the visual identity. Read [Motion and feedback](design/design-rules.md#motion-and-feedback) before adding a control or a screen: it lists how each kind of action answers and which animation to use.
 - [Reports](reports/) and [naming research](research_notes/) retain the names used when they were written.

@@ -27,13 +27,14 @@ struct LibraryToolbar: View {
                 ToolbarFit(width: proxy.size.width - leading - LibraryMetrics.contentPadding).searchWidth == nil
             } action: { foldsSearch = $0 }
             .frame(height: LibraryMetrics.toolbarHeight)
-            if LibraryQuery.Filter.allCases.contains(where: model.query.has) {
+            if model.query.hasFilters {
                 HStack(alignment: .top, spacing: SomewhereSpacing.s3) {
                     ActiveFilters(model: model).frame(maxWidth: .infinity, alignment: .leading)
                     if foldsSearch, !opensSearch { FoundCount(model: model).frame(height: SomewhereControlSize.small.height) }
                 }
                     .padding(.horizontal, LibraryMetrics.contentPadding)
                     .padding(.bottom, SomewhereSpacing.s3)
+                    .transition(.somewhereRise(from: .top))
             }
         }
         .overlay(alignment: .bottom) { SomewhereColor.ring.frame(height: SomewhereStroke.hairline) }
@@ -87,6 +88,7 @@ struct LibraryToolbar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(name)
             .accessibilityAddTraits(.isHeader)
+            .fadesIn(with: name)
     }
 
     private var slider: some View {
@@ -133,7 +135,7 @@ struct ToolbarMenu<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        Menu(content: content) { SomewhereIcon(icon) }
+        Menu(content: content) { SomewhereSwappingIcon(icon) }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(SomewhereGroupButtonStyle())

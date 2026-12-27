@@ -54,7 +54,7 @@ struct LibrarySidebar: View {
             Button { AppActions.shared.perform(.openSettings) } label: {
                 SomewhereSidebarRow(title: String(localized: "Settings"), leading: .icon(.hauntedSettings))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewherePress)
             .padding(.horizontal, fold.rowInset)
         }
     }
@@ -145,7 +145,7 @@ private struct LibrarySidebarRow: View {
                 keyHint: keyHint
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
         .accessibilityValue(keyHint == nil || count == 0 ? "" : count.formatted())
         // Reported so a drop on the row lands in this place.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -176,6 +176,14 @@ private struct SpaceList: View {
         var target: SpaceDrag.Target?
     }
 
+    private struct Arrangement: Equatable {
+        /// Each Space and the one it is in.
+        let rows: [[UUID?]]
+        let collapsed: Set<UUID>
+        let isCreating: Bool
+        let isDragging: Bool
+    }
+
     @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
     @State private var drag: Drag?
@@ -194,6 +202,7 @@ private struct SpaceList: View {
                     row(space, isExpanded: inside.isEmpty ? nil : isExpanded)
                     if !inside.isEmpty, isExpanded, !fold.isFolded {
                         FoldedHeight(openness: fold.openness) { nested(inside) }
+                            .transition(.somewhereRise(from: .top))
                             // Only while folding: a row dragged out of here has to stay in sight.
                             .clipShape(Rectangle().inset(by: fold.isOpen ? -LibraryMetrics.sidebarWidth * 100 : 0))
                             .opacity(fold.names)
@@ -203,6 +212,7 @@ private struct SpaceList: View {
                     }
                 }
                 .zIndex(drag.map { drag in drag.space == space.id || inside.contains { $0.id == drag.space } } == true ? 1 : 0)
+                .transition(.somewhereRise(from: .leading))
             }
             if editing.isCreating {
                 SpaceNameField(name: "") { name in
@@ -217,9 +227,13 @@ private struct SpaceList: View {
                 } label: {
                     SomewhereSidebarRow(title: String(localized: "New Space"), leading: .icon(.addLine), isQuiet: true)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewherePress)
             }
         }
+        // Rows open, close up and trade places. One being dragged follows the pointer as it is.
+        .animatesLayout(with: Arrangement(
+            rows: model.spaces.map { [$0.id, $0.parentID] }, collapsed: model.collapsedSpaces, isCreating: editing.isCreating, isDragging: drag != nil
+        ))
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
         .background(alignment: .topLeading) { landingLine }
         .onChange(of: isDragging) {
@@ -258,7 +272,9 @@ private struct SpaceList: View {
                 .frame(height: SomewhereStroke.ring)
                 .padding(.leading, isNested ? SomewhereRowSpacing.nestedIndent : .zero)
                 .offset(y: y - (drag?.top ?? top))
+                .animatesLayout(.somewhereQuick, with: y)
                 .allowsHitTesting(false)
+                .transition(.opacity.animation(.somewhereQuick))
         }
     }
 

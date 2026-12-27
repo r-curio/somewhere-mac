@@ -5,6 +5,9 @@ struct ItemPanel: View {
     let model: LibraryModel
     let item: Item
 
+    /// Something was copied from the More menu, which has closed by then.
+    @State private var copied = Confirmation()
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SomewhereSpacing.s6) {
@@ -48,7 +51,7 @@ struct ItemPanel: View {
                                     .frame(height: SomewhereControlSize.small.height)
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.somewherePress)
                             .help(page.absoluteString)
                         }
                     }
@@ -92,6 +95,7 @@ struct ItemPanel: View {
                     }
                 }
             }
+            .animatesLayout(with: item.sorting)
             .padding(SomewhereSpacing.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -167,9 +171,9 @@ struct ItemPanel: View {
                 ) { model.toggleFavorites([item.id]) }
             }
             Menu {
-                ItemFileActions(model: model, item: item)
+                ItemFileActions(model: model, item: item) { copied.show(saying: SomewhereCopyButton.done) }
             } label: {
-                SomewhereIcon(.more1Line)
+                SomewhereSwappingIcon(copied.isShown ? .checkLine : .more1Line)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -193,10 +197,7 @@ struct ItemPanel: View {
                 .buttonStyle(.somewhere(.primary))
             }
             if let copyableText {
-                Button { ItemPasteboard.copy(copyableText) } label: {
-                    Label("Copy text", icon: .copy2Line)
-                }
-                .buttonStyle(.somewhere())
+                SomewhereCopyButton(title: String(localized: "Copy text"), icon: .copy2Line) { ItemPasteboard.copy(copyableText) }
             }
         }
     }
@@ -263,7 +264,7 @@ struct PaletteSwatch: View {
                 .help(hex)
         } else {
             Button { model.searchColour(hex) } label: { swatch }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewhereIconPress)
                 .accessibilityLabel("Find \(hex)")
                 .help(hex)
         }
