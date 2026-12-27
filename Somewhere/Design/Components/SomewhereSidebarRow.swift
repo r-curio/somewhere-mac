@@ -92,7 +92,7 @@ struct SomewhereSidebarRow: View {
     private var iconSize: CGFloat { isNested ? SomewhereIconSize.nested : size.iconSize }
     private var titleColor: Color { isQuiet ? muted : primary }
     private var primary: Color { isOnSheet ? SomewhereColor.text : theme.onWindow.color }
-    /// Muted text is too faint on the highlight in Denim and Aizome, so there it is full strength.
+    /// Muted text is too faint on the highlight in Denim and Lagoon, so there it is full strength.
     private var muted: Color { isOnSheet ? SomewhereColor.textMuted : (isHighlighted ? theme.onWindow : theme.onWindowMuted).color }
     private var isHighlighted: Bool { isSelected || isDropTarget }
 

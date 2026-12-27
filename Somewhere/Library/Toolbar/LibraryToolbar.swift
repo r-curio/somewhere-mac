@@ -84,8 +84,6 @@ struct LibraryToolbar: View {
             .minimumScaleFactor(LibraryMetrics.titleScale)
             .truncationMode(.tail)
             .padding(.leading, SomewhereSpacing.s1)
-            // Optical: Mincho sits low beside the icons.
-            .padding(.bottom, SomewhereSpacing.s1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(name)
             .accessibilityAddTraits(.isHeader)

@@ -312,8 +312,8 @@ private struct QuoteCard: View {
     }
 }
 
-/// The opening quotation mark, in Zen Old Mincho, in a box `height` tall. Zen Old Mincho sets the mark
-/// well below the top of its line, so it is moved by its own measurements until its ink touches the
+/// The opening quotation mark, in a box `height` tall. The font sets the mark below the top of its
+/// line, so it is moved by its own measurements until its ink touches the
 /// box's top and left edges, level with the words below.
 struct QuoteMark: View {
     let size: CGFloat
@@ -322,7 +322,7 @@ struct QuoteMark: View {
     var body: some View {
         let ink = Self.ink(size: size)
         Text(verbatim: Self.mark)
-            .font(SomewhereFonts.display(size: size))
+            .font(SomewhereFonts.font(size: size, weight: .semibold))
             .foregroundStyle(SomewhereColor.brand)
             .fixedSize()
             .offset(x: -ink.minX, y: -ink.top)
@@ -334,7 +334,7 @@ struct QuoteMark: View {
 
     /// Where the mark's ink starts, measured from the top left of its line, and how wide it is.
     private static func ink(size: CGFloat) -> (minX: CGFloat, top: CGFloat, width: CGFloat) {
-        let font = SomewhereFonts.nsDisplay(size: size)
+        let font = SomewhereFonts.nsFont(size: size, weight: .semibold)
         var character = UniChar(mark.utf16.first!)
         var glyph = CGGlyph(0)
         guard CTFontGetGlyphsForCharacters(font, &character, &glyph, 1) else { return (0, 0, size) }

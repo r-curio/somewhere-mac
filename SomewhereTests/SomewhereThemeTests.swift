@@ -5,7 +5,7 @@ import Testing
 
 struct SomewhereThemeTests {
     @Test(arguments: [
-        (.midnight, 0x12233C), (.denim, 0x3A5378), (.aizome, 0x1B4350), (.sumi, 0x1E2127), (.sakura, 0xF0C4CE),
+        (.midnight, 0x12233C), (.denim, 0x3A5378), (.lagoon, 0x1B4350), (.graphite, 0x1E2127), (.blush, 0xF0C4CE),
     ] as [(SomewhereTheme, UInt32)])
     func windowColoursMatchPaper(theme: SomewhereTheme, hex: UInt32) {
         #expect(theme.window.value == hex)
@@ -50,7 +50,7 @@ struct SomewhereThemeTests {
         for theme in SomewhereTheme.allCases {
             LibraryWindowController.dress(window, in: theme)
             #expect(window.backgroundColor == theme.window.nsColor)
-            #expect(window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (theme == .sakura ? .aqua : .darkAqua))
+            #expect(window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (theme == .blush ? .aqua : .darkAqua))
         }
     }
 
@@ -60,8 +60,13 @@ struct SomewhereThemeTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let store = ThemeStore(defaults: defaults)
         #expect(store.theme == .midnight)
-        store.theme = .sakura
-        #expect(ThemeStore(defaults: defaults).theme == .sakura)
+        store.theme = .blush
+        #expect(ThemeStore(defaults: defaults).theme == .blush)
+        // Picked before the themes were renamed.
+        for (old, theme) in [("aizome", SomewhereTheme.lagoon), ("sumi", .graphite), ("sakura", .blush)] {
+            defaults.set(old, forKey: ThemeStore.key)
+            #expect(ThemeStore(defaults: defaults).theme == theme)
+        }
         // A theme from a newer Somewhere falls back rather than failing.
         defaults.set("tangerine", forKey: ThemeStore.key)
         #expect(ThemeStore(defaults: defaults).theme == .midnight)

@@ -1,6 +1,7 @@
 import { ask } from "./somewhere.js";
 import { canSave, hexColour, prepare, screenshot } from "./page.js";
 import { area, fullPage, visible } from "./shots.js";
+import { addFont } from "./font.js";
 
 const MENU_ID = "save-to-somewhere";
 const YOUTUBE_PAGE = "save-youtube-page";
@@ -117,6 +118,7 @@ async function useTool(tool, tab) {
   /** Asks the page, which shows the choice. */
   async function askPage(tabId, message) {
     try {
+      await addFont(tabId);
       await chrome.scripting.executeScript({ target: { tabId }, files: ["tools.js"] });
     } catch {
       // A page Chrome keeps extensions out of.
@@ -196,6 +198,7 @@ chrome.runtime.onConnect.addListener(() => {});
 /** The card is added only when there is something to show, so Somewhere runs on no page until it is used. */
 async function show(tabId, card) {
   try {
+    await addFont(tabId);
     await chrome.scripting.executeScript({ target: { tabId }, files: ["card.js"] });
     await chrome.tabs.sendMessage(tabId, { type: "card", card }, { frameId: 0 });
   } catch {

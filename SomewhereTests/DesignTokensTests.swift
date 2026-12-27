@@ -48,16 +48,14 @@ struct DesignTokensTests {
         #expect(SomewhereFonts.register().isEmpty)
         for weight in SomewhereFontWeight.allCases {
             let font = NSFont(name: SomewhereFonts.postScriptName(weight: weight), size: SomewhereTextSize.sm)
-            #expect(font?.familyName == SomewhereFonts.sansFamily)
+            #expect(font?.familyName == SomewhereFonts.family)
         }
-        let display = NSFont(name: SomewhereFonts.displayPostScriptName, size: SomewhereTextSize.display)
-        #expect(display?.familyName == SomewhereFonts.displayFamily)
     }
 
-    @Test func textStylesUseTheRightFamilies() {
-        #expect(SomewhereTextStyle.display.nsFont.familyName == SomewhereFonts.displayFamily)
-        #expect(SomewhereTextStyle.title.nsFont.familyName == SomewhereFonts.displayFamily)
-        #expect(SomewhereTextStyle.sm.nsFont.familyName == SomewhereFonts.sansFamily)
+    @Test func textStylesUseTheRightFonts() {
+        #expect(SomewhereTextStyle.display.nsFont.fontName == SomewhereFonts.postScriptName(weight: .medium))
+        #expect(SomewhereTextStyle.title.nsFont.fontName == SomewhereFonts.postScriptName(weight: .medium))
+        #expect(SomewhereTextStyle.sm.nsFont.fontName == SomewhereFonts.postScriptName(weight: .regular))
         #expect(SomewhereTextStyle.display.trackingPoints == SomewhereTracking.tight * SomewhereTextSize.display)
     }
 

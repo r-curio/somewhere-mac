@@ -71,7 +71,7 @@ private struct InspectorTabs: View {
         let isOn = selection == tab
         return Button { selection = tab } label: {
             Text(title)
-                .font(SomewhereFonts.display(size: LibraryMetrics.inspectorTabSize))
+                .font(SomewhereFonts.font(size: LibraryMetrics.inspectorTabSize, weight: .medium))
                 .foregroundStyle(isOn ? SomewhereColor.brand : SomewhereColor.textMuted)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .bottom) {

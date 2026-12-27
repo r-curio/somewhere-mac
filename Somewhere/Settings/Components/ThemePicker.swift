@@ -36,7 +36,7 @@ struct ThemePicker: View {
                 ThemePreview(theme: theme)
                     .overlay {
                         if isSelected {
-                            // Not the window's own colour, as Sakura's is too pale to see on white.
+                            // Not the window's own colour, as Blush's is too pale to see on white.
                             RoundedRectangle(cornerRadius: SomewhereRadius.sm + Self.ringReach, style: .continuous)
                                 .strokeBorder(theme.fill.color, lineWidth: SomewhereStroke.ring)
                                 .padding(-Self.ringReach)

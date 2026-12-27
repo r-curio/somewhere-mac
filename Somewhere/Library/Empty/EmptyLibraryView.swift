@@ -273,7 +273,7 @@ enum EmptyTitleFit {
         let full = SomewhereTextStyle.display
         let widest = lines.map(width).max() ?? 0
         let scale = widest > 0 ? min(1, max(0, room) / widest) : 1
-        return SomewhereTextStyle(family: full.family, size: full.size * scale, leading: full.leading * scale, tracking: full.tracking, weight: full.weight)
+        return SomewhereTextStyle(size: full.size * scale, leading: full.leading * scale, tracking: full.tracking, weight: full.weight)
     }
 
     /// Lines are measured once: the layout is worked out again each time the pointer moves.

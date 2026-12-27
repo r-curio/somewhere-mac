@@ -231,7 +231,6 @@ enum CardSizing {
 
     private struct Words: Hashable {
         let text: String
-        let family: SomewhereTextStyle.Family
         let weight: SomewhereFontWeight
         let size: CGFloat
         let lineLimit: Int
@@ -267,7 +266,7 @@ enum CardSizing {
     static let maxLineLength = 250
 
     @MainActor static func textHeight(_ text: String, style: SomewhereTextStyle, width: CGFloat, lineLimit: Int) -> CGFloat {
-        let words = Words(text: String(text.prefix(lineLimit * maxLineLength)), family: style.family, weight: style.weight, size: style.size, lineLimit: lineLimit)
+        let words = Words(text: String(text.prefix(lineLimit * maxLineLength)), weight: style.weight, size: style.size, lineLimit: lineLimit)
         let known = typeset[words] ?? {
             if typeset.count >= maxTypeset { typeset = [:] }
             let new = Typeset(words, font: style.nsFont)

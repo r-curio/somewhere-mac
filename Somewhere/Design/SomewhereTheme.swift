@@ -5,29 +5,31 @@ import SwiftUI
 /// around it, what is drawn on the window, and solid fills such as the primary button change.
 /// Every value comes from the Paper file "Nen · Midnight", board "Icons, sidebar in every theme".
 enum SomewhereTheme: String, CaseIterable, Sendable {
-    case midnight, denim, aizome, sumi, sakura
+    case midnight, denim
+    // Saved under their first names, so a theme picked before they were renamed stays picked.
+    case lagoon = "aizome", graphite = "sumi", blush = "sakura"
 
     var name: String {
         switch self {
         case .midnight: String(localized: "Midnight")
         case .denim: String(localized: "Denim")
-        case .aizome: String(localized: "Aizome")
-        case .sumi: String(localized: "Sumi")
-        case .sakura: String(localized: "Sakura")
+        case .lagoon: String(localized: "Lagoon")
+        case .graphite: String(localized: "Graphite")
+        case .blush: String(localized: "Blush")
         }
     }
 
     /// Whether the window is dark, so macOS draws its buttons, menus and alerts to match.
-    var isDark: Bool { self != .sakura }
+    var isDark: Bool { self != .blush }
 
     /// The window itself, behind the sidebar and around the sheet.
     var window: ColorToken {
         switch self {
         case .midnight: token("window", 0x12233C)
         case .denim: token("window", 0x3A5378)
-        case .aizome: token("window", 0x1B4350)
-        case .sumi: token("window", 0x1E2127)
-        case .sakura: token("window", 0xF0C4CE)
+        case .lagoon: token("window", 0x1B4350)
+        case .graphite: token("window", 0x1E2127)
+        case .blush: token("window", 0xF0C4CE)
         }
     }
 
@@ -39,9 +41,9 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
         switch self {
         case .midnight: token("on-window-muted", 0xA8B6CB)
         case .denim: token("on-window-muted", 0xD0D9E5)
-        case .aizome: token("on-window-muted", 0xB4CACF)
-        case .sumi: token("on-window-muted", 0xABAFB8)
-        case .sakura: token("on-window-muted", 0x75394E)
+        case .lagoon: token("on-window-muted", 0xB4CACF)
+        case .graphite: token("on-window-muted", 0xABAFB8)
+        case .blush: token("on-window-muted", 0x75394E)
         }
     }
 
@@ -92,7 +94,7 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// A solid fill on the sheet: the primary button and switches that are on. The window colour,
-    /// except on Sakura, where white text would not be readable on it.
+    /// except on Blush, where white text would not be readable on it.
     var fill: ColorToken { isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
 
     var tokens: [ColorToken] {
