@@ -79,6 +79,8 @@ struct DesignGallery: View {
                     SomewhereTagChip(tag, size: size) { tags.removeAll { $0 == tag } }
                 }
                 SomewhereTagChip("side-project", size: size)
+                SomewhereTagChip("Moodboard", mark: .folder, size: size)
+                SomewhereFloatingButton("Copy", icon: .copy2Line) {}
             }
 
             HStack(spacing: SomewhereSpacing.s4) {

@@ -9,10 +9,9 @@ struct ItemInspector: View {
     var body: some View {
         VStack(spacing: .zero) {
             header
-            SomewhereColor.border.frame(height: SomewhereStroke.hairline)
             switch model.inspectorTab {
             case .info:
-                ItemPanel(model: model, item: item, isInspector: true)
+                InspectorInfo(model: model, item: item)
             case .similar:
                 SimilarSavesView(model: model, item: item)
             }
@@ -31,23 +30,7 @@ struct ItemInspector: View {
         HStack(spacing: SomewhereSpacing.s1) {
             InspectorTabs(selection: Binding { model.inspectorTab } set: { model.inspectorTab = $0 })
             Spacer(minLength: SomewhereSpacing.s2)
-            if !item.isTrashed {
-                SomewhereIconButton(
-                    item.isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
-                    icon: item.isFavorite ? .starFill : .starLine
-                ) { model.toggleFavorites([item.id]) }
-            }
-            Menu {
-                ItemFileActions(model: model, item: item)
-            } label: {
-                SomewhereIcon(.more1Line)
-            }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(SomewhereIconButtonStyle())
-            .fixedSize()
-            .accessibilityLabel("More")
-            SomewhereIconButton(String(localized: "Close"), icon: .closeLine) { model.closeInspector() }
+            SomewhereIconButton(String(localized: "Close"), icon: .closeLine, isOutlined: false) { model.closeInspector() }
         }
         .padding(.leading, SomewhereSpacing.s5)
         .padding(.trailing, SomewhereSpacing.s3)
@@ -55,7 +38,7 @@ struct ItemInspector: View {
     }
 }
 
-/// Info and Similar: serif words, with a line under the one showing that sits on the edge below.
+/// Info and Similar. The one showing is darker and heavier.
 private struct InspectorTabs: View {
     @Binding var selection: InspectorTab
 
@@ -70,20 +53,21 @@ private struct InspectorTabs: View {
     private func tab(_ title: LocalizedStringKey, _ tab: InspectorTab) -> some View {
         let isOn = selection == tab
         return Button { selection = tab } label: {
+            // Both weights take the wider one's room, so the tabs stay put when the choice changes.
             Text(title)
-                .font(SomewhereFonts.font(size: LibraryMetrics.inspectorTabSize, weight: .medium))
-                .foregroundStyle(isOn ? SomewhereColor.brand : SomewhereColor.textMuted)
-                .frame(maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    Capsule()
-                        .fill(isOn ? SomewhereColor.brand : .clear)
-                        .frame(height: LibraryMetrics.inspectorUnderline)
-                        // Onto the hairline under the header.
-                        .offset(y: SomewhereStroke.hairline)
+                .somewhereText(.heading)
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text(title)
+                        .somewhereText(SomewhereTextStyle.heading.weight(isOn ? .semibold : .medium))
+                        .foregroundStyle(isOn ? SomewhereColor.brand : SomewhereColor.textMuted)
+                        .fixedSize()
                 }
+                .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }
@@ -121,7 +105,9 @@ private struct SimilarSavesView: View {
                     SimilarColumns(model: model, items: shown)
                 }
             }
-            .padding(SomewhereSpacing.s5)
+            .padding(.horizontal, SomewhereSpacing.s5)
+            .padding(.top, SomewhereSpacing.s3)
+            .padding(.bottom, SomewhereSpacing.s5)
         }
         .scrollIndicators(.never)
     }
@@ -162,7 +148,7 @@ private struct SimilarColumns: View {
 
     var body: some View {
         let spacing = LibraryMetrics.gridSpacing
-        let width = (LibraryMetrics.inspectorWidth - SomewhereSpacing.s5 * 2 - spacing) / 2
+        let width = (LibraryMetrics.inspectorContentWidth - spacing) / 2
         let columns = columns(width: width)
         HStack(alignment: .top, spacing: spacing) {
             ForEach(columns.indices, id: \.self) { column in

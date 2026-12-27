@@ -1,39 +1,82 @@
 import SwiftUI
 
-/// A tag value: `surface` fill, the tag name, and a remove cross when it can be removed.
+/// A tag or Space: white with an outline, a small grey mark, then the name. While the pointer is over
+/// one that can be removed, a cross fades in over the end of the name, so nothing moves.
 struct SomewhereTagChip: View {
+    enum Mark {
+        case hash, folder
+    }
+
     let name: String
+    var mark: Mark = .hash
     var size: SomewhereControlSize = .small
     var onRemove: (() -> Void)?
 
-    init(_ name: String, size: SomewhereControlSize = .small, onRemove: (() -> Void)? = nil) {
+    @State private var isHovered = false
+
+    init(_ name: String, mark: Mark = .hash, size: SomewhereControlSize = .small, onRemove: (() -> Void)? = nil) {
         self.name = name
+        self.mark = mark
         self.size = size
         self.onRemove = onRemove
     }
 
     var body: some View {
-        HStack(spacing: SomewhereSpacing.s2) {
+        let shape = RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)
+        let showsRemove = isHovered && onRemove != nil
+        HStack(spacing: SomewhereChipSize.gap) {
+            Group {
+                switch mark {
+                case .hash: Text(verbatim: "#").somewhereText(SomewhereTextStyle.key.weight(.medium))
+                case .folder: SomewhereIcon(.folderLine, size: SomewhereIconSize.small)
+                }
+            }
+            .foregroundStyle(SomewhereColor.chipMark)
             Text(name)
-                .somewhereText(size.textStyle)
+                .somewhereText(SomewhereTextStyle.key.weight(.medium))
                 .foregroundStyle(SomewhereColor.text)
                 .lineLimit(1)
+        }
+        .padding(.horizontal, SomewhereChipSize.padding)
+        .frame(height: size.height)
+        .background(SomewhereColor.bg)
+        .overlay(alignment: .trailing) {
             if let onRemove {
-                Button(action: onRemove) {
-                    SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
-                        .foregroundStyle(SomewhereColor.textMuted)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove \(name)")
+                removeButton(onRemove)
+                    .opacity(showsRemove ? 1 : 0)
+                    .allowsHitTesting(showsRemove)
             }
         }
-        .padding(.leading, size.horizontalPadding)
-        // The cross sits closer to the edge than the text, as in the Paper file.
-        .padding(.trailing, onRemove == nil ? size.horizontalPadding : size.horizontalPadding - SomewhereSpacing.s1)
-        .frame(height: size.height)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(showsRemove ? SomewhereColor.iconOff : SomewhereColor.borderStrong, lineWidth: SomewhereStroke.hairline))
+        .contentShape(shape)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: SomewhereMotion.quick), value: showsRemove)
+        .help(name)
+        // The cross is only drawn under the pointer, so VoiceOver gets removing as an action.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityActions {
+            if let onRemove { Button("Remove \(name)", action: onRemove) }
+        }
+    }
+
+    private func removeButton(_ remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
+                .foregroundStyle(SomewhereColor.textMuted)
+                .padding(.horizontal, SomewhereSpacing.s2)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(width: SomewhereChipSize.fade, alignment: .trailing)
         .background(
-            RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(SomewhereColor.surface)
+            LinearGradient(
+                colors: [SomewhereColor.bg.opacity(.zero), SomewhereColor.bg, SomewhereColor.bg],
+                startPoint: .leading, endPoint: .trailing
+            )
+            .allowsHitTesting(false)
         )
     }
 }

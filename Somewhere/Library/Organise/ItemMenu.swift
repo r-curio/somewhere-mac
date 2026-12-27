@@ -66,6 +66,31 @@ struct ItemFileActions: View {
     }
 }
 
+/// What the Copy button takes: a link's address, the saved file, or the saved words.
+enum ItemCopy: Equatable {
+    case file(URL)
+    case text(String)
+
+    init?(_ item: Item, original: URL?) {
+        if item.type == .link, let url = item.source.url {
+            self = .text(url.absoluteString)
+        } else if let original {
+            self = .file(original)
+        } else if let text = [item.text, item.title, item.source.url?.absoluteString].compactMap(\.self).first(where: { !$0.isEmpty }) {
+            self = .text(text)
+        } else {
+            return nil
+        }
+    }
+
+    @MainActor func perform() {
+        switch self {
+        case .file(let url): ItemPasteboard.copyFile(at: url)
+        case .text(let text): ItemPasteboard.copy(text)
+        }
+    }
+}
+
 enum ItemPasteboard {
     @MainActor static func copyFile(at url: URL) {
         // The file for Finder and chat apps, the picture for editors that paste pixels.

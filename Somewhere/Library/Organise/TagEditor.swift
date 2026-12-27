@@ -9,20 +9,39 @@ struct TagEditor: View {
     let add: (String) -> Void
     let remove: (String) -> Void
     var startsFocused = false
+    /// Under a "Tags" heading, whose plus brings up the field. Until then only the tags are shown.
+    var isSection = false
 
     @State private var text = ""
     @State private var highlighted: Int?
     @FocusState private var isFocused: Bool
 
     var body: some View {
+        if isSection {
+            InspectorSection(title: "Tags") {
+                Button { isFocused = true } label: { InspectorAddIcon() }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Add tag")
+                    .help("Add tag")
+            } content: {
+                editor
+            }
+        } else {
+            editor
+        }
+    }
+
+    private var isInUse: Bool { isFocused || !text.isEmpty }
+
+    private var editor: some View {
         VStack(alignment: .leading, spacing: SomewhereSpacing.s2) {
-            FlowLayout {
+            FlowLayout(spacing: SomewhereChipSize.spacing) {
                 ForEach(tags, id: \.self) { tag in
                     SomewhereTagChip(tag) { remove(tag) }
                 }
                 field
             }
-            if isFocused || !text.isEmpty, !suggestions.isEmpty {
+            if isInUse, !suggestions.isEmpty {
                 VStack(spacing: .zero) {
                     ForEach(Array(suggestions.enumerated()), id: \.element) { index, tag in
                         Button {
@@ -46,8 +65,10 @@ struct TagEditor: View {
 
     /// Always there rather than swapped in by a button: focus asked for while a field is being
     /// added goes to the window's first text field, which is the title.
+    /// In a section it takes no room until it's in use.
     private var field: some View {
-        HStack(spacing: SomewhereSpacing.s1) {
+        let isTuckedAway = isSection && !isInUse
+        return HStack(spacing: SomewhereSpacing.s1) {
             SomewhereIcon(.addLine, size: SomewhereIconSize.small)
                 .foregroundStyle(SomewhereColor.textMuted)
                 .onTapGesture { isFocused = true }
@@ -55,7 +76,9 @@ struct TagEditor: View {
             input
         }
         .padding(.horizontal, SomewhereSpacing.s2)
-        .frame(height: SomewhereControlSize.small.height)
+        .frame(width: isTuckedAway ? 0 : nil, height: isTuckedAway ? 0 : SomewhereControlSize.small.height, alignment: .leading)
+        .clipped()
+        .accessibilityHidden(isTuckedAway)
     }
 
     private var input: some View {
@@ -65,7 +88,7 @@ struct TagEditor: View {
             .foregroundStyle(SomewhereColor.text)
             .focused($isFocused)
             // Only as wide as its prompt until it's used, so it sits beside the last tag.
-            .frame(width: isFocused || !text.isEmpty ? SomewhereSpacing.s9 * 1.5 : SomewhereSpacing.s7)
+            .frame(width: isInUse ? SomewhereSpacing.s9 * 1.5 : SomewhereSpacing.s7)
             .accessibilityLabel("Add tag")
             .onAppear {
                 // A turn later, when the field is in the window.

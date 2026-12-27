@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// What is known about the open item, and what can be changed about it.
+/// Beside the open item: everything known about it, and what can be changed about it.
 struct ItemPanel: View {
     let model: LibraryModel
     let item: Item
-    /// In the inspector beside the grid, which has its own buttons above and shows the save at the top.
-    /// Its page is opened from the link alone.
-    var isInspector = false
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: isInspector ? SomewhereSpacing.s5 : SomewhereSpacing.s6) {
-                if isInspector { preview } else { controls }
+            VStack(alignment: .leading, spacing: SomewhereSpacing.s6) {
+                controls
                 if item.isTrashed {
                     if !item.title.isEmpty {
                         Text(item.title)
@@ -22,7 +19,7 @@ struct ItemPanel: View {
                     trashActions
                 } else {
                     EditableText(text: item.title, prompt: "Title", style: .title) { title in model.edit([item.id]) { $0.title = title } }
-                    if (page != nil && !isInspector) || copyableText != nil { actions }
+                    if page != nil || copyableText != nil { actions }
                 }
                 VStack(alignment: .leading, spacing: SomewhereSpacing.s3) {
                     if item.isTrashed {
@@ -95,24 +92,10 @@ struct ItemPanel: View {
                     }
                 }
             }
-            .padding(isInspector ? SomewhereSpacing.s5 : SomewhereSpacing.s6)
+            .padding(SomewhereSpacing.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.never)
-    }
-
-    /// The save as its card, as wide as the panel. A very tall one is cut to a size that leaves room for the rest.
-    private var preview: some View {
-        let width = LibraryMetrics.inspectorWidth - SomewhereSpacing.s5 * 2
-        return ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), width: width)
-            .frame(width: width)
-            .frame(maxHeight: LibraryMetrics.inspectorPreviewHeight)
-            .clipShape(cardShape)
-            .contentShape(cardShape)
-            .onTapGesture(count: 2) { model.open(item.id) }
-            .help("Double-click to see it larger")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { model.open(item.id) }
     }
 
     /// The user's own words. A note item is already nothing but that, so it has no second one.
@@ -141,19 +124,7 @@ struct ItemPanel: View {
     private var palette: some View {
         HStack(spacing: SomewhereSpacing.s2) {
             ForEach(item.palette, id: \.self) { hex in
-                let swatch = SomewhereSwatch(colour: Color(hexString: hex) ?? SomewhereColor.surface, size: SomewhereSpacing.s5)
-                // Searching for a colour leaves the Trash, so there it is only shown.
-                if item.isTrashed {
-                    swatch
-                        .accessibilityElement()
-                        .accessibilityLabel(hex)
-                        .help(hex)
-                } else {
-                    Button { model.searchColour(hex) } label: { swatch }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Find \(hex)")
-                        .help(hex)
-                }
+                PaletteSwatch(model: model, hex: hex, isInTrash: item.isTrashed)
             }
         }
         .frame(height: SomewhereControlSize.small.height)
@@ -172,7 +143,7 @@ struct ItemPanel: View {
         }
         if !item.tags.isEmpty {
             PanelRow(icon: .hashtagLine) {
-                FlowLayout { ForEach(item.tags, id: \.self) { SomewhereTagChip($0) } }
+                FlowLayout(spacing: SomewhereChipSize.spacing) { ForEach(item.tags, id: \.self) { SomewhereTagChip($0) } }
             }
         }
     }
@@ -215,7 +186,7 @@ struct ItemPanel: View {
 
     private var actions: some View {
         HStack(spacing: SomewhereSpacing.s2) {
-            if let page, !isInspector {
+            if let page {
                 Button { NSWorkspace.shared.open(page) } label: {
                     Text("Open page")
                 }
@@ -248,10 +219,7 @@ struct ItemPanel: View {
         .accessibilityLabel("Spaces")
     }
 
-    /// Only web pages are opened: the address comes from whatever was saved.
-    private var page: URL? {
-        item.source.url.flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil }
-    }
+    private var page: URL? { ItemDetailText.page(item) }
 
     private var recognised: String? {
         item.ai.ocrText.flatMap { $0.isEmpty ? nil : $0 }
@@ -279,60 +247,35 @@ private struct PanelRow<Content: View>: View {
     }
 }
 
-/// The title or note, edited in place. Saved on Return or when the field loses focus.
-private struct EditableText: View {
-    let saved: String
-    let prompt: LocalizedStringKey
-    let style: SomewhereTextStyle
-    let save: (String) -> Void
-
-    @State private var text: String
-    /// The words the field started from. Only a difference from this is an edit.
-    @State private var original: String
-    @FocusState private var isFocused: Bool
-
-    init(text: String, prompt: LocalizedStringKey, style: SomewhereTextStyle, save: @escaping (String) -> Void) {
-        saved = text
-        self.prompt = prompt
-        self.style = style
-        self.save = save
-        _text = State(initialValue: text)
-        _original = State(initialValue: text)
-    }
+/// One of a save's colours. Clicking it finds everything else that has it.
+struct PaletteSwatch: View {
+    let model: LibraryModel
+    let hex: String
+    let isInTrash: Bool
 
     var body: some View {
-        TextField(text: $text, prompt: Text(prompt).foregroundStyle(style == .title ? SomewhereColor.textSubtle : SomewhereColor.textMuted), axis: .vertical) { Text(prompt) }
-            .textFieldStyle(.plain)
-            .somewhereText(style)
-            .foregroundStyle(SomewhereColor.text)
-            .focused($isFocused)
-            .onSubmit { isFocused = false }
-            .onExitCommand {
-                text = saved
-                original = saved
-                isFocused = false
-            }
-            .onChange(of: isFocused) { if !isFocused { commit() } }
-            // Changed elsewhere, such as on another Mac. Words being typed are left alone.
-            .onChange(of: saved) {
-                guard text == original else { return }
-                text = saved
-                original = saved
-            }
-            // Closing the view or moving on doesn't always take focus away first.
-            .onDisappear(perform: commit)
-    }
-
-    private func commit() {
-        let edited = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard edited != original else { return }
-        original = edited
-        text = edited
-        save(edited)
+        let swatch = SomewhereSwatch(colour: Color(hexString: hex) ?? SomewhereColor.surface, size: SomewhereSpacing.s5)
+        // Searching for a colour leaves the Trash, so there it is only shown.
+        if isInTrash {
+            swatch
+                .accessibilityElement()
+                .accessibilityLabel(hex)
+                .help(hex)
+        } else {
+            Button { model.searchColour(hex) } label: { swatch }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Find \(hex)")
+                .help(hex)
+        }
     }
 }
 
 enum ItemDetailText {
+    /// Only web pages are opened: the address comes from whatever was saved.
+    static func page(_ item: Item) -> URL? {
+        item.source.url.flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil }
+    }
+
     /// The address without the parts everyone skips: "fieldnotes.app/pricing".
     static func address(_ url: URL) -> String {
         // Which words to jump to, for the browser's eyes only.

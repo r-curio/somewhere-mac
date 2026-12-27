@@ -85,11 +85,12 @@ enum LibraryMetrics {
 
     // The inspector beside the grid.
     static let inspectorWidth = SomewhereSpacing.s9 * 4.25
-    static let inspectorPreviewHeight = SomewhereSpacing.s9 * 4
-    /// Its tabs: the serif labels, and the line under the one that is showing.
-    static let inspectorTabSize = SomewhereTextSize.lg + 1
+    static let inspectorContentWidth = inspectorWidth - SomewhereSpacing.s5 * 2
+    /// A picture at the top is no taller than this.
+    static let inspectorPictureHeight = SomewhereSpacing.s9 * 2.5
     static let inspectorTabGap = SomewhereSpacing.s5 - SomewhereSpacing.s1 / 2
-    static let inspectorUnderline: CGFloat = 2
+    static let inspectorSectionSpacing = SomewhereSpacing.s5 - SomewhereSpacing.s1
+    static let inspectorNoteHeight = SomewhereSpacing.s9 - SomewhereSpacing.s1
     /// Between the chips that pick which kinds of save are shown.
     static let similarChipGap = SomewhereSpacing.s3
 }
@@ -188,6 +189,20 @@ enum CardSizing {
     static func pictureHeight(aspectRatio: CGFloat?, width: CGFloat) -> CGFloat {
         let ratio = min(max(aspectRatio ?? LibraryMetrics.fallbackAspectRatio, LibraryMetrics.tallestAspectRatio), LibraryMetrics.widestAspectRatio)
         return (width / ratio).rounded()
+    }
+
+    /// The width of the save at the top of the inspector: a picture is as large as fits, keeping its shape;
+    /// anything else is as wide as the panel.
+    static func inspectorPreviewWidth(of content: CardContent) -> CGFloat {
+        let ratio: CGFloat?
+        switch content {
+        case .picture(let own): ratio = own
+        case .post(_, _, _, let own?): ratio = own
+        case .colour: ratio = LibraryMetrics.swatchAspectRatio
+        default: return LibraryMetrics.inspectorContentWidth
+        }
+        let atFullHeight = LibraryMetrics.inspectorPictureHeight / pictureHeight(aspectRatio: ratio, width: 1000) * 1000
+        return min(atFullHeight.rounded(.down), LibraryMetrics.inspectorContentWidth)
     }
 
     /// The card's height at `width`. Exact, since the grid places every card by it.

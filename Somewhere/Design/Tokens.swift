@@ -32,7 +32,7 @@ extension NSColor {
 /// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
 enum SomewherePalette {
     static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
-    /// Cool light grey: note cards, tag chips and hovered controls.
+    /// Cool light grey: note cards, note boxes and hovered controls.
     static let surface = ColorToken(name: "surface", value: 0xF3F5F8)
     /// The sheet inside the window, which holds the content in every theme.
     static let sheet = ColorToken(name: "sheet", value: 0xFFFFFF)
@@ -42,6 +42,10 @@ enum SomewherePalette {
     /// Icons of buttons that are off.
     static let iconOff = ColorToken(name: "icon-off", value: 0xA9B4C4)
     static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
+    /// The small # or folder before a name on a chip.
+    static let chipMark = ColorToken(name: "chip-mark", value: 0x6B778A)
+    /// Under the round buttons that float over a sheet.
+    static let floatingShadow = ColorToken(name: "floating-shadow", value: 0x12233C, opacity: 0.12)
     static let text = ColorToken(name: "text", value: 0x161616)
     static let textMuted = ColorToken(name: "text-muted", value: 0x566377)
     static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
@@ -59,7 +63,7 @@ enum SomewherePalette {
     static let marker = ColorToken(name: "marker", value: 0xF8E7A4)
 
     static let all: [ColorToken] = [
-        bg, sheet, surface, border, ring, iconOff, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
+        bg, sheet, surface, border, ring, iconOff, borderStrong, chipMark, floatingShadow, text, textMuted, textSubtle, brand, onDark, accent,
         track, trackOff, marker,
     ]
 }
@@ -72,6 +76,8 @@ enum SomewhereColor {
     static let ring = SomewherePalette.ring.color
     static let iconOff = SomewherePalette.iconOff.color
     static let borderStrong = SomewherePalette.borderStrong.color
+    static let chipMark = SomewherePalette.chipMark.color
+    static let floatingShadow = SomewherePalette.floatingShadow.color
     static let text = SomewherePalette.text.color
     static let textMuted = SomewherePalette.textMuted.color
     static let textSubtle = SomewherePalette.textSubtle.color
@@ -184,6 +190,7 @@ enum SomewhereLeading {
 enum SomewhereTracking {
     /// Em values; multiply by the font size for SwiftUI's point-based tracking.
     static let tight: CGFloat = -0.02
+    static let snug: CGFloat = -0.01
     static let normal: CGFloat = 0
 }
 
@@ -218,6 +225,8 @@ struct SomewhereTextStyle: Sendable, Equatable {
     static let wordmark = SomewhereTextStyle(size: SomewhereTextSize.wordmark, leading: SomewhereLeading.wordmark, tracking: SomewhereTracking.tight, weight: .medium)
     /// View titles.
     static let title = SomewhereTextStyle(size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .medium)
+    /// A save's own title, in the inspector.
+    static let itemTitle = SomewhereTextStyle(size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.snug, weight: .semibold)
     /// A saved quote on its card, larger and heavier so quotes read apart from highlights and notes.
     static let quote = SomewhereTextStyle(size: SomewhereTextSize.quote, leading: SomewhereLeading.quote, tracking: SomewhereTracking.normal, weight: .medium)
     /// A saved highlight in the detail view.
@@ -262,6 +271,25 @@ enum SomewhereRowSpacing {
 enum SomewhereGroupSize {
     static let onSheet = CGSize(width: 36, height: 32)
     static let onWindow = CGSize(width: 32, height: 28)
+}
+
+/// A tag or Space chip.
+enum SomewhereChipSize {
+    static let padding: CGFloat = 10
+    /// Between the mark and the name.
+    static let gap: CGFloat = 6
+    /// Between one chip and the next.
+    static let spacing: CGFloat = 6
+    /// The end of the chip that fades to white behind the remove cross.
+    static let fade: CGFloat = 38
+}
+
+/// A round button floating over a sheet.
+enum SomewhereFloatingSize {
+    static let side: CGFloat = 40
+    static let inset: CGFloat = 14
+    static let shadowRadius: CGFloat = 3
+    static let shadowOffset: CGFloat = 1
 }
 
 enum SomewhereSwitchSize {

@@ -25,7 +25,8 @@ struct FlowLayout: Layout {
         for subview in subviews {
             // A chip wider than the row is squeezed to fit, not cut off.
             let size = subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
-            if origin.x > 0, origin.x + size.width > width {
+            // Something with no width, such as a field that isn't in use, never needs a row of its own.
+            if origin.x > 0, size.width > 0, origin.x + size.width > width {
                 origin = CGPoint(x: 0, y: origin.y + rowHeight + spacing)
                 rowHeight = 0
             }

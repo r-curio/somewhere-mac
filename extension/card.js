@@ -66,8 +66,13 @@
     .field { display: flex; flex: 1; min-width: 0; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; }
     .field > svg { margin: 0 0 0 9px; }
     .field:focus-within, textarea:focus { border-color: #161616; }
-    .chip { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: #f3f5f8; }
+    .chip { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 9px; overflow: hidden; border: 1px solid #dadada; border-radius: 6px; background: #ffffff; font: 500 13px/20px "Somewhere Sans", system-ui, sans-serif; }
+    .chip::before { content: "#"; color: #6b778a; }
     .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chip:hover, .chip:focus-within { border-color: #a9b4c4; }
+    .chip button { position: absolute; inset: 0 0 0 auto; display: flex; align-items: center; justify-content: flex-end; width: 38px; padding-right: 7px; background: linear-gradient(to right, #ffffff00, #ffffff 45%); opacity: 0; transition: opacity 0.15s; }
+    .chip:hover button, .chip button:focus-visible { opacity: 1; }
+    .chip button:focus-visible { outline-offset: -3px; }
     input { all: unset; box-sizing: border-box; flex: 1; min-width: 80px; height: 28px; padding: 0 8px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     textarea { all: unset; box-sizing: border-box; display: block; width: 100%; height: 84px; padding: 7px 11px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
       border: 1px solid #dadada; border-radius: 6px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
@@ -546,7 +551,7 @@
         const chips = this.tags.map((tag) => {
           const remove = button("", "", () => change("removeTag", tag));
           remove.setAttribute("aria-label", `Remove ${tag}`);
-          remove.append(drawIcon("close", 12, "#566377"));
+          remove.append(drawIcon("close", 14, "#566377"));
           return el("div", "chip", el("span", "", tag), remove);
         });
         // The field itself stays put, or it would lose the cursor.
