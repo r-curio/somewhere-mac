@@ -208,7 +208,7 @@ final class StatusItemDropView: NSView {
 }
 
 /// A menu item that runs a closure.
-private final class ActionMenuItem: NSMenuItem {
+final class ActionMenuItem: NSMenuItem {
     private let handler: @MainActor @Sendable () -> Void
 
     init(_ title: String, keyEquivalent: String = "", handler: @escaping @MainActor @Sendable () -> Void) {
