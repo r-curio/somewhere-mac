@@ -25,8 +25,7 @@ struct Credit: Identifiable, Equatable {
     /// under a licence of its own does too, which no test can see: look for other people's
     /// copyright lines in the package's source.
     static let all = [
-        Credit(name: SomewhereFonts.sansFamily, summary: String(localized: "The font for text and controls"), licence: "Open Font License", file: "Inter-OFL", folder: "Fonts"),
-        Credit(name: SomewhereFonts.displayFamily, summary: String(localized: "The font for titles"), licence: "Open Font License", file: "ZenOldMincho-OFL", folder: "Fonts"),
+        Credit(name: SomewhereFonts.family, summary: String(localized: "The font for all text"), licence: "Open Font License", file: "InstrumentSans-OFL", folder: "Fonts"),
         Credit(name: "MingCute", summary: String(localized: "The icons on buttons and menus"), licence: "Apache 2.0", file: "MingCute"),
         Credit(name: "KeyboardShortcuts", summary: String(localized: "Shortcuts that work in any app"), licence: "MIT", file: "KeyboardShortcuts", package: "keyboardshortcuts"),
         Credit(name: "GRDB", summary: String(localized: "Keeps the index that makes search fast"), licence: "MIT", file: "GRDB", package: "grdb.swift"),

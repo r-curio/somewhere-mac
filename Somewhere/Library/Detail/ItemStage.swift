@@ -301,7 +301,7 @@ struct StageSavedWords: View {
         return VStack(alignment: .leading, spacing: .zero) {
             switch content {
             case .highlight(let text, let source):
-                MarkedText(text: text, style: .titleSans, width: width - padding * 2)
+                MarkedText(text: text, style: .passage, width: width - padding * 2)
                     .textSelection(.enabled)
                 if let source {
                     Text(source)

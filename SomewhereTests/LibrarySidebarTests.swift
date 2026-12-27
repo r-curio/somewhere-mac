@@ -63,7 +63,7 @@ struct LibrarySidebarTests {
             #expect(abs(frame.midX - LibraryMetrics.windowButtonsLeading - 6) <= 1)
         }
         // Changing the theme lays the title bar out again too.
-        for theme in [SomewhereTheme.sakura, .midnight] {
+        for theme in [SomewhereTheme.blush, .midnight] {
             LibraryWindowController.dress(window, in: theme)
             window.layoutIfNeeded()
             let close = try #require(window.standardWindowButton(.closeButton))

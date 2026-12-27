@@ -74,7 +74,7 @@ struct SavePile {
             Save(Item(type: .image, palette: ["#1B2447"]), Self.picture("may-milton", width: 352, height: 464), x: -222, y: 104, tilt: 5),
             Save(Item(type: .video, palette: ["#4A4744"]), Self.picture("dread-trotting", width: 352, height: 264), x: -44, y: 168, tilt: -4),
             Save(Item(type: .image, palette: ["#6F93BF"]), Self.picture("scolopendrium", width: 352, height: 452), x: 128, y: 112, tilt: 6),
-            Save(Item(type: .image, palette: ["#9DB3C4"]), Self.picture("south-wind-clear-sky", width: 352, height: 242), x: 306, y: 170, tilt: -7),
+            Save(Item(type: .image, palette: ["#65838B"]), Self.picture("low-tide-pourville", width: 352, height: 242), x: 306, y: 170, tilt: -7),
             Save(Item(type: .note, text: note), x: -304, y: 10, tilt: -6),
             Save(Item(type: .quote, text: quote), x: -134, y: 26, tilt: 4),
             Save(Item(type: .colour, text: colour, palette: [colour]), x: 36, y: 8, tilt: -3),

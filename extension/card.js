@@ -27,7 +27,7 @@
   const STYLE = `
     :host { all: initial !important; position: fixed !important; top: 16px !important; right: 16px !important; z-index: 2147483647 !important; }
     .stack { display: flex; flex-direction: column; gap: 8px; }
-    * { box-sizing: border-box; margin: 0; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
+    * { box-sizing: border-box; margin: 0; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     .card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; width: 320px; max-width: calc(100vw - 32px); padding: 12px; background: #fff;
       border-radius: 10px; box-shadow: 0 12px 32px rgb(18 35 60 / 0.18), 0 1px 3px rgb(18 35 60 / 0.12);
       transition: opacity ${FADE}ms, transform ${FADE}ms; color-scheme: light; }
@@ -53,7 +53,7 @@
       .enso .ink { animation: enso-breathe 0.8s ease-in-out infinite alternate; }
       .enso.closed .ink { animation: none; }
     }
-    button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px Inter, system-ui, sans-serif; color: #161616; }
+    button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
     .button:hover, .square:hover { background: #f5f0e6; }
     .primary { border-color: #12233c; background: #12233c; color: #f5f0e6; }
@@ -68,9 +68,9 @@
     .field:focus-within, textarea:focus { border-color: #161616; }
     .chip { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: #f5f0e6; }
     .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    input { all: unset; box-sizing: border-box; flex: 1; min-width: 80px; height: 28px; padding: 0 8px; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
+    input { all: unset; box-sizing: border-box; flex: 1; min-width: 80px; height: 28px; padding: 0 8px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     textarea { all: unset; box-sizing: border-box; display: block; width: 100%; height: 84px; padding: 7px 11px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
-      border: 1px solid #dadada; border-radius: 6px; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
+      border: 1px solid #dadada; border-radius: 6px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     ::placeholder { color: #566377; }
     .suggestion { display: block; width: 100%; height: 32px; padding: 6px 12px; border-radius: 6px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .suggestion:hover, .suggestion.on { background: #f5f0e6; }

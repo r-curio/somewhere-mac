@@ -2,28 +2,25 @@ import AppKit
 import CoreText
 import SwiftUI
 
-/// Somewhere's bundled fonts: Inter for interface text and Zen Old Mincho for display text.
-/// Both are SIL Open Font License; the licences ship next to the files in `Fonts/`.
+/// Somewhere's bundled font: Instrument Sans, for everything from headlines to controls.
+/// It is under the SIL Open Font License, which ships next to the files in `Fonts/`.
 ///
 /// Fonts register themselves the first time any Somewhere font is asked for, so the app,
 /// SwiftUI previews and tests all get them without a setup call.
 enum SomewhereFonts {
-    static let displayFamily = "Zen Old Mincho"
-    static let sansFamily = "Inter"
+    static let family = "Instrument Sans"
 
     static let files = [
-        "Inter-Regular", "Inter-Medium", "Inter-SemiBold", "ZenOldMincho-Regular",
+        "InstrumentSans-Regular", "InstrumentSans-Medium", "InstrumentSans-SemiBold",
     ]
 
     static func postScriptName(weight: SomewhereFontWeight) -> String {
         switch weight {
-        case .regular: "Inter-Regular"
-        case .medium: "Inter-Medium"
-        case .semibold: "Inter-SemiBold"
+        case .regular: "InstrumentSans-Regular"
+        case .medium: "InstrumentSans-Medium"
+        case .semibold: "InstrumentSans-SemiBold"
         }
     }
-
-    static let displayPostScriptName = "ZenOldMincho-Regular"
 
     /// Registers the bundled fonts once. Returns the names that failed to register.
     @discardableResult
@@ -50,23 +47,13 @@ enum SomewhereFonts {
 
     private final class BundleToken {}
 
-    static func sans(size: CGFloat, weight: SomewhereFontWeight) -> Font {
+    static func font(size: CGFloat, weight: SomewhereFontWeight) -> Font {
         register()
         return .custom(postScriptName(weight: weight), fixedSize: size)
     }
 
-    static func display(size: CGFloat) -> Font {
-        register()
-        return .custom(displayPostScriptName, fixedSize: size)
-    }
-
-    static func nsSans(size: CGFloat, weight: SomewhereFontWeight) -> NSFont {
+    static func nsFont(size: CGFloat, weight: SomewhereFontWeight) -> NSFont {
         register()
         return NSFont(name: postScriptName(weight: weight), size: size) ?? .systemFont(ofSize: size)
-    }
-
-    static func nsDisplay(size: CGFloat) -> NSFont {
-        register()
-        return NSFont(name: displayPostScriptName, size: size) ?? .systemFont(ofSize: size)
     }
 }

@@ -107,7 +107,7 @@ private struct AboutHeader: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: SomewhereSpacing.s1) {
                 Text(verbatim: "Somewhere")
-                    .font(SomewhereFonts.display(size: SomewhereTextSize.wordmark))
+                    .somewhereText(.wordmark)
                     .foregroundStyle(SomewhereColor.brand)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: SomewhereSpacing.s3) {

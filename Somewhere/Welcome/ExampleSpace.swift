@@ -49,7 +49,7 @@ enum ExampleSpace {
             words(.colour, tags: []),
             picture(.film, "“Dread” Trotting", "1978.97", tags: [motion]),
             words(.highlight, tags: [type]),
-            picture(.view, "South Wind, Clear Sky", "1930.189", tags: [blue, print]),
+            picture(.view, "Low Tide at Pourville", "1947.196", tags: [blue]),
             words(.note, tags: []),
         ]
     }

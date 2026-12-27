@@ -163,7 +163,7 @@ enum SomewhereTextSize {
     /// The heading above a group of settings.
     static let heading: CGFloat = 16
     static let lg: CGFloat = 17
-    /// The words of a saved quote, in the display font.
+    /// The words of a saved quote.
     static let quote: CGFloat = 19
     static let title: CGFloat = 22
     static let wordmark: CGFloat = 32
@@ -177,6 +177,7 @@ enum SomewhereLeading {
     static let lg: CGFloat = 26
     static let quote: CGFloat = 28
     static let title: CGFloat = 32
+    static let wordmark: CGFloat = 40
     static let display: CGFloat = 66
 }
 
@@ -190,33 +191,20 @@ enum SomewhereFontWeight: Sendable, CaseIterable {
     case regular, medium, semibold
 }
 
-/// A complete text style: family, size, line height, tracking and weight.
+/// A complete text style: size, line height, tracking and weight.
 struct SomewhereTextStyle: Sendable, Equatable {
-    enum Family: Sendable { case display, sans }
-
-    let family: Family
     let size: CGFloat
     let leading: CGFloat
     let tracking: CGFloat
     let weight: SomewhereFontWeight
 
     func weight(_ weight: SomewhereFontWeight) -> SomewhereTextStyle {
-        SomewhereTextStyle(family: family, size: size, leading: leading, tracking: tracking, weight: weight)
+        SomewhereTextStyle(size: size, leading: leading, tracking: tracking, weight: weight)
     }
 
-    var font: Font {
-        switch family {
-        case .display: SomewhereFonts.display(size: size)
-        case .sans: SomewhereFonts.sans(size: size, weight: weight)
-        }
-    }
+    var font: Font { SomewhereFonts.font(size: size, weight: weight) }
 
-    var nsFont: NSFont {
-        switch family {
-        case .display: SomewhereFonts.nsDisplay(size: size)
-        case .sans: SomewhereFonts.nsSans(size: size, weight: weight)
-        }
-    }
+    var nsFont: NSFont { SomewhereFonts.nsFont(size: size, weight: weight) }
 
     /// Tracking in points for SwiftUI.
     var trackingPoints: CGFloat { tracking * size }
@@ -224,21 +212,23 @@ struct SomewhereTextStyle: Sendable, Equatable {
     /// Extra space between lines so lines sit `leading` apart.
     var lineSpacing: CGFloat { max(0, leading - nsFont.somewhereLineHeight) }
 
-    /// Display headlines: Zen Old Mincho, only for big moments.
-    static let display = SomewhereTextStyle(family: .display, size: SomewhereTextSize.display, leading: SomewhereLeading.display, tracking: SomewhereTracking.tight, weight: .regular)
+    /// Display headlines, only for big moments.
+    static let display = SomewhereTextStyle(size: SomewhereTextSize.display, leading: SomewhereLeading.display, tracking: SomewhereTracking.tight, weight: .medium)
+    /// The app's name in About.
+    static let wordmark = SomewhereTextStyle(size: SomewhereTextSize.wordmark, leading: SomewhereLeading.wordmark, tracking: SomewhereTracking.tight, weight: .medium)
     /// View titles.
-    static let title = SomewhereTextStyle(family: .display, size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .regular)
-    /// A saved quote on its card: Zen Old Mincho, so quotes read apart from highlights and notes.
-    static let quote = SomewhereTextStyle(family: .display, size: SomewhereTextSize.quote, leading: SomewhereLeading.quote, tracking: SomewhereTracking.normal, weight: .regular)
+    static let title = SomewhereTextStyle(size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .medium)
+    /// A saved quote on its card, larger and heavier so quotes read apart from highlights and notes.
+    static let quote = SomewhereTextStyle(size: SomewhereTextSize.quote, leading: SomewhereLeading.quote, tracking: SomewhereTracking.normal, weight: .medium)
     /// A saved highlight in the detail view.
-    static let titleSans = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .regular)
-    static let lg = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.lg, leading: SomewhereLeading.lg, tracking: SomewhereTracking.normal, weight: .regular)
-    static let heading = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.heading, leading: SomewhereLeading.heading, tracking: SomewhereTracking.normal, weight: .semibold)
-    static let base = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.base, leading: SomewhereLeading.base, tracking: SomewhereTracking.normal, weight: .regular)
+    static let passage = SomewhereTextStyle(size: SomewhereTextSize.title, leading: SomewhereLeading.title, tracking: SomewhereTracking.normal, weight: .regular)
+    static let lg = SomewhereTextStyle(size: SomewhereTextSize.lg, leading: SomewhereLeading.lg, tracking: SomewhereTracking.normal, weight: .regular)
+    static let heading = SomewhereTextStyle(size: SomewhereTextSize.heading, leading: SomewhereLeading.heading, tracking: SomewhereTracking.normal, weight: .semibold)
+    static let base = SomewhereTextStyle(size: SomewhereTextSize.base, leading: SomewhereLeading.base, tracking: SomewhereTracking.normal, weight: .regular)
     /// Interface text: controls, rows, labels.
-    static let sm = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.sm, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
-    static let key = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.key, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
-    static let xs = SomewhereTextStyle(family: .sans, size: SomewhereTextSize.xs, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+    static let sm = SomewhereTextStyle(size: SomewhereTextSize.sm, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+    static let key = SomewhereTextStyle(size: SomewhereTextSize.key, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
+    static let xs = SomewhereTextStyle(size: SomewhereTextSize.xs, leading: SomewhereLeading.sm, tracking: SomewhereTracking.normal, weight: .regular)
 }
 
 extension NSFont {

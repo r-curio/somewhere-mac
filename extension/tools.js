@@ -10,8 +10,8 @@
 
   const STYLE = `
     :host { all: initial !important; position: fixed !important; inset: 0 !important; z-index: 2147483647 !important; }
-    * { box-sizing: border-box; margin: 0; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
-    button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px Inter, system-ui, sans-serif; color: #161616; }
+    * { box-sizing: border-box; margin: 0; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
+    button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; background: #fff; }
     .button:hover { background: #f5f0e6; }

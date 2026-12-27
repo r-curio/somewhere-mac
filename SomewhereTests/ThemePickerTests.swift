@@ -5,19 +5,19 @@ struct ThemePickerTests {
     @Test func arrowsMoveAlongTheRowAndStopAtTheEnds() {
         func move(_ theme: SomewhereTheme, _ key: LibraryKey) -> SomewhereTheme? { ThemePicker.theme(from: theme, toward: key, columns: 5) }
         #expect(move(.midnight, .right) == .denim)
-        #expect(move(.sakura, .left) == .sumi)
+        #expect(move(.blush, .left) == .graphite)
         #expect(move(.midnight, .left) == nil)
-        #expect(move(.sakura, .right) == nil)
+        #expect(move(.blush, .right) == nil)
         // One row, so these are left for scrolling.
-        #expect(move(.aizome, .up) == nil && move(.aizome, .down) == nil)
+        #expect(move(.lagoon, .up) == nil && move(.lagoon, .down) == nil)
     }
 
     @Test func arrowsMoveBetweenRowsInASmallWindow() {
         func move(_ theme: SomewhereTheme, _ key: LibraryKey) -> SomewhereTheme? { ThemePicker.theme(from: theme, toward: key, columns: 3) }
-        #expect(move(.midnight, .down) == .sumi)
-        #expect(move(.sakura, .up) == .denim)
-        #expect(move(.aizome, .right) == .sumi)
-        #expect(move(.aizome, .down) == nil)
+        #expect(move(.midnight, .down) == .graphite)
+        #expect(move(.blush, .up) == .denim)
+        #expect(move(.lagoon, .right) == .graphite)
+        #expect(move(.lagoon, .down) == nil)
     }
 
     @Test func namesWrapBeforeTheyStopFitting() {
