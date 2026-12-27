@@ -14,9 +14,9 @@
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; background: #fff; }
-    .button:hover { background: #f5f0e6; }
+    .button:hover { background: #f3f5f8; }
     .button[disabled] { opacity: 0.4; cursor: default; }
-    .primary { border-color: #12233c; background: #12233c; color: #f5f0e6; }
+    .primary { border-color: #12233c; background: #12233c; color: #ffffff; }
     .primary:hover { background: #12233c; opacity: 0.9; }
     .icon { width: 28px; padding: 0; }
     .strong { font-weight: 500; }
@@ -28,8 +28,8 @@
 
     .area { position: absolute; inset: 0; cursor: crosshair; background: rgb(18 35 60 / 0.25); }
     .area.drawing { background: none; }
-    .area .hint { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #12233c; color: #f5f0e6; pointer-events: none; }
-    .area .box { position: absolute; display: none; border: 1px solid #f5f0e6; box-shadow: 0 0 0 100vmax rgb(18 35 60 / 0.25); }
+    .area .hint { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #12233c; color: #ffffff; pointer-events: none; }
+    .area .box { position: absolute; display: none; border: 1px solid #ffffff; box-shadow: 0 0 0 100vmax rgb(18 35 60 / 0.25); }
     .area.drawing .box { display: block; }
     .area.drawing .hint { display: none; }
 
@@ -38,7 +38,7 @@
       box-shadow: 0 12px 32px rgb(18 35 60 / 0.18), 0 1px 3px rgb(18 35 60 / 0.12); color-scheme: light; overflow: hidden; }
     .sheet header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid #e6e6e6; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 8px; padding: 16px; overflow-y: auto; }
-    .tile { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #f5f0e6; }
+    .tile { position: relative; display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: #f3f5f8; }
     .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .tile::after { content: ""; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(18 35 60 / 0.1); }
     .tile.on::after { box-shadow: inset 0 0 0 3px #12233c; }
@@ -193,7 +193,7 @@
         image.alt = "";
         image.loading = "lazy";
         image.decoding = "async";
-        const tick = el("span", "tick", drawIcon("check", 20, "#f5f0e6"));
+        const tick = el("span", "tick", drawIcon("check", 20, "#ffffff"));
         const tile = button("", "tile", () => {
           if (chosen.has(url)) chosen.delete(url);
           else chosen.add(url);

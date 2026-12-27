@@ -139,10 +139,10 @@ private struct SimilarKindChip: View {
             HStack(spacing: SomewhereSpacing.s1 + 1) {
                 Text(kind.title)
                     .somewhereText(SomewhereTextStyle.key.weight(.medium))
-                    .foregroundStyle(isOn ? SomewhereColor.surface : SomewhereColor.text)
+                    .foregroundStyle(isOn ? SomewhereColor.onDark : SomewhereColor.text)
                 Text(count, format: .number)
                     .somewhereText(.xs)
-                    .foregroundStyle(isOn ? SomewhereColor.surface.opacity(SomewhereOpacity.muted) : SomewhereColor.textMuted)
+                    .foregroundStyle(isOn ? SomewhereColor.onDark.opacity(SomewhereOpacity.muted) : SomewhereColor.textMuted)
             }
             .padding(.horizontal, SomewhereSpacing.s3)
             .frame(height: SomewhereControlSize.small.height)

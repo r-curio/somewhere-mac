@@ -34,7 +34,7 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// Text on the window.
-    var onWindow: ColorToken { token("on-window", isDark ? 0xF5F0E6 : 0x3A1523) }
+    var onWindow: ColorToken { token("on-window", isDark ? 0xFFFFFF : 0x3A1523) }
 
     /// Counts, headings and quiet actions on the window.
     var onWindowMuted: ColorToken {
@@ -48,7 +48,7 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// Icons on the window.
-    var onWindowIcon: ColorToken { token("on-window-icon", isDark ? 0xF5F0E6 : 0x5B2138) }
+    var onWindowIcon: ColorToken { token("on-window-icon", isDark ? 0xFFFFFF : 0x5B2138) }
 
     /// Behind the current place in the sidebar.
     var selected: ColorToken { token("selected", 0xFFFFFF, isDark ? 0.12 : 0.5) }

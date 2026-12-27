@@ -7,8 +7,8 @@ struct DesignTokensTests {
     /// The palette must match the Paper file "Nen · Midnight".
     @Test(arguments: [
         (SomewherePalette.bg, 0xFFFFFF),
-        (SomewherePalette.surface, 0xF5F0E6),
-        (SomewherePalette.sheet, 0xFCFBF7),
+        (SomewherePalette.surface, 0xF3F5F8),
+        (SomewherePalette.sheet, 0xFFFFFF),
         (SomewherePalette.border, 0xE6E6E6),
         (SomewherePalette.borderStrong, 0xDADADA),
         (SomewherePalette.text, 0x161616),
