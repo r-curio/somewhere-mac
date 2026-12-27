@@ -1,91 +1,118 @@
 import SwiftUI
 
-/// What can be done with the selected items. In the Inbox and the Trash it is there for a single
-/// item too, with the key for each thing to do.
+/// What can be done with several selected items. A single one has the info sheet, its menu and the keys.
 struct SelectionBar: View {
     let model: LibraryModel
 
-    @State private var isTagging = false
+    /// What the bar says. It stays as it was while the bar fades out, when nothing is selected any more.
+    @State private var shown: Shown
+    @State private var panel: Panel?
+
+    private struct Shown {
+        let ids: Set<UUID>
+        let isInTrash: Bool
+
+        @MainActor init(_ model: LibraryModel) {
+            ids = model.selection
+            isInTrash = model.section == .trash
+        }
+    }
+
+    private enum Panel {
+        case tags, newSpace
+    }
+
+    init(model: LibraryModel) {
+        self.model = model
+        _shown = State(initialValue: Shown(model))
+    }
 
     var body: some View {
         VStack(spacing: SomewhereSpacing.s2) {
-            if isTagging { SelectionTags(model: model) }
-            // In a small window the buttons are down to their icons.
-            ViewThatFits(in: .horizontal) {
-                bar
-                bar.environment(\.showsBarTitles, false)
+            // Above the bar rather than in a popover, which hands the keyboard to the search field as it opens.
+            switch panel {
+            case .tags: SelectionTags(model: model)
+            case .newSpace: SelectionNewSpace(model: model) { panel = nil }
+            case nil: EmptyView()
             }
-        }
-        .onChange(of: model.selection) { isTagging = false }
-    }
-
-    private var bar: some View {
-        let ids = model.selection
-        let isSorting = model.section == .inbox
-        return HStack(spacing: SomewhereSpacing.s1) {
-            if ids.count > 1 {
-                Text("\(ids.count) selected")
+            GrowingBar(actions: actions) {
+                Text("\(shown.ids.count) selected")
                     .somewhereText(SomewhereTextStyle.sm.weight(.medium))
                     .monospacedDigit()
-                    .padding(.horizontal, SomewhereSpacing.s4)
+                    .foregroundStyle(SomewhereColor.text)
             }
-            if model.section == .trash {
-                BarButton(String(localized: "Put back"), icon: .back2Line) { model.putBack(ids) }
-                BarButton(String(localized: "Delete"), icon: .delete2Line, key: "⌫") { model.confirmDelete(ids) }
-            } else {
-                organising(ids, isSorting: isSorting)
-            }
-            Button { model.clearSelection() } label: {
-                SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
-                    .frame(width: SomewhereControlSize.regular.height, height: SomewhereControlSize.regular.height)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Clear selection")
         }
-        .foregroundStyle(SomewhereColor.onDark)
-        .padding(SomewhereSpacing.s2)
-        .background(cardShape.fill(SomewhereColor.brand))
-        .fixedSize()
-    }
-
-    @ViewBuilder private func organising(_ ids: Set<UUID>, isSorting: Bool) -> some View {
-        if isSorting, let suggestion {
-            BarButton(suggestion, icon: .checkLine, key: "A") { model.sort(ids, .accept) }
-        }
-        Menu {
-            SpaceChoices(model: model, ids: ids)
-        } label: {
-            BarLabel(title: String(localized: "Move"), icon: .folderLine)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(BarButtonStyle())
-        .fixedSize()
-        .accessibilityLabel("Move")
-        .help("Move")
-        .disabled(model.spaces.isEmpty)
-        BarButton(String(localized: "Tag"), icon: .hashtagLine) { isTagging.toggle() }
-        BarButton(
-            String(localized: "Favorite"), icon: model.areFavorites(ids) ? .starFill : .starLine, key: "F",
-            hint: model.areFavorites(ids) ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites")
-        ) { model.toggleFavorites(ids) }
-        if isSorting {
-            BarButton(String(localized: "Keep"), icon: .gridLine, key: "K") { model.sort(ids, .keep) }
-            BarButton(String(localized: "Move to Trash"), icon: .delete2Line, key: "⌫") { model.deleteSelection() }
-        } else {
-            BarButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.deleteSelection() }
+        .onChange(of: model.selection) { _, selection in
+            panel = nil
+            if selection.count > 1 { shown = Shown(model) }
         }
     }
 
-    /// The suggested Space's name, or a general name when the items' suggestions differ.
-    private var suggestion: String? {
-        let names = Set(model.selection.compactMap { model.suggestedSpace(for: $0)?.name })
-        return names.count > 1 ? String(localized: "Suggested") : names.first
+    // MARK: - Actions
+
+    /// Each acts on what is selected at that moment, so a click while the bar leaves does nothing.
+    private var actions: [BarAction] {
+        let clear = BarAction(String(localized: "Clear"), hint: String(localized: "Clear selection"), icon: .closeLine, isQuiet: true) { _ in
+            model.clearSelection()
+        }
+        if shown.isInTrash {
+            return [
+                BarAction(String(localized: "Put back"), icon: .back2Line) { _ in model.putBack(model.selection) },
+                BarAction(String(localized: "Delete"), icon: .delete2Line) { _ in model.deleteSelection() },
+                clear,
+            ]
+        }
+        let areFavorites = model.areFavorites(shown.ids)
+        return [
+            BarAction(String(localized: "Space"), hint: String(localized: "Add to a Space"), icon: .folderLine, perform: chooseSpace),
+            BarAction(String(localized: "Tag"), icon: .hashtagLine) { _ in panel = panel == .tags ? nil : .tags },
+            BarAction(
+                String(localized: "Favorite"),
+                hint: areFavorites ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
+                icon: areFavorites ? .starFill : .starLine
+            ) { _ in model.toggleFavorites(model.selection) },
+            BarAction(String(localized: "Trash"), hint: String(localized: "Move to Trash"), icon: .delete2Line) { _ in model.deleteSelection() },
+            clear,
+        ]
+    }
+
+    private func chooseSpace(from anchor: NSView?) {
+        guard panel != .newSpace else { return panel = nil }
+        // With no Spaces to choose from, straight to making the first.
+        guard !model.spaces.isEmpty, let anchor else { return panel = .newSpace }
+        panel = nil
+        let menu = SelectionSpaceMenu.make(for: model.selection, in: model) { panel = .newSpace }
+        // Above the bar, which sits at the bottom of the window. Waits until the menu has closed.
+        let gap = SelectionBarMetrics.padding + SomewhereSpacing.s2
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.maxY + gap + menu.size.height), in: anchor)
     }
 }
 
-/// Above the bar rather than in a popover, which hands the keyboard to the search field as it opens.
+/// The Spaces the selected items can go in, with a new one first.
+@MainActor
+enum SelectionSpaceMenu {
+    static func make(for ids: Set<UUID>, in model: LibraryModel, newSpace: @escaping @MainActor @Sendable () -> Void) -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(ActionMenuItem(String(localized: "New Space"), handler: newSpace))
+        guard !model.spaces.isEmpty else { return menu }
+        menu.addItem(.separator())
+        let items = model.items.filter { ids.contains($0.id) }
+        for space in model.spaces {
+            let members = items.count { $0.spaceIDs.contains(space.id) }
+            let hasAll = members == items.count
+            let choice = ActionMenuItem(space.name) {
+                if hasAll { model.remove(ids, fromSpace: space.id) } else { model.moveSelected(ids, toSpace: space.id) }
+            }
+            choice.state = hasAll ? .on : members > 0 ? .mixed : .off
+            choice.indentationLevel = space.parentID == nil ? 0 : 1
+            menu.addItem(choice)
+        }
+        return menu
+    }
+}
+
+// MARK: - Panels
+
 /// Every tag on the selected items. Adding or removing one does it to them all.
 private struct SelectionTags: View {
     let model: LibraryModel
@@ -100,71 +127,52 @@ private struct SelectionTags: View {
             startsFocused: true
         )
         .frame(width: LibraryMetrics.tagPanelWidth, alignment: .leading)
-        .padding(SomewhereSpacing.s3)
-        .background(cardShape.fill(SomewhereColor.bg))
-        .overlay(cardShape.strokeBorder(SomewhereColor.border, lineWidth: SomewhereStroke.hairline))
+        .modifier(SelectionPanel())
     }
 }
 
-private extension EnvironmentValues {
-    @Entry var showsBarTitles = true
-}
+/// Names a new Space, which gets the selected items. Return makes it and Escape drops it.
+private struct SelectionNewSpace: View {
+    let model: LibraryModel
+    let close: () -> Void
 
-private struct BarLabel: View {
-    let title: String
-    let icon: SomewhereIconName
-    var key: String?
+    @State private var name = ""
+    @FocusState private var isFocused: Bool
 
-    @Environment(\.showsBarTitles) private var showsTitle
+    private var isBlank: Bool { name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         HStack(spacing: SomewhereSpacing.s2) {
-            SomewhereIcon(icon).accessibilityHidden(true)
-            if showsTitle { Text(title) }
-            if showsTitle, let key {
-                Text(key)
-                    .opacity(SomewhereOpacity.muted)
-                    .accessibilityHidden(true)
-            }
+            TextField(text: $name, prompt: Text("Space name").foregroundStyle(SomewhereColor.textMuted)) { Text("Space name") }
+                .textFieldStyle(.plain)
+                .focused($isFocused)
+                .somewhereFieldChrome(size: .regular, isFocused: isFocused)
+                .onSubmit(create)
+                .onExitCommand(perform: close)
+            Button("Create", action: create)
+                .buttonStyle(SomewhereButtonStyle(prominence: .primary))
+                .disabled(isBlank)
+        }
+        .frame(width: SelectionBarMetrics.newSpaceWidth)
+        .modifier(SelectionPanel())
+        .onAppear {
+            // A turn later, when the field is in the window.
+            DispatchQueue.main.async { isFocused = true }
         }
     }
-}
 
-private struct BarButton: View {
-    let title: String
-    let icon: SomewhereIconName
-    let key: String?
-    let hint: String
-    let action: () -> Void
-
-    init(_ title: String, icon: SomewhereIconName, key: String? = nil, hint: String? = nil, action: @escaping () -> Void) {
-        self.title = title
-        self.icon = icon
-        self.key = key
-        self.hint = hint ?? title
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) { BarLabel(title: title, icon: icon, key: key) }
-            .buttonStyle(BarButtonStyle())
-            .accessibilityLabel(hint)
-            .help(hint)
+    private func create() {
+        guard !isBlank else { return }
+        model.createSpace(named: name, adding: model.selection)
+        close()
     }
 }
 
-private struct BarButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)
-        configuration.label
-            .somewhereText(SomewhereTextStyle.sm.weight(.medium))
-            .foregroundStyle(SomewhereColor.onDark)
-            .padding(.horizontal, SomewhereSpacing.s3)
-            .frame(height: SomewhereControlSize.regular.height)
-            .background(shape.fill(SomewhereColor.onDark.opacity(SomewhereOpacity.wash)))
-            .contentShape(shape)
-            .opacity(isEnabled && !configuration.isPressed ? SomewhereOpacity.full : SomewhereOpacity.muted)
+private struct SelectionPanel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(SomewhereSpacing.s3)
+            .background(cardShape.fill(SomewhereColor.bg))
+            .overlay(cardShape.strokeBorder(SomewhereColor.border, lineWidth: SomewhereStroke.hairline))
     }
 }

@@ -69,10 +69,14 @@ struct LibraryView: View {
                     .padding(.trailing, (isSidebarHidden ? SidebarFold.folded : .open).width - fold.dockedWidth)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
-                        if model.selection.count > 1 || ([.inbox, .trash].contains(model.section) && !model.selection.isEmpty) {
-                            SelectionBar(model: model)
-                                .padding(.bottom, SomewhereSpacing.s6)
+                        ZStack(alignment: .bottom) {
+                            if model.selection.count > 1 {
+                                SelectionBar(model: model)
+                                    .padding(.bottom, SomewhereSpacing.s5)
+                                    .transition(.selectionBar(reduceMotion: reduceMotion))
+                            }
                         }
+                        .animation(reduceMotion ? nil : SelectionBarMetrics.arrive, value: model.selection.count > 1)
                     }
             }
             .overlay(alignment: .topLeading) {
