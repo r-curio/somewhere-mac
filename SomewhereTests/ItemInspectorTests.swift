@@ -43,6 +43,33 @@ struct SimilarSavesTests {
     }
 }
 
+struct InspectorInfoTests {
+    @Test @MainActor func aPictureKeepsItsShapeInsideTheSpaceAtTheTop() {
+        let tall = CardSizing.inspectorPreviewWidth(of: .picture(aspectRatio: 0.75))
+        #expect(tall == 150)
+        #expect(CardSizing.pictureHeight(aspectRatio: 0.75, width: tall) <= LibraryMetrics.inspectorPictureHeight)
+        #expect(CardSizing.inspectorPreviewWidth(of: .picture(aspectRatio: 2)) == LibraryMetrics.inspectorContentWidth, "A wide one stops at the sides")
+        #expect(CardSizing.inspectorPreviewWidth(of: .note("Words")) == LibraryMetrics.inspectorContentWidth)
+    }
+
+    @Test func copyTakesTheLinkTheFileOrTheWords() {
+        let page = URL(string: "https://example.com/a")!
+        let file = URL(filePath: "/tmp/original.png")
+        #expect(ItemCopy(Item(type: .link, source: ItemSource(url: page)), original: file) == .text(page.absoluteString))
+        #expect(ItemCopy(Item(type: .image, source: ItemSource(url: page)), original: file) == .file(file))
+        var quote = Item(type: .quote, title: "The page")
+        quote.text = "The words"
+        #expect(ItemCopy(quote, original: nil) == .text("The words"))
+        #expect(ItemCopy(Item(type: .image), original: nil) == nil)
+    }
+
+    @Test func onlyWebPagesCanBeOpened() {
+        #expect(ItemDetailText.page(Item(type: .link, source: ItemSource(url: URL(string: "HTTPS://example.com")))) != nil)
+        #expect(ItemDetailText.page(Item(type: .pdf, source: ItemSource(url: URL(string: "file:///etc/hosts")))) == nil)
+        #expect(ItemDetailText.page(Item(type: .image)) == nil)
+    }
+}
+
 @MainActor
 struct ItemInspectorModelTests {
     private func makeModel(_ items: [Item]) async -> LibraryModel {
