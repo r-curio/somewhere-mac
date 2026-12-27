@@ -16,6 +16,8 @@ struct SelectionMarks: ViewModifier {
                         .strokeBorder(SomewhereColor.brand, lineWidth: SomewhereStroke.ring)
                         .padding(-SomewhereSpacing.s1)
                         .allowsHitTesting(false)
+                        // Quick, as the arrow keys move it from card to card.
+                        .transition(.opacity.animation(.somewherePress))
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -28,6 +30,7 @@ struct SelectionMarks: ViewModifier {
                         .padding(isOnText ? -SomewhereSpacing.s2 : SomewhereSpacing.s3)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                        .transition(.somewhereSwap)
                 }
             }
             .accessibilityAddTraits(isSelected ? .isSelected : [])

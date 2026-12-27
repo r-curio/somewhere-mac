@@ -8,6 +8,8 @@ import SwiftUI
 final class LibraryDropState {
     /// The row under the drag, if any: Unsorted or a Space.
     var targetedRow: LibrarySection?
+    /// The drag is over the rest of the window, and would be saved in the place that is open.
+    var isOverPlace = false
 
     /// Each visible row's frame in the window's content, top-left origin. Not observed:
     /// rows report it as they lay out, and nothing redraws because of it.
@@ -16,6 +18,11 @@ final class LibraryDropState {
     @ObservationIgnored var rowsViewport = CGRect.infinite
     /// Opens the folded sidebar for a drag too, to reach the Spaces inside others.
     let peek = SidebarPeek()
+
+    func leave() {
+        targetedRow = nil
+        isOverPlace = false
+    }
 
     func row(at point: CGPoint) -> LibrarySection? {
         guard rowsViewport.contains(point) else { return nil }
@@ -74,23 +81,23 @@ final class LibraryDropView: NSView {
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
         dropState.peek.drag(to: nil)
-        dropState.targetedRow = nil
+        dropState.leave()
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
         dropState.peek.drag(to: nil)
-        dropState.targetedRow = nil
+        dropState.leave()
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let canRead = !model.settings.isOpen && PasteboardReader.canRead(sender.draggingPasteboard)
-        if !canRead { dropState.targetedRow = nil }
+        if !canRead { dropState.leave() }
         return canRead
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let row = row(under: sender)
-        dropState.targetedRow = nil
+        dropState.leave()
         DropImporter.importContents(of: sender.draggingPasteboard, to: model.importTarget(row: row, store: store), acceptsPromises: true)
         return true
     }
@@ -98,13 +105,14 @@ final class LibraryDropView: NSView {
     private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
         // Nothing is saved while Settings covers the library, where you couldn't see it land.
         guard !model.settings.isOpen, PasteboardReader.canRead(sender.draggingPasteboard) else {
-            dropState.targetedRow = nil
+            dropState.leave()
             return []
         }
         let row = row(under: sender)
         if dropState.targetedRow != row {
             dropState.targetedRow = row
         }
+        if dropState.isOverPlace != (row == nil) { dropState.isOverPlace = row == nil }
         return .copy
     }
 

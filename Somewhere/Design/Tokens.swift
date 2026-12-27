@@ -130,6 +130,8 @@ enum SomewhereStroke {
 enum SomewhereOpacity {
     static let full: Double = 1
     static let muted: Double = 0.6
+    /// A solid fill under the pointer, as on the save card in Chrome.
+    static let hovered: Double = 0.9
     /// A setting that isn't built yet, or waits on another one.
     static let unavailable: Double = 0.42
     /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
@@ -145,11 +147,38 @@ enum SomewhereIconSize {
 }
 
 enum SomewhereMotion {
+    /// A control answering the pointer: its fill, and the give when it is pressed.
+    static let press = 0.1
     static let quick = 0.15
     /// The sidebar folding to icons and back.
     static let fold = 0.25
     /// The folded sidebar opening over the grid for a look.
     static let peek = 0.2
+    /// Something coming in, such as an opened save. It goes a little faster than it comes.
+    static let arrive = 0.24
+    static let leave = 0.16
+    /// A place, a page or a save shown where another one was.
+    static let fade = 0.2
+    /// Things making room for each other.
+    static let move = 0.32
+    /// How long "Copied" stays in the place of "Copy".
+    static let confirmation = 1.6
+    /// Work that can end at once still shows that it was done for this long.
+    static let shortestWait = 0.5
+
+    /// How far a button gives when it is pressed. An icon is smaller, so it gives more.
+    static let pressedScale: CGFloat = 0.97
+    static let pressedIconScale: CGFloat = 0.9
+    /// Things grow from almost their own size, never from nothing.
+    static let arrivalScale: CGFloat = 0.96
+    /// A chevron pointing down once what it holds is showing.
+    static let chevronTurn: Double = 90
+    /// One icon giving way to another in the same spot.
+    static let swapScale: CGFloat = 0.6
+    static let swapBlur: CGFloat = 2
+    /// Side to side and back, as macOS does for a wrong password, only smaller.
+    static let shake: [CGFloat] = [-5, 4, -3, 2, 0]
+    static let shakeStep = 0.06
 }
 
 enum SomewhereSliderSize {

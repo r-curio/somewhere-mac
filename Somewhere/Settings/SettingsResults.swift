@@ -56,10 +56,10 @@ private struct ResultRow: View {
             .padding(.vertical, SomewhereSpacing.s3)
             .padding(.horizontal, SettingsMetrics.rowPadding)
             .frame(minHeight: SettingsMetrics.rowHeight)
-            .background(isHighlighted || isHovered ? SomewhereColor.surface : .clear)
+            .background((isHighlighted || isHovered ? SomewhereColor.surface : .clear).animation(.somewherePress, value: isHighlighted || isHovered))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
         .settingsRowDivider()
         .onHover { isHovered = $0 }
         .id(setting.id)

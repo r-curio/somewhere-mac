@@ -19,9 +19,9 @@ struct SomewhereSwitch: View {
                 .frame(width: SomewhereSwitchSize.knob, height: SomewhereSwitchSize.knob)
                 .padding(SomewhereSpacing.s1 / 2)
                 .frame(width: SomewhereSwitchSize.track.width, height: SomewhereSwitchSize.track.height, alignment: isOn ? .trailing : .leading)
-                .background(Capsule().fill(isOn ? theme.fill.color : SomewhereColor.borderStrong))
+                .animatesLayout(.somewhereQuick, with: isOn)
+                .background(Capsule().fill(isOn ? theme.fill.color : SomewhereColor.borderStrong).animation(.somewhereQuick, value: isOn))
                 .contentShape(Capsule())
-                .animation(.easeOut(duration: SomewhereMotion.quick), value: isOn)
         }
         .buttonStyle(SwitchButtonStyle())
         // Read out as the switch it looks like, with its state.

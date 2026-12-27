@@ -78,7 +78,7 @@ struct WelcomeView: View {
             Button { AppActions.shared.perform(shortcut.action) } label: {
                 SomewhereKeyCaps(keys: keys, size: .large)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewherePress)
             .accessibilityLabel(shortcut.setting.title)
             .accessibilityValue(keys.joined(separator: " "))
         }
@@ -88,7 +88,12 @@ struct WelcomeView: View {
         HStack(spacing: SomewhereSpacing.s2) {
             if step == .examples {
                 button("Start empty") { model.welcome.finish() }
-                Button("Add examples") { Task { await model.addExamples() } }
+                Button { Task { await model.addExamples() } } label: {
+                    SomewhereSwappingLabel(
+                        title: String(localized: "Add examples"), other: String(localized: "Adding"),
+                        showsOther: model.welcome.isAddingExamples
+                    )
+                }
                     .buttonStyle(.somewhere(.primary))
                     .keyboardShortcut(.defaultAction)
             } else {

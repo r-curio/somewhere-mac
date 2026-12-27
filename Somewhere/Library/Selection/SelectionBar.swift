@@ -28,17 +28,21 @@ struct SelectionBar: View {
     }
 
     var body: some View {
-        VStack(spacing: SomewhereSpacing.s2) {
+        ZStack(alignment: .bottom) {
+            // As large as the grid whatever is open, or a panel would drop onto the bar before it leaves.
+            Color.clear.allowsHitTesting(false).accessibilityHidden(true)
             // Above the bar rather than in a popover, which hands the keyboard to the search field as it opens.
             switch panel {
-            case .tags: SelectionTags(model: model)
-            case .newSpace: SelectionNewSpace(model: model) { panel = nil }
+            case .tags: SelectionTags(model: model).transition(.somewhereRise(from: .bottom))
+            case .newSpace: SelectionNewSpace(model: model) { panel = nil }.transition(.somewhereRise(from: .bottom))
             case nil: EmptyView()
             }
             GrowingBar(actions: actions) {
                 Text("\(shown.ids.count) selected")
                     .somewhereText(SomewhereTextStyle.sm.weight(.medium))
                     .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(shown.ids.count)))
+                    .animatesLayout(.somewhereQuick, with: shown.ids.count)
                     .foregroundStyle(SomewhereColor.text)
             }
         }
@@ -102,6 +106,7 @@ enum SelectionSpaceMenu {
             let hasAll = members == items.count
             let choice = ActionMenuItem(space.name) {
                 if hasAll { model.remove(ids, fromSpace: space.id) } else { model.moveSelected(ids, toSpace: space.id) }
+                model.cardNotes.show(isIn: !hasAll, space: space.name, on: ids)
             }
             choice.state = hasAll ? .on : members > 0 ? .mixed : .off
             choice.indentationLevel = space.parentID == nil ? 0 : 1
@@ -163,16 +168,22 @@ private struct SelectionNewSpace: View {
 
     private func create() {
         guard !isBlank else { return }
-        model.createSpace(named: name, adding: model.selection)
+        let ids = model.selection
+        model.createSpace(named: name, adding: ids)
+        model.cardNotes.show(isIn: true, space: name.trimmingCharacters(in: .whitespacesAndNewlines), on: ids)
         close()
     }
 }
 
+/// White, and just above the bar.
 private struct SelectionPanel: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(SomewhereSpacing.s3)
-            .background(cardShape.fill(SomewhereColor.bg))
+            .background(SomewhereColor.bg)
+            // The suggested tags are there at once, and wait for the panel to have grown.
+            .clipShape(cardShape)
             .overlay(cardShape.strokeBorder(SomewhereColor.border, lineWidth: SomewhereStroke.hairline))
+            .padding(.bottom, SelectionBarMetrics.height + SomewhereSpacing.s2)
     }
 }

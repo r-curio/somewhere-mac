@@ -46,6 +46,7 @@ struct CreditsSettings: View {
                 }
             }
         }
+        .animatesLayout(with: opened)
     }
 }
 
@@ -63,17 +64,18 @@ private struct CreditRow: View {
                     SettingWords(title: credit.name, summary: credit.summary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     SettingNote(credit.licence)
-                    SomewhereIcon(isOpen ? .downLine : .rightLine)
+                    SomewhereIcon(.rightLine)
                         .foregroundStyle(SomewhereColor.textMuted)
+                        .rotationEffect(isOpen ? .degrees(SomewhereMotion.chevronTurn) : .zero)
                         .accessibilityHidden(true)
                 }
                 .padding(.vertical, SomewhereSpacing.s3)
                 .padding(.horizontal, SettingsMetrics.rowPadding)
                 .frame(minHeight: SettingsMetrics.rowHeight)
-                .background(isHovered ? SomewhereColor.surface : .clear)
+                .background((isHovered ? SomewhereColor.surface : .clear).animation(.somewherePress, value: isHovered))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewherePress)
             .onHover { isHovered = $0 }
             .accessibilityValue(isOpen ? Text("Licence shown") : Text("Licence hidden"))
             if isOpen, let text = credit.text {
@@ -86,6 +88,7 @@ private struct CreditRow: View {
                     .padding(SomewhereSpacing.s4)
                     .background(SomewhereColor.surface, in: RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous))
                     .padding([.horizontal, .bottom], SettingsMetrics.rowPadding)
+                    .transition(.somewhereRise(from: .top))
             }
         }
         .settingsRowDivider()

@@ -16,3 +16,22 @@ struct SomewhereIcon: View {
             .frame(width: size, height: size)
     }
 }
+
+/// An icon that becomes another one where it is, such as a star filling or a tick after copying.
+struct SomewhereSwappingIcon: View {
+    let name: SomewhereIconName
+    var size: CGFloat = SomewhereIconSize.regular
+
+    init(_ name: SomewhereIconName, size: CGFloat = SomewhereIconSize.regular) {
+        self.name = name
+        self.size = size
+    }
+
+    var body: some View {
+        ZStack {
+            SomewhereIcon(name, size: size)
+                .id(name)
+                .transition(.somewhereSwap)
+        }
+    }
+}

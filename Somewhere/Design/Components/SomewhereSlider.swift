@@ -26,6 +26,9 @@ struct SomewhereSlider: View {
                 .frame(width: SomewhereSliderSize.thumb, height: SomewhereSliderSize.thumb)
                 .offset(x: offset)
         }
+        // The keys move it in steps. Under the pointer it keeps up.
+        .animatesLayout(isDragging ? nil : .somewhereQuick, with: value)
+        .animation(.somewhereQuick, value: isEnabled)
         .frame(width: SomewhereSliderSize.width, height: SomewhereControlSize.regular.height)
         .contentShape(Rectangle())
         .background(WindowDragBlocker())

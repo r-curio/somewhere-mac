@@ -97,8 +97,10 @@ struct ActiveFilters: View {
                         SomewhereSwatch(colour: Color(hexString: model.query.colour) ?? SomewhereColor.surface, size: SomewhereIconSize.small)
                     }
                 }
+                .transition(.somewhereGrow())
             }
         }
+        .animatesLayout(with: LibraryQuery.Filter.allCases.filter(model.query.has))
     }
 }
 

@@ -147,6 +147,8 @@ Keep these ideas in the backlog without assigning them to a release.
 
 Follow the [design rules](../design/design-rules.md) for typography, spacing, themes, controls and motion. Keep saved content prominent, keep vermilion for Wisp’s bookmark and let [Wisp](../design/logo/README.md) acknowledge successful saves.
 
+Every action answers where it happened, and nothing jumps when the layout changes. "Copy" becomes "Copied" on the button itself, and cards slide to make room. [Motion and feedback](../design/design-rules.md#motion-and-feedback) says which answer and which animation to use, and what stays instant.
+
 ## Planned pricing
 
 - **Desktop** — $39 once for one licence covering Mac and Windows when available. Includes two years of updates. The purchased version keeps working afterward. The proposed renewal is $19 for two more years, with a $79 lifetime desktop option.
@@ -161,6 +163,7 @@ Work through the complete Mac experience before starting the port. Use the [Mac 
 - [ ] **Capture** — save from Chrome, shortcuts, paste and drag and drop. Check successful, duplicate, failed and partial saves, including what remains available offline.
 - [ ] **Browse** — check empty, populated and large libraries, grid and detail views, previews, playback and keyboard navigation. Check themes, focus and Reduce Motion.
 - [ ] **Organise and find** — move items from Unsorted into nested Spaces, edit tags and notes, filter and search, then trash and restore items. Check counts and selection after each change.
+- [ ] **Motion and feedback** — press every button and menu item and see that it answers where it is. Open, close, fold, filter and delete, and see that nothing jumps. Repeat with Reduce Motion on, with VoiceOver and in a library of thousands of saves.
 - [ ] **Keep data safe** — reopen the library after changes, read older sidecars and rebuild the index. Confirm originals, sources, notes and Space memberships survive.
 - [ ] **Handle missing capabilities** — try denied capture permissions, unavailable AI, missing download tools and a disconnected network. Keep local browsing and editing usable.
 
@@ -170,7 +173,7 @@ Start only once the Mac workflows above are settled. Record the Mac commit or re
 
 | Reproduce from Mac | Adapt for Windows |
 |---|---|
-| Gallery layout, card states, labels, themes, icons and Wisp motion | WinUI 3 controls, window behaviour, display scaling and accessibility |
+| Gallery layout, card states, labels, themes, icons, Wisp motion, [motion and feedback](../design/design-rules.md#motion-and-feedback) | WinUI 3 controls, window behaviour, display scaling and accessibility |
 | Capture actions, save feedback and duplicate handling | Shortcuts, system tray, clipboard, screenshots, notifications and permissions |
 | [Chrome extension](../extension/) and [browser messages](../Somewhere/Browser/BrowserSession.swift) | Native messaging host registration and executable |
 | [Library files](../docs/library-format.md), search behaviour, Space counts and Trash rules | Storage paths, local index, media playback and Recycle Bin integration |

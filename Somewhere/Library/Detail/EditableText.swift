@@ -12,6 +12,8 @@ struct EditableText: View {
     @State private var text: String
     /// The words the field started from. Only a difference from this is an edit.
     @State private var original: String
+    /// The words were just kept. Shown, since nothing else says that leaving the field saves them.
+    @State private var kept = Confirmation()
     @FocusState private var isFocused: Bool
 
     init(text: String, prompt: LocalizedStringKey, style: SomewhereTextStyle, isBoxed: Bool = false, save: @escaping (String) -> Void) {
@@ -25,13 +27,26 @@ struct EditableText: View {
     }
 
     var body: some View {
-        if isBoxed {
-            field
-                .frame(maxWidth: .infinity, minHeight: LibraryMetrics.inspectorNoteHeight - SomewhereSpacing.s3 * 2, alignment: .topLeading)
-                .noteBox()
-                .onTapGesture { isFocused = true }
-        } else {
-            field
+        Group {
+            if isBoxed {
+                field
+                    .frame(maxWidth: .infinity, minHeight: LibraryMetrics.inspectorNoteHeight - SomewhereSpacing.s3 * 2, alignment: .topLeading)
+                    .noteBox()
+                    .onTapGesture { isFocused = true }
+            } else {
+                field
+            }
+        }
+        // In the margin, so it never covers a word.
+        .overlay(alignment: .topTrailing) {
+            if kept.isShown {
+                SomewhereIcon(.checkLine, size: SomewhereIconSize.small)
+                    .foregroundStyle(SomewhereColor.brand)
+                    .frame(height: isBoxed ? SomewhereSpacing.s5 : style.leading)
+                    .offset(x: SomewhereIconSize.small + SomewhereSpacing.s1)
+                    .accessibilityHidden(true)
+                    .transition(.somewhereSwap)
+            }
         }
     }
 
@@ -55,7 +70,7 @@ struct EditableText: View {
                 original = saved
             }
             // Closing the view or moving on doesn't always take focus away first.
-            .onDisappear(perform: commit)
+            .onDisappear { commit() }
     }
 
     private func commit() {
@@ -64,6 +79,7 @@ struct EditableText: View {
         original = edited
         text = edited
         save(edited)
+        kept.show(saying: String(localized: "Saved"))
     }
 }
 

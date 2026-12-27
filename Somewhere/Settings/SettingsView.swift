@@ -14,12 +14,15 @@ struct SettingsView: View {
                 .frame(width: LibraryMetrics.sidebarWidth)
             VStack(spacing: .zero) {
                 SettingsToolbar(navigation: navigation)
-                if navigation.isSearching {
-                    SettingsResults(navigation: navigation)
-                } else {
-                    // A page opens at its top.
-                    page.id(navigation.page)
+                Group {
+                    if navigation.isSearching {
+                        SettingsResults(navigation: navigation).transition(.identity)
+                    } else {
+                        // A page opens at its top.
+                        page.id(navigation.page).transition(.identity)
+                    }
                 }
+                .fadesIn(with: navigation.isSearching ? nil : navigation.page)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(SomewhereColor.sheet)

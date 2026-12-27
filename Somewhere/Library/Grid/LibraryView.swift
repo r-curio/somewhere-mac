@@ -64,7 +64,7 @@ struct LibraryView: View {
                         + (LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding) * fold.sheetActions
                 )
                 LibraryProblemBar(model: model)
-                LibraryContent(model: model, isSidebarFolded: isSidebarHidden)
+                LibraryContent(model: model, isSidebarFolded: isSidebarHidden, isInspecting: isInspecting)
                     // As wide as it will be when the fold ends, so the cards find their places once.
                     .padding(.trailing, (isSidebarHidden ? SidebarFold.folded : .open).width - fold.dockedWidth)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -79,6 +79,8 @@ struct LibraryView: View {
                         .animation(reduceMotion ? nil : SelectionBarMetrics.arrive, value: model.selection.count > 1)
                     }
             }
+            // The bars above the grid push it down, and give the room back.
+            .animatesLayout(with: [model.query.hasFilters, model.hasProblem])
             .overlay(alignment: .topLeading) {
                 if fold.sheetActions > 0 {
                     FoldedSidebarActions { setSidebarHidden(false) }
@@ -93,6 +95,8 @@ struct LibraryView: View {
                 }
             }
             .background(SomewhereColor.sheet)
+            // Inside the edge, since the ring is as dark as the window around it.
+            .overlay { if dropState.isOverPlace { DropRing(cornerRadius: SomewhereRadius.md).padding(SomewhereSpacing.s1) } }
             .clipShape(SheetShape(covered: fold.covered))
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
@@ -100,8 +104,11 @@ struct LibraryView: View {
             if let item = model.inspectedItem, model.section != .tags {
                 ItemInspector(model: model, item: item)
                     .environment(\.colorScheme, .light)
+                    .transition(reduceMotion ? .somewhereFade : .move(edge: .trailing))
             }
         }
+        // The sheet makes room for the inspector while it comes in.
+        .animatesLayout(with: isInspecting)
         .padding(LibraryMetrics.sheetInset)
         // Into the title bar, level with the window buttons.
         .ignoresSafeArea(edges: .top)
@@ -111,12 +118,24 @@ struct LibraryView: View {
         .accessibilityHidden(model.openItem != nil || model.settings.isOpen || model.welcome.isOpen)
         // Over the window rather than in place of the grid, so the grid keeps its scroll position.
         .overlay {
-            if let item = model.openItem {
-                ItemDetailView(model: model, item: item)
-                    .environment(\.colorScheme, .light)
-                    .ignoresSafeArea()
-                    .disabled(model.settings.isOpen)
-                    .accessibilityHidden(model.settings.isOpen)
+            ZStack {
+                if let item = model.openItem {
+                    SomewhereColor.text.opacity(LibraryMetrics.scrimOpacity)
+                        .ignoresSafeArea()
+                        .onTapGesture { model.closeItem() }
+                        .accessibilityHidden(true)
+                        .transition(.somewhereFade)
+                    ItemDetailView(model: model, item: item)
+                        .environment(\.colorScheme, .light)
+                        .ignoresSafeArea()
+                        .disabled(model.settings.isOpen)
+                        .accessibilityHidden(model.settings.isOpen)
+                        .compositingGroup()
+                        // Out of the card that was clicked, and back into it.
+                        .transition(.somewhereGrow(from: model.openedFrom))
+                        // Stays in front while both leave, or the scrim greys the sheet on its way out.
+                        .zIndex(1)
+                }
             }
         }
         .overlay {
@@ -124,13 +143,17 @@ struct LibraryView: View {
                 WelcomeView(model: model, step: step)
                     .disabled(model.settings.isOpen)
                     .accessibilityHidden(model.settings.isOpen)
+                    .compositingGroup()
+                    .transition(.somewhereFade)
             }
         }
         // Also over it, so the library is as you left it when Settings closes.
         .overlay {
-            if model.settings.isOpen { SettingsView(navigation: model.settings) }
+            if model.settings.isOpen { SettingsView(navigation: model.settings).compositingGroup().transition(.somewhereFade) }
         }
         .environment(\.somewhereTheme, themes.theme)
+        // A new theme washes over the window.
+        .animation(.easeInOut(duration: SomewhereMotion.fold), value: themes.theme)
         .alert(
             model.pendingTrash.count == 1
                 ? Text("Move this save to the Trash?") : Text("Move \(model.pendingTrash.count) saves to the Trash?"),
@@ -154,6 +177,8 @@ struct LibraryView: View {
 }
 
 private extension LibraryView {
+    var isInspecting: Bool { model.inspectedItem != nil && model.section != .tags }
+
     func setSidebarHidden(_ isHidden: Bool) {
         // Keeps a Space name that is being typed.
         guard isHidden != isSidebarHidden else { return }
@@ -182,13 +207,28 @@ private extension LibraryView {
     }
 }
 
+extension LibraryView {
+    /// The same as a share of the window, for something that opens out of what was clicked.
+    static var pointerPlace: UnitPoint {
+        guard let pointer, let size = NSApp.keyWindow?.contentView?.bounds.size, size.width > 0, size.height > 0 else { return .center }
+        return UnitPoint(x: pointer.x / size.width, y: pointer.y / size.height)
+    }
+}
+
 // MARK: - Content
 
 private struct LibraryContent: View {
     let model: LibraryModel
     let isSidebarFolded: Bool
+    let isInspecting: Bool
 
     var body: some View {
+        // One is gone as soon as the next is there, so only ever one grid says where its cards are.
+        content.transition(.identity)
+            .fadesIn(with: Shown(model))
+    }
+
+    @ViewBuilder private var content: some View {
         let items = model.visibleItems
         if !model.hasLoaded, model.couldNotLoad {
             LibraryUnreadableView(model: model)
@@ -214,7 +254,7 @@ private struct LibraryContent: View {
                             if model.showsList {
                                 SearchResults(model: model, items: items)
                             } else {
-                                MasonryGrid(model: model, items: items, layout: layout, isSidebarFolded: isSidebarFolded, windowHeight: proxy.size.height, top: gridTop)
+                                MasonryGrid(model: model, items: items, layout: layout, isSidebarFolded: isSidebarFolded, isInspecting: isInspecting, windowHeight: proxy.size.height, top: gridTop)
                             }
                         }
                         .padding(LibraryMetrics.contentPadding)
@@ -233,12 +273,13 @@ private struct LibraryContent: View {
                         DispatchQueue.main.async { go(to: id, in: scroll, anchor: .center) }
                     }
                     .onChange(of: layout) {
-                        if let held = model.heldCard { scroll.scrollTo(MasonryGrid.target, anchor: held.anchor) }
+                        if let held = model.heldCard { scroll.scrollTo(MasonryGrid.heldTarget, anchor: held.anchor) }
                     }
                 }
                 .onChange(of: width, initial: true) { model.gridWidth = width }
                 // A fresh scroll position for each place in the sidebar and each search.
-                .id(ScrollPlace(section: model.section, query: model.query, order: model.view.order, layout: model.view.layout))
+                .id(ScrollPlace(model))
+                .transition(.identity)
             }
         }
     }
@@ -255,34 +296,61 @@ private struct LibraryContent: View {
 
     private struct ScrollPlace: Hashable {
         let section: LibrarySection
-        let query: LibraryQuery
+        var query: LibraryQuery
         let order: LibraryViewOptions.Order
         let layout: LibraryViewOptions.Layout
+
+        @MainActor init(_ model: LibraryModel) {
+            section = model.section
+            query = model.query
+            order = model.view.order
+            layout = model.view.layout
+        }
+    }
+
+    /// What fades in as one when it changes. Not for each letter typed in search, which would make it flicker,
+    /// and only once there are results to show.
+    private struct Shown: Equatable {
+        var place: ScrollPlace
+        let hasResults: Bool
+        let isEmpty: Bool
+        let hasLoaded: Bool
+
+        @MainActor init(_ model: LibraryModel) {
+            place = ScrollPlace(model)
+            place.query.text = ""
+            hasResults = model.showsResultList
+            isEmpty = model.visibleItems.isEmpty
+            hasLoaded = model.hasLoaded
+        }
     }
 }
 
 /// Columns of cards. Every card's place is worked out up front, so the grid can go straight to
 /// any of them, and only the ones near the visible area are built, however large the library is.
 private struct MasonryGrid: View {
-    /// What to scroll to: an empty view behind the held card or the one the keyboard is on, which may not be built.
+    /// What to scroll to: empty views behind the card the keyboard is on and the held one, which may not be built.
     static let target = "card to scroll to"
+    static let heldTarget = "card to keep in place"
 
     let model: LibraryModel
     let items: [Item]
     let layout: MasonryLayout
     let isSidebarFolded: Bool
+    let isInspecting: Bool
     let windowHeight: CGFloat
     let top: CGFloat
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The part of the grid with its cards built. `nil` until the grid is in the window.
     @State private var built: CGRect?
 
     var body: some View {
         let placement = model.placement(of: items, in: layout)
         // Scrolling happens a moment after it is asked for, so this stays on the card.
-        let target = (model.heldCard?.id ?? model.cursor).flatMap { id in items.firstIndex { $0.id == id } }
-        let near = nearby(target: target.map { placement.frames[$0] })
+        let targets = [model.cursor, model.heldCard?.id].map { card in
+            card.flatMap { id in items.firstIndex { $0.id == id } }.map { placement.frames[$0] }
+        }
+        let near = nearby(targets: targets.compactMap { $0 })
         let shown = items.indices.filter { index in near.contains { $0.intersects(placement.frames[index]) } }
         Placed(frames: shown.map { placement.frames[$0] }, height: placement.height) {
             // Keyed by item, so a new save only adds its own card.
@@ -291,15 +359,20 @@ private struct MasonryGrid: View {
                     // A card takes its new size at once and then moves as one piece.
                     .transaction { $0.animation = nil }
                     .geometryGroup()
+                    .transition(.somewhereGrow())
             }
         }
         .modifier(ScrollCushion(scrolled: model.heldScroll))
-        .animation(reduceMotion ? nil : .easeOut(duration: LibraryMetrics.resizeDuration), value: model.view.cardSize)
-        .animation(reduceMotion ? nil : .easeInOut(duration: SomewhereMotion.fold), value: isSidebarFolded)
+        .animatesLayout(.easeOut(duration: LibraryMetrics.resizeDuration), with: model.view.cardSize)
+        .animatesLayout(.easeInOut(duration: SomewhereMotion.fold), with: isSidebarFolded)
+        .animatesLayout(with: isInspecting)
+        // A save arriving, leaving or moving up: the others make room for it or close up.
+        .animatesLayout(with: items.map(\.id))
         // Outside the animation, so it is at once where the card will end up.
         .background {
-            Placed(frames: [target.map { placement.frames[$0] } ?? .zero], height: placement.height) {
+            Placed(frames: targets.map { $0 ?? .zero }, height: placement.height) {
                 Color.clear.accessibilityHidden(true).id(Self.target)
+                Color.clear.accessibilityHidden(true).id(Self.heldTarget)
             }
         }
         .onChange(of: placement, initial: true) {
@@ -317,14 +390,11 @@ private struct MasonryGrid: View {
         }
     }
 
-    /// What is in view and around it, and the same for a card about to be scrolled to.
-    private func nearby(target: CGRect?) -> [CGRect] {
+    /// What is in view and around it, and the same for the cards that may be scrolled to.
+    private func nearby(targets: [CGRect]) -> [CGRect] {
         let width = CGFloat.greatestFiniteMagnitude
-        var near = [built ?? CardFrames.built(around: CGRect(x: 0, y: 0, width: width, height: windowHeight))]
-        if let target {
-            near.append(CGRect(x: 0, y: target.midY - windowHeight, width: width, height: windowHeight * 2))
-        }
-        return near
+        return [built ?? CardFrames.built(around: CGRect(x: 0, y: 0, width: width, height: windowHeight))]
+            + targets.map { CGRect(x: 0, y: $0.midY - windowHeight, width: width, height: windowHeight * 2) }
     }
 }
 
@@ -374,6 +444,7 @@ private struct GridCard: View {
                 showsCheck: model.selection.count > 1,
                 isOnText: model.picture(for: item) == nil
             ))
+            .modifier(CardNoteMark(note: model.cardNotes.note(on: item.id)))
             .modifier(ItemClicks(model: model, id: item.id))
             .modifier(ItemMenu(model: model, item: item))
             .accessibilityAddTraits(.isButton)
@@ -399,7 +470,7 @@ struct ItemClicks: ViewModifier {
             let kind = LibraryModel.ClickKind(event?.modifierFlags ?? [])
             endTextEditing()
             // Counted here: a separate double-click gesture would hold up every single click.
-            if event?.clickCount == 2, kind == .plain { model.open(id) } else { model.select(id, kind) }
+            if event?.clickCount == 2, kind == .plain { model.open(id, from: LibraryView.pointerPlace) } else { model.select(id, kind) }
         }
     }
 }

@@ -29,6 +29,7 @@ struct SettingRow<Control: View>: View {
             .padding(.vertical, SomewhereSpacing.s3)
             .padding(.horizontal, SettingsMetrics.rowPadding)
             .frame(minHeight: SettingsMetrics.rowHeight)
+            .animatesLayout(with: summary)
             .settingsRowDivider()
             .id(setting.id)
     }
@@ -52,6 +53,7 @@ struct SettingRow<Control: View>: View {
                 }
                 control
             }
+            .transition(.somewhereFade)
         } else {
             HStack(spacing: SomewhereSpacing.s4) {
                 words.frame(maxWidth: .infinity, alignment: .leading)
@@ -66,6 +68,7 @@ struct SettingRow<Control: View>: View {
             .accessibilityLabel("\(setting.title), unavailable, \(setting.summary)")
             .accessibilityAddTraits(.isStaticText)
             .disabled(true)
+            .transition(.somewhereFade)
         }
     }
 
@@ -73,7 +76,7 @@ struct SettingRow<Control: View>: View {
 
     @ViewBuilder private var fixButton: some View {
         if let fix {
-            Button(fix.title, action: fix.action).buttonStyle(.somewhere())
+            Button(fix.title, action: fix.action).buttonStyle(.somewhere()).transition(.somewhereFade)
         }
     }
 }

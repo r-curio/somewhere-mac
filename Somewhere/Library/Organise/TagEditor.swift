@@ -14,13 +14,15 @@ struct TagEditor: View {
 
     @State private var text = ""
     @State private var highlighted: Int?
+    @State private var showsSuggestions = false
     @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if isSection {
             InspectorSection(title: "Tags") {
                 Button { isFocused = true } label: { InspectorAddIcon() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.somewhereIconPress)
                     .accessibilityLabel("Add tag")
                     .help("Add tag")
             } content: {
@@ -38,10 +40,12 @@ struct TagEditor: View {
             FlowLayout(spacing: SomewhereChipSize.spacing) {
                 ForEach(tags, id: \.self) { tag in
                     SomewhereTagChip(tag) { remove(tag) }
+                        .transition(.somewhereGrow())
                 }
                 field
             }
-            if isInUse, !suggestions.isEmpty {
+            .animatesLayout(with: tags)
+            if showsSuggestions {
                 VStack(spacing: .zero) {
                     ForEach(Array(suggestions.enumerated()), id: \.element) { index, tag in
                         Button {
@@ -52,10 +56,16 @@ struct TagEditor: View {
                                 size: .small, isOnSheet: true
                             )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.somewherePress)
                     }
                 }
+                .transition(.somewhereRise(from: .top))
             }
+        }
+        // From here rather than with the values, so what is below the editor moves too.
+        .onChange(of: isInUse && !suggestions.isEmpty, initial: true) { _, shows in
+            guard shows != showsSuggestions else { return }
+            withAnimation(reduceMotion ? nil : .somewhereMove) { showsSuggestions = shows }
         }
     }
 

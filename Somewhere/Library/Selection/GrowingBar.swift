@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SelectionBarMetrics {
     static let padding = SomewhereSpacing.s1
+    static let height = SomewhereControlSize.regular.height + padding * 2
     /// How much of the grid shows through, under the blur.
     static let fill = 0.9
     /// The brand colour behind the button under the pointer.
@@ -15,18 +16,15 @@ enum SelectionBarMetrics {
     static let newSpaceWidth = SomewhereSpacing.s9 * 4
 
     // Motion.
-    static let grow = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.32)
+    static let grow = Animation.timingCurve(0.22, 1, 0.36, 1, duration: SomewhereMotion.move)
     /// The name waits until there is room for it, and is gone before the room is.
-    static let nameIn = Animation.easeOut(duration: 0.2).delay(0.06)
-    static let nameOut = Animation.easeOut(duration: 0.1)
+    static let nameIn = Animation.easeOut(duration: SomewhereMotion.fade).delay(0.06)
+    static let nameOut = Animation.easeOut(duration: SomewhereMotion.press)
     static let nameShift: CGFloat = 4
-    static let pressedScale: CGFloat = 0.9
-    static let swap = Animation.spring(duration: 0.3, bounce: 0.4)
-    static let swapScale: CGFloat = 0.6
     /// Slipping off the edge for a moment doesn't close it.
     static let closeDelay = Duration.milliseconds(90)
-    static let arrive = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)
-    static let leave = Animation.easeOut(duration: 0.16)
+    static let arrive = Animation.timingCurve(0.22, 1, 0.36, 1, duration: SomewhereMotion.arrive)
+    static let leave = Animation.easeOut(duration: SomewhereMotion.leave)
     static let rise: CGFloat = 10
     static let arrivalScale: CGFloat = 0.98
 
@@ -199,14 +197,9 @@ private struct GrowingButton: View {
     }
 
     private var icon: some View {
-        ZStack {
-            SomewhereIcon(action.icon, size: action.isQuiet ? SomewhereIconSize.menuArrow : SomewhereIconSize.regular)
-                .id(action.icon)
-                .transition(.scale(scale: SelectionBarMetrics.swapScale).combined(with: .opacity))
-        }
-        .animation(reduceMotion ? nil : SelectionBarMetrics.swap, value: action.icon)
-        .modifier(PressedIcon())
-        .accessibilityHidden(true)
+        SomewhereSwappingIcon(action.icon, size: action.isQuiet ? SomewhereIconSize.menuArrow : SomewhereIconSize.regular)
+            .modifier(PressedIcon())
+            .accessibilityHidden(true)
     }
 }
 
@@ -227,9 +220,9 @@ private struct PressedIcon: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(isPressed && !reduceMotion ? SelectionBarMetrics.pressedScale : 1)
+            .scaleEffect(isPressed && !reduceMotion ? SomewhereMotion.pressedIconScale : 1)
             .opacity(isPressed ? SomewhereOpacity.muted : SomewhereOpacity.full)
-            .animation(.easeOut(duration: SomewhereMotion.quick), value: isPressed)
+            .animation(.somewherePress, value: isPressed)
     }
 }
 
@@ -263,7 +256,7 @@ extension AnyTransition {
         guard !reduceMotion else { return .identity }
         let away = AnyTransition.opacity
             .combined(with: .offset(y: SelectionBarMetrics.rise))
-            .combined(with: .scale(scale: SelectionBarMetrics.arrivalScale))
+            .combined(with: .scale(scale: SelectionBarMetrics.arrivalScale, anchor: .bottom))
         return .asymmetric(insertion: away.animation(SelectionBarMetrics.arrive), removal: away.animation(SelectionBarMetrics.leave))
     }
 }

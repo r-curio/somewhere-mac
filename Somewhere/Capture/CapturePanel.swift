@@ -48,7 +48,11 @@ final class CapturePanel {
         let editor = CaptureEditor(draft: draft)
         editor.textView.onSave = { [weak self] in self?.save() }
         editor.textView.onCancel = { [weak self] in self?.dismiss() }
-        editor.textView.onPaste = { [weak self] in self?.take($0, isDrop: false) ?? false }
+        editor.textView.onPaste = { [weak self] in
+            if self?.take($0, isDrop: false) == true { return true }
+            draft.refusals += 1
+            return false
+        }
 
         let content = CaptureDropView(rootView: CapturePanelView(
             draft: draft, editor: editor,
@@ -56,6 +60,7 @@ final class CapturePanel {
             cancel: { [weak self] in self?.dismiss() }
         ).somewherePanel())
         content.onDrop = { [weak self] in self?.take($0, isDrop: true) ?? false }
+        content.onTarget = { draft.isDropTarget = $0 }
 
         let panel = CapturePanels.floatingPanel(view: content, canBecomeKey: true) { [weak self] in self?.dismiss() }
         self.draft = draft
@@ -157,6 +162,11 @@ final class CaptureDraft {
         didSet { if editorHeight != oldValue { onResize() } }
     }
 
+    /// Something that can be saved is being dragged over the panel.
+    var isDropTarget = false
+    /// Goes up with each paste there was nothing to save in.
+    var refusals = 0
+
     @ObservationIgnored var onResize: () -> Void = {}
     /// Puts words where the caret is.
     @ObservationIgnored var insert: (String) -> Void = { _ in }
@@ -204,6 +214,7 @@ private struct CapturePanelView: View {
             HStack(spacing: SomewhereSpacing.s2) {
                 if let source = draft.source, let name = source.name {
                     CaptureSourceChip(name: name, bundleID: source.bundleID) { draft.removeSource() }
+                        .transition(.somewhereGrow(from: .leading))
                 }
                 Spacer(minLength: SomewhereSpacing.s4)
                 Button("esc", action: cancel)
@@ -225,7 +236,22 @@ private struct CapturePanelView: View {
             .padding(.horizontal, SomewhereSpacing.s5)
             .padding(.bottom, SomewhereSpacing.s4)
         }
+        .shakes(with: draft.refusals)
         .frame(width: CaptureMetrics.width)
+        .overlay { if draft.isDropTarget { DropRing(cornerRadius: SomewhereRadius.md) } }
+    }
+}
+
+/// Around what a drag would be dropped in.
+struct DropRing: View {
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .strokeBorder(SomewhereColor.brand, lineWidth: SomewhereStroke.ring)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.somewhereFade)
     }
 }
 
@@ -252,7 +278,7 @@ private struct CaptureSourceChip: View {
                     .foregroundStyle(SomewhereColor.textMuted)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewhereIconPress)
             .accessibilityLabel("Remove \(name)")
         }
         .padding(.horizontal, SomewhereSpacing.s2)
@@ -397,6 +423,8 @@ private final class CaptureTextView: NSTextView {
 /// Holds the panel's content and takes drops anywhere on it.
 private final class CaptureDropView: NSView {
     var onDrop: (NSPasteboard) -> Bool = { _ in false }
+    /// Told when a drag that can be saved comes over the panel, and when it has gone.
+    var onTarget: (Bool) -> Void = { _ in }
 
     init(rootView: some View) {
         super.init(frame: .zero)
@@ -418,12 +446,17 @@ private final class CaptureDropView: NSView {
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        PasteboardReader.canRead(sender.draggingPasteboard) ? .copy : []
+        let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
+        onTarget(canRead)
+        return canRead ? .copy : []
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        draggingEntered(sender)
+        PasteboardReader.canRead(sender.draggingPasteboard) ? .copy : []
     }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { onTarget(false) }
+    override func draggingEnded(_ sender: NSDraggingInfo) { onTarget(false) }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         onDrop(sender.draggingPasteboard)

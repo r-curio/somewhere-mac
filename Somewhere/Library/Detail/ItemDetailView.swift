@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// One item opened over the library: the item itself on the left, what is known about it on the right.
+/// Moving to another changes what is on the sheet, which stays where it is.
 struct ItemDetailView: View {
     let model: LibraryModel
     let item: Item
@@ -9,10 +10,6 @@ struct ItemDetailView: View {
         GeometryReader { proxy in
             let sheetWidth = proxy.size.width - LibraryMetrics.detailInset.width * 2
             ZStack {
-                SomewhereColor.text.opacity(LibraryMetrics.scrimOpacity)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.closeItem() }
-                    .accessibilityHidden(true)
                 HStack(spacing: .zero) {
                     ItemStage(model: model, item: item)
                         .padding(SomewhereSpacing.s6)
@@ -21,6 +18,10 @@ struct ItemDetailView: View {
                     ItemPanel(model: model, item: item)
                         .frame(width: min(LibraryMetrics.detailPanelWidth, sheetWidth * LibraryMetrics.detailPanelShare))
                 }
+                // New item, new view: nothing half-typed or still loading carries over.
+                .id(item.id)
+                .transition(.identity)
+                .fadesIn(with: item.id)
                 .background(SomewhereColor.bg)
                 .clipShape(cardShape)
                 // Stops clicks on the sheet from reaching the scrim and closing it.
@@ -36,8 +37,6 @@ struct ItemDetailView: View {
                 .padding(.horizontal, SomewhereSpacing.s4)
             }
         }
-        // New item, new view: nothing half-typed or still loading carries over.
-        .id(item.id)
         .accessibilityAddTraits(.isModal)
     }
 
@@ -52,8 +51,9 @@ struct ItemDetailView: View {
                     .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(SomewhereColor.bg))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewhereIconPress)
             .accessibilityLabel(label)
+            .transition(.somewhereFade)
         }
     }
 }

@@ -8,6 +8,7 @@ struct SpaceIconPicker: View {
     let chooseColour: (SpaceColour?) -> Void
 
     @State private var search = ""
+    @State private var hovered: SomewhereIconName?
 
     var body: some View {
         let icons = SpaceIcon.matching(search)
@@ -48,10 +49,10 @@ struct SpaceIconPicker: View {
             Circle().fill(SomewhereTheme.pastel(colour).color)
                 .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
                 .frame(width: SomewhereControlSize.small.height, height: SomewhereControlSize.small.height)
-                .overlay { if isChosen { Circle().stroke(SomewhereColor.brand, lineWidth: SomewhereStroke.ring) } }
+                .overlay { if isChosen { Circle().stroke(SomewhereColor.brand, lineWidth: SomewhereStroke.ring).transition(.somewhereGrow()) } }
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewhereIconPress)
         .accessibilityLabel(colour.name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .help(colour.name)
@@ -59,14 +60,23 @@ struct SpaceIconPicker: View {
 
     private func iconButton(_ choice: SpaceIcon) -> some View {
         let isChosen = space.shownIcon == choice.icon
+        let isHovered = hovered == choice.icon
         return Button { chooseIcon(choice) } label: {
             SomewhereIcon(choice.icon)
                 .foregroundStyle(isChosen ? space.shownColour.map { SomewhereTheme.pastel($0).color } ?? SomewhereColor.onDark : SomewhereColor.textMuted)
                 .frame(width: LibraryMetrics.iconCell, height: LibraryMetrics.iconCell)
-                .background { if isChosen { RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(SomewhereColor.brand) } }
+                .background {
+                    if isChosen {
+                        RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(SomewhereColor.brand)
+                            .transition(.somewhereGrow())
+                    } else if isHovered {
+                        RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(SomewhereColor.surface)
+                    }
+                }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewhereIconPress)
+        .onHover { hovered = $0 ? choice.icon : hovered == choice.icon ? nil : hovered }
         .accessibilityLabel(choice.name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .help(choice.name)

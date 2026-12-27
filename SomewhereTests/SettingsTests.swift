@@ -242,11 +242,11 @@ struct MCPSetupTests {
     }
 
     /// On a pasteboard of its own, so the tests leave the clipboard alone.
-    @Test func copyingReplacesWhatWasThere() {
+    @Test @MainActor func copyingReplacesWhatWasThere() {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("Old", forType: .string)
-        MCPSetting.copy(MCPSetting.prompt, to: pasteboard)
+        #expect(ItemPasteboard.copy(MCPSetting.prompt, to: pasteboard))
         #expect(pasteboard.string(forType: .string) == MCPSetting.prompt)
     }
 

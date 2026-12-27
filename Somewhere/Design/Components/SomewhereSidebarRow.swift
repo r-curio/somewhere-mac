@@ -50,7 +50,9 @@ struct SomewhereSidebarRow: View {
                     .foregroundStyle(titleColor)
                     .lineLimit(1)
                 if let isExpanded {
-                    SomewhereIcon(isExpanded ? .downLine : .rightLine, size: SomewhereIconSize.small)
+                    SomewhereIcon(.rightLine, size: SomewhereIconSize.small)
+                        .rotationEffect(isExpanded ? .degrees(SomewhereMotion.chevronTurn) : .zero)
+                        .animatesLayout(.somewhereQuick, with: isExpanded)
                         .foregroundStyle(muted)
                         .anchorPreference(key: SomewhereSidebarRowParts.self, value: .bounds) { [.chevron: $0] }
                 }
@@ -63,6 +65,8 @@ struct SomewhereSidebarRow: View {
                     .monospacedDigit()
                     .foregroundStyle(emphasizesCount ? primary : muted)
                     .fixedSize()
+                    .contentTransition(.numericText(value: Double(count)))
+                    .animatesLayout(with: count)
                     .opacity(fold.names)
             }
             if let keyHint {
@@ -73,12 +77,13 @@ struct SomewhereSidebarRow: View {
                     .modifier(KeyCap())
                     .opacity(fold.names)
                     .accessibilityHidden(true)
+                    .transition(.somewhereFade)
             }
         }
         .padding(.leading, SomewhereRowSpacing.leading + fold.iconShift)
         .padding(.trailing, SomewhereRowSpacing.trailing - fold.rowCut)
         .frame(height: height)
-        .background(shape.fill(background))
+        .background(shape.fill(background).animation(.somewherePress, value: background))
         .clipShape(shape)
         .contentShape(shape)
         .onHover { isHovered = $0 }

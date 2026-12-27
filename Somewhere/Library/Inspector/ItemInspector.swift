@@ -9,21 +9,30 @@ struct ItemInspector: View {
     var body: some View {
         VStack(spacing: .zero) {
             header
-            switch model.inspectorTab {
-            case .info:
-                InspectorInfo(model: model, item: item)
-            case .similar:
-                SimilarSavesView(model: model, item: item)
+            Group {
+                switch model.inspectorTab {
+                case .info:
+                    InspectorInfo(model: model, item: item)
+                case .similar:
+                    SimilarSavesView(model: model, item: item)
+                }
             }
+            // New save, new view: nothing half-typed or scrolled carries over.
+            .id(item.id)
+            .transition(.identity)
+            .fadesIn(with: Shown(item: item.id, tab: model.inspectorTab))
         }
-        // New save, new view: nothing half-typed or scrolled carries over.
-        .id(item.id)
         .frame(width: LibraryMetrics.inspectorWidth)
         .frame(maxHeight: .infinity)
         .background(SomewhereColor.bg)
         .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.lg, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Inspector")
+    }
+
+    private struct Shown: Equatable {
+        let item: UUID
+        let tab: InspectorTab
     }
 
     private var header: some View {
@@ -62,11 +71,12 @@ private struct InspectorTabs: View {
                         .somewhereText(SomewhereTextStyle.heading.weight(isOn ? .semibold : .medium))
                         .foregroundStyle(isOn ? SomewhereColor.brand : SomewhereColor.textMuted)
                         .fixedSize()
+                        .animation(.somewhereQuick, value: isOn)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
@@ -105,6 +115,7 @@ private struct SimilarSavesView: View {
                     SimilarColumns(model: model, items: shown)
                 }
             }
+            .animatesLayout(with: model.similarKinds)
             .padding(.horizontal, SomewhereSpacing.s5)
             .padding(.top, SomewhereSpacing.s3)
             .padding(.bottom, SomewhereSpacing.s5)
@@ -120,6 +131,8 @@ private struct SimilarKindChip: View {
     let isOn: Bool
     let toggle: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: SomewhereSpacing.s1 + 1) {
@@ -132,10 +145,13 @@ private struct SimilarKindChip: View {
             }
             .padding(.horizontal, SomewhereSpacing.s3)
             .frame(height: SomewhereControlSize.small.height)
-            .background(Capsule().fill(isOn ? SomewhereColor.brand : .clear))
+            .background(Capsule().fill(isOn ? SomewhereColor.brand : isHovered ? SomewhereColor.surface : .clear))
             .contentShape(Capsule())
+            .animation(.somewhereQuick, value: isOn)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
+        .answersPointer(isHovered: isHovered)
+        .onHover { isHovered = $0 }
         .accessibilityLabel(Text("\(kind.title), \(count)"))
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
@@ -160,6 +176,7 @@ private struct SimilarColumns: View {
                             .help(item.title)
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { model.inspect(item.id) }
+                            .transition(.somewhereGrow())
                     }
                 }
                 .frame(width: width)

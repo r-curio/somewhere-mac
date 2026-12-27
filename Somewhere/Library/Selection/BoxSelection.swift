@@ -45,7 +45,12 @@ final class CardFrames {
     func cardToHold() -> Held? {
         guard visible.minY > top else { return nil }
         let inView = frames.filter { $0.value.intersects(visible) }
-        guard let (id, card) = inView.min(by: { abs($0.value.midY - visible.midY) < abs($1.value.midY - visible.midY) }) else { return nil }
+        return inView.min { abs($0.value.midY - visible.midY) < abs($1.value.midY - visible.midY) }.flatMap { hold($0.key) }
+    }
+
+    /// One card where it is now. `nil` if none of it is in view.
+    func hold(_ id: UUID) -> Held? {
+        guard let card = frames[id], card.intersects(visible) else { return nil }
         let room = visible.height - card.height
         let share = room == 0 ? 0.5 : (card.minY - visible.minY) / room
         return Held(id: id, anchor: UnitPoint(x: 0.5, y: min(max(share, 0), 1)))
@@ -91,6 +96,7 @@ struct BoxSelection: ViewModifier {
                         .frame(width: box.width, height: box.height)
                         .offset(x: box.minX, y: box.minY)
                         .allowsHitTesting(false)
+                        .transition(.somewhereFade)
                 }
             }
             .coordinateSpace(.named(CardFrames.space))

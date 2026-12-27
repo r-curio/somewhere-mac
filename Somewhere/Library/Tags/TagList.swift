@@ -24,10 +24,12 @@ struct TagList: View {
                                     isDropTarget: model.highlightedTag == tag.name, isOnSheet: true
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.somewherePress)
+                            .transition(.somewhereGrow())
                             .accessibilityAddTraits(model.highlightedTag == tag.name ? .isSelected : [])
                         }
                     }
+                    .animatesLayout(with: model.tagCounts.map(\.name))
                     .padding(LibraryMetrics.contentPadding)
                 }
                 .onChange(of: model.highlightedTag) {

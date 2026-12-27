@@ -11,19 +11,28 @@ struct ShortcutControl: View {
         // Read again after each change.
         let _ = recorder.changes
         let keys = KeyboardShortcuts.getShortcut(for: shortcut.name)?.keys ?? []
-        if recorder.recording == shortcut {
-            recording(canClear: !keys.isEmpty)
-        } else if keys.isEmpty {
-            Button("Add shortcut", action: start)
-                .buttonStyle(.somewhere())
-                .accessibilityLabel("Add shortcut for \(shortcut.setting.title)")
-        } else {
-            Button(action: start) { SomewhereKeyCaps(keys: keys) }
-                .buttonStyle(.plain)
-                .help("Change shortcut")
-                .accessibilityLabel(shortcut.setting.title)
-                .accessibilityValue(keys.joined(separator: " "))
-                .accessibilityAction(named: Text("Clear shortcut")) { recorder.set(nil, for: shortcut) }
+        ZStack(alignment: .trailing) {
+            if recorder.recording == shortcut {
+                recording(canClear: !keys.isEmpty)
+                    // Keys that can't be a shortcut, such as a letter on its own.
+                    .shakes(with: recorder.refusals)
+                    .transition(.somewhereGrow(from: .trailing))
+            } else if keys.isEmpty {
+                Button("Add shortcut", action: start)
+                    .buttonStyle(.somewhere())
+                    .accessibilityLabel("Add shortcut for \(shortcut.setting.title)")
+                    .transition(.somewhereGrow(from: .trailing))
+            } else {
+                Button(action: start) { SomewhereKeyCaps(keys: keys) }
+                    .buttonStyle(.somewherePress)
+                    .help("Change shortcut")
+                    .accessibilityLabel(shortcut.setting.title)
+                    .accessibilityValue(keys.joined(separator: " "))
+                    .accessibilityAction(named: Text("Clear shortcut")) { recorder.set(nil, for: shortcut) }
+                    // Other keys come in as new ones, so a change shows.
+                    .id(keys)
+                    .transition(.somewhereGrow(from: .trailing))
+            }
         }
     }
 
@@ -39,7 +48,7 @@ struct ShortcutControl: View {
                         .foregroundStyle(SomewhereColor.textMuted)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewhereIconPress)
                 .accessibilityLabel("Clear shortcut")
                 .help("Clear shortcut")
             }

@@ -72,12 +72,14 @@ private struct PictureCard: View {
                         .frame(width: width, height: height)
                         .clipped()
                         .allowsHitTesting(false)
+                        .transition(.opacity.animation(.somewhereQuick))
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if let mark, !isPlaying {
                     StatusMark(icon: mark)
                         .padding(SomewhereSpacing.s3)
+                        .transition(.somewhereSwap)
                 }
             }
             .clipShape(cardShape)
@@ -447,6 +449,8 @@ struct CardImage: View {
                     Image(decorative: image, scale: displayScale)
                         .resizable()
                         .scaledToFill()
+                        // Only when it had to be read first. One still in memory is there from the start.
+                        .transition(.opacity.animation(.somewhereQuick))
                 }
             }
             .clipped()

@@ -78,6 +78,9 @@ private struct StagePicture: View {
                         .overlay(cardShape.strokeBorder(SomewhereColor.border, lineWidth: SomewhereStroke.hairline).blendMode(.multiply))
                         // Small pictures stay their own size, where they're sharp.
                         .frame(maxWidth: CGFloat(image.width) / displayScale, maxHeight: CGFloat(image.height) / displayScale)
+                        // From the thumbnail to the original, which can be larger.
+                        .animatesLayout(.somewhereQuick, with: image.width)
+                        .transition(.opacity.animation(.somewhereQuick))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -207,7 +210,9 @@ private struct StagePost: View {
                     }
                 }
                 .id(file)
+                .transition(.identity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .fadesIn(with: index)
                 if files.count > 1 {
                     HStack(spacing: SomewhereSpacing.s3) {
                         SomewhereIconButton(String(localized: "Previous"), icon: .leftLine) { index -= 1 }
@@ -216,6 +221,8 @@ private struct StagePost: View {
                             .somewhereText(.sm)
                             .foregroundStyle(SomewhereColor.textMuted)
                             .monospacedDigit()
+                            .contentTransition(.numericText(value: Double(index)))
+                            .animatesLayout(.somewhereQuick, with: index)
                         SomewhereIconButton(String(localized: "Next"), icon: .rightLine) { index += 1 }
                             .disabled(index == files.count - 1)
                     }

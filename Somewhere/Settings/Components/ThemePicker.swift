@@ -40,6 +40,7 @@ struct ThemePicker: View {
                             RoundedRectangle(cornerRadius: SomewhereRadius.sm + Self.ringReach, style: .continuous)
                                 .strokeBorder(theme.fill.color, lineWidth: SomewhereStroke.ring)
                                 .padding(-Self.ringReach)
+                                .transition(.somewhereGrow())
                         }
                     }
                 Text(theme.name)
@@ -50,7 +51,7 @@ struct ThemePicker: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.somewherePress)
         .overlay {
             if focused == theme, clicked != theme {
                 RoundedRectangle(cornerRadius: SomewhereRadius.sm + SomewhereSpacing.s2, style: .continuous)

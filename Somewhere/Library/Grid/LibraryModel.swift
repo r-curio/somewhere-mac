@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import Observation
 import os
+import SwiftUI
 
 /// A place in the sidebar.
 enum LibrarySection: Hashable, Sendable {
@@ -172,7 +173,10 @@ final class LibraryModel {
     /// The item the keyboard is on.
     var cursor: UUID?
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
-    var revealed: UUID?
+    var revealed: UUID? {
+        // The keyboard has gone on to another card, so the grid no longer stays with the one before.
+        didSet { if let revealed, heldCard?.id != revealed { heldCard = nil } }
+    }
     /// The item to scroll to once a new order or layout is on screen.
     @ObservationIgnored var revealedNext: UUID?
     var selection: Set<UUID> = [] {
@@ -185,7 +189,7 @@ final class LibraryModel {
     }
     /// The save shown in the inspector beside the grid: the one selected on its own, or a similar
     /// save picked from the inspector, which may be somewhere the grid doesn't show.
-    var inspectedID: UUID?
+    var inspectedID: UUID? { didSet { inspectorChanged(from: oldValue) } }
     var inspectorTab = InspectorTab.info
     /// The kinds of save the inspector's similar saves show. Kept from one save to the next.
     var similarKinds = Set(SimilarKind.allCases)
@@ -197,8 +201,11 @@ final class LibraryModel {
     @ObservationIgnored var gridWidth: CGFloat = 0
     /// Where the cards on screen are.
     @ObservationIgnored let cardFrames = CardFrames()
+    /// What a card says after something was done to it from a menu.
+    @ObservationIgnored let cardNotes = CardNotes()
     /// The card that stays put while the card size changes.
     var heldCard: CardFrames.Held?
+    @ObservationIgnored var lettingGo: Task<Void, Never>?
     /// How far the grid has been scrolled in all to keep that card in place.
     var heldScroll: CGFloat = 0
 
@@ -214,6 +221,8 @@ final class LibraryModel {
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
     @ObservationIgnored var openOrder: [UUID] = []
+    /// Where in the window it was opened, so it can grow out of the card and shrink back.
+    @ObservationIgnored var openedFrom = UnitPoint.center
     /// Items waiting for "Move to Trash?" to be answered.
     var pendingTrash: Set<UUID> = []
     /// Items in the Trash waiting for "Delete?" to be answered.
@@ -353,6 +362,9 @@ final class LibraryModel {
     var shownUnreadable: [UnreadableFile] {
         hiddenUnreadable.isSuperset(of: snapshot.unreadable) ? [] : snapshot.unreadable
     }
+
+    /// There is a bar over the grid, about saves left out or a library that can't be read any more.
+    var hasProblem: Bool { hasLoaded && couldNotLoad || !shownUnreadable.isEmpty }
 
     func hideUnreadable() { hiddenUnreadable.formUnion(snapshot.unreadable) }
 

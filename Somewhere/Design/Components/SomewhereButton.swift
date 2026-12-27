@@ -42,6 +42,7 @@ private struct SomewhereButtonBody: View {
             }
             .contentShape(shape)
             .opacity((isEnabled || !fadesWhenDisabled) && !configuration.isPressed ? SomewhereOpacity.full : SomewhereOpacity.muted)
+            .answersPointer(isPressed: configuration.isPressed, isHovered: isHovered)
             .onHover { isHovered = $0 }
     }
 
@@ -51,7 +52,7 @@ private struct SomewhereButtonBody: View {
 
     private var fill: Color {
         switch prominence {
-        case .primary: theme.fill.color
+        case .primary: theme.fill.color.opacity(isHovered && isEnabled ? SomewhereOpacity.hovered : SomewhereOpacity.full)
         case .secondary: isHovered && isEnabled ? SomewhereColor.surface : .clear
         }
     }

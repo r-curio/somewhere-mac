@@ -58,7 +58,8 @@ struct LibraryQuery: Hashable, Sendable {
     /// False for empty text and for text with nothing to look up, such as "&".
     var hasText: Bool { SearchQuery.match(for: text) != nil }
 
-    var isActive: Bool { hasText || Filter.allCases.contains(where: has) }
+    var isActive: Bool { hasText || hasFilters }
+    var hasFilters: Bool { Filter.allCases.contains(where: has) }
 
     /// The matching items. The closest colour comes first, else the best word match, else the
     /// order they came in. `ranked` is what the index found for `text`, best first; ids it has

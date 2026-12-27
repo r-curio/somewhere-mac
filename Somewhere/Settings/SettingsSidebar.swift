@@ -9,7 +9,7 @@ struct SettingsSidebar: View {
             Button { navigation.close() } label: {
                 SomewhereSidebarRow(title: String(localized: "Back"), leading: .icon(.leftLine), isQuiet: true)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.somewherePress)
             .accessibilityLabel("Back to library")
             .padding(.top, SomewhereSpacing.s3)
             .padding(.bottom, SomewhereSpacing.s4 + SomewhereSpacing.s1)
@@ -17,7 +17,7 @@ struct SettingsSidebar: View {
                 Button { navigation.show(page) } label: {
                     SomewhereSidebarRow(title: page.title, leading: .icon(page.icon), isSelected: page == navigation.page.sidebarPage)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.somewherePress)
             }
         }
         // Below the window buttons.
