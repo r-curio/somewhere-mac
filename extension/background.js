@@ -217,7 +217,7 @@ async function badge(tabId, state, title) {
   const [text, words] = BADGES[state] ?? BADGES.failed;
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: "#12233c" });
-    await chrome.action.setBadgeTextColor?.({ tabId, color: "#f5f0e6" });
+    await chrome.action.setBadgeTextColor?.({ tabId, color: "#ffffff" });
     await chrome.action.setBadgeText({ tabId, text });
     await chrome.action.setTitle({ tabId, title: title ?? words });
     setTimeout(() => {

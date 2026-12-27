@@ -32,10 +32,10 @@ extension NSColor {
 /// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
 enum SomewherePalette {
     static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
-    /// Warm paper: note cards, tag chips and hovered controls.
-    static let surface = ColorToken(name: "surface", value: 0xF5F0E6)
+    /// Cool light grey: note cards, tag chips and hovered controls.
+    static let surface = ColorToken(name: "surface", value: 0xF3F5F8)
     /// The sheet inside the window, which holds the content in every theme.
-    static let sheet = ColorToken(name: "sheet", value: 0xFCFBF7)
+    static let sheet = ColorToken(name: "sheet", value: 0xFFFFFF)
     static let border = ColorToken(name: "border", value: 0xE6E6E6)
     /// The hairline around grouped buttons and the search field on the sheet.
     static let ring = ColorToken(name: "ring", value: 0x12233C, opacity: 0.1)
@@ -54,7 +54,7 @@ enum SomewherePalette {
     static let accent = ColorToken(name: "accent", value: 0xD8402A)
     /// The slider's track, and its filled part while it is off.
     static let track = ColorToken(name: "track", value: 0xCDD3DC)
-    static let trackOff = ColorToken(name: "track-off", value: 0xE8E6E0)
+    static let trackOff = ColorToken(name: "track-off", value: 0xE4E7EC)
     /// Highlighter yellow behind the lines of a saved highlight. Only there, so a highlight reads as one.
     static let marker = ColorToken(name: "marker", value: 0xF8E7A4)
 

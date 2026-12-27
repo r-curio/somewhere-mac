@@ -55,8 +55,8 @@
     }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
-    .button:hover, .square:hover { background: #f5f0e6; }
-    .primary { border-color: #12233c; background: #12233c; color: #f5f0e6; }
+    .button:hover, .square:hover { background: #f3f5f8; }
+    .primary { border-color: #12233c; background: #12233c; color: #ffffff; }
     .primary:hover { background: #12233c; opacity: 0.9; }
     .square { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
@@ -66,14 +66,14 @@
     .field { display: flex; flex: 1; min-width: 0; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; }
     .field > svg { margin: 0 0 0 9px; }
     .field:focus-within, textarea:focus { border-color: #161616; }
-    .chip { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: #f5f0e6; }
+    .chip { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: #f3f5f8; }
     .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     input { all: unset; box-sizing: border-box; flex: 1; min-width: 80px; height: 28px; padding: 0 8px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     textarea { all: unset; box-sizing: border-box; display: block; width: 100%; height: 84px; padding: 7px 11px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere;
       border: 1px solid #dadada; border-radius: 6px; font: 400 14px/20px "Somewhere Sans", system-ui, sans-serif; color: #161616; }
     ::placeholder { color: #566377; }
     .suggestion { display: block; width: 100%; height: 32px; padding: 6px 12px; border-radius: 6px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .suggestion:hover, .suggestion.on { background: #f5f0e6; }
+    .suggestion:hover, .suggestion.on { background: #f3f5f8; }
     .end { display: flex; justify-content: flex-end; }
   `;
 
