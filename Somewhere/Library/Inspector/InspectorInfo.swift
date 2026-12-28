@@ -183,7 +183,10 @@ struct InspectorInfo: View {
         let done = copied.isShown ? SomewhereCopyButton.done : nil
         if let original, item.mayHaveWordsInPicture {
             SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
-                ItemCopies(model: model, item: item, original: original) { copied.show(saying: SomewhereCopyButton.done) }
+                ItemCopies(model: model, item: item, original: original) {
+                    // Reading a picture's words takes a moment, and another save may be shown by then.
+                    if model.inspectedID == item.id { copied.show(saying: SomewhereCopyButton.done) }
+                }
             }
         } else if let copy = ItemCopy(item, original: original) {
             SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
