@@ -16,11 +16,12 @@ struct ItemInspector: View {
                 case .info:
                     InspectorInfo(model: model, item: item, width: width - 41, panelHeight: panelHeight)
                 case .similar:
+                    // New save, new view: nothing scrolled carries over.
                     SimilarSavesView(model: model, item: item, contentWidth: width - 41)
+                        .id(item.id)
+                        .transition(.identity)
                 }
             }
-            // New save, new view: nothing half-typed or scrolled carries over.
-            .id(item.id)
             .transition(.identity)
             .fadesIn(with: Shown(item: item.id, tab: model.inspectorTab))
         }

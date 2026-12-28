@@ -435,6 +435,8 @@ final class LibraryModel {
         clearSelection()
         cursor = nil
         highlightedTag = nil
+        // Another place starts at its top, not at the card that was in view in the last one.
+        heldCard = nil
         if sectionBeforeSearch == nil { history.open(section) }
         // The list of tags has no saves to search or filter.
         if section == .tags, query.isActive {

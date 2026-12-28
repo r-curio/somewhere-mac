@@ -15,15 +15,22 @@ final class CardFrames {
         frames = Dictionary(zip(items.map(\.id), placement.frames.map(inContent))) { $1 }
     }
 
+    /// Forgets the cards that have left, before the grid lays out without them.
+    func keep(only ids: Set<UUID>) { frames = frames.filter { ids.contains($0.key) } }
+
     /// From the grid's own coordinates to those of everything that scrolls.
     func inContent(_ frame: CGRect) -> CGRect { frame.offsetBy(dx: LibraryMetrics.contentPadding, dy: top) }
 
-    /// The part of the grid to build: what is in view and one window more above and below. Moves
-    /// a window at a time, so most scrolling builds nothing.
-    static func built(around visible: CGRect) -> CGRect {
-        let window = max(visible.height, 1)
-        let page = (visible.minY / window).rounded(.down)
-        return CGRect(x: 0, y: (page - 1) * window, width: .greatestFiniteMagnitude, height: window * 4)
+    /// The part of the grid in view, and a little more. Moves a quarter of a window at a time, so most
+    /// scrolling builds nothing and the rest only a few cards. A whole window of them at once is a visible jump.
+    static func inSteps(_ visible: CGRect) -> CGRect {
+        let step = max(visible.height, 1) / 4
+        return CGRect(x: 0, y: (visible.minY / step).rounded(.down) * step, width: .greatestFiniteMagnitude, height: step * 5)
+    }
+
+    /// The part of the grid to build: what is in view, as `inSteps` gives it, and one window more above and below.
+    static func built(around seen: CGRect, windowHeight: CGFloat) -> CGRect {
+        CGRect(x: 0, y: seen.minY - windowHeight, width: seen.width, height: seen.height + windowHeight * 2)
     }
 
     func contains(_ point: CGPoint) -> Bool { frames.values.contains { $0.contains(point) } }

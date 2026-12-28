@@ -232,7 +232,7 @@ private struct LibraryContent: View {
     }
 
     @ViewBuilder private var content: some View {
-        let items = model.visibleItems
+        let items = model.visibleItems, place = GridPlace(model)
         if !model.hasLoaded, model.couldNotLoad {
             LibraryUnreadableView(model: model)
         } else if !model.hasLoaded {
@@ -256,31 +256,30 @@ private struct LibraryContent: View {
                                 Button("Empty Trash") { model.confirmEmptyTrash() }
                                     .buttonStyle(.somewhere(size: .small))
                             }
-                            MasonryGrid(model: model, items: items, layout: layout, windowHeight: proxy.size.height, top: gridTop)
+                            MasonryGrid(
+                                model: model, items: items, place: place, layout: layout, windowHeight: proxy.size.height, top: gridTop
+                            )
                         }
                         .padding([.horizontal, .bottom], LibraryMetrics.contentPadding)
                         .padding(.top, LibraryMetrics.gridTop)
                         .frame(minHeight: proxy.size.height, alignment: .top)
                         .modifier(BoxSelection(model: model, frames: model.cardFrames))
+                        .id(Self.top)
                     }
+                    // Each place and each search starts at the top. The grid itself stays, as making it and
+                    // every card again takes long enough to see.
+                    .onChange(of: place) { start(scroll) }
+                    .onChange(of: model.query.text) { start(scroll) }
                     .onChange(of: model.revealed) {
                         guard model.revealed != nil else { return }
                         scroll.scrollTo(MasonryGrid.target)
                         model.revealed = nil
-                    }
-                    .onAppear {
-                        guard model.revealedNext != nil else { return }
-                        model.revealedNext = nil
-                        // A turn later, when the new order or layout has been laid out.
-                        DispatchQueue.main.async { scroll.scrollTo(MasonryGrid.target, anchor: .center) }
                     }
                     .onChange(of: layout) {
                         if let held = model.heldCard { scroll.scrollTo(MasonryGrid.heldTarget, anchor: held.anchor) }
                     }
                 }
                 .onChange(of: width, initial: true) { model.gridWidth = width }
-                // A fresh scroll position for each place in the sidebar and each search.
-                .id(ScrollPlace(model))
                 .transition(.identity)
             }
         }
@@ -292,33 +291,46 @@ private struct LibraryContent: View {
         LibraryMetrics.gridTop + (showsEmptyTrash ? SomewhereControlSize.small.height + LibraryMetrics.gridSpacing : 0)
     }
 
-    private struct ScrollPlace: Hashable {
-        let section: LibrarySection
-        var query: LibraryQuery
-        let order: LibraryViewOptions.Order
+    private static let top = "top of the grid"
 
-        @MainActor init(_ model: LibraryModel) {
-            section = model.section
-            query = model.query
-            order = model.view.order
+    /// At the top, or on the selected card after a change of order.
+    private func start(_ scroll: ScrollViewProxy) {
+        let showsSelected = model.revealedNext != nil
+        model.revealedNext = nil
+        if !showsSelected { scroll.scrollTo(Self.top, anchor: .top) }
+        // A turn later, when the new cards have been laid out. Fewer of them would stop short of the top before that.
+        DispatchQueue.main.async {
+            if showsSelected { scroll.scrollTo(MasonryGrid.target, anchor: .center) } else { scroll.scrollTo(Self.top, anchor: .top) }
         }
     }
 
     /// What fades in as one when it changes. Not for each letter typed in search, which would make it flicker,
     /// and only once there are results to show.
     private struct Shown: Equatable {
-        var place: ScrollPlace
+        let place: GridPlace
         let hasResults: Bool
         let isEmpty: Bool
         let hasLoaded: Bool
 
         @MainActor init(_ model: LibraryModel) {
-            place = ScrollPlace(model)
-            place.query.text = ""
+            place = GridPlace(model)
             hasResults = model.hasTextResults
             isEmpty = model.visibleItems.isEmpty
             hasLoaded = model.hasLoaded
         }
+    }
+}
+
+/// What the grid shows, but for the words in the search field.
+private struct GridPlace: Hashable {
+    let section: LibrarySection
+    let order: LibraryViewOptions.Order
+    let picks: [LibraryQuery.Pick]
+
+    @MainActor init(_ model: LibraryModel) {
+        section = model.section
+        order = model.view.order
+        picks = model.query.picks
     }
 }
 
@@ -331,12 +343,15 @@ private struct MasonryGrid: View {
 
     let model: LibraryModel
     let items: [Item]
+    let place: GridPlace
     let layout: MasonryLayout
     let windowHeight: CGFloat
     let top: CGFloat
 
-    /// The part of the grid with its cards built. `nil` until the grid is in the window.
-    @State private var built: CGRect?
+    /// The part of the grid in view, in steps, and what was shown then. `nil` until the grid is in the window.
+    @State private var seen: Seen?
+    /// The place whose cards out of view are built too. A new place first builds only what is in view.
+    @State private var settled: GridPlace?
 
     var body: some View {
         let placement = model.placement(of: items, in: layout)
@@ -364,6 +379,12 @@ private struct MasonryGrid: View {
             $0.animation = nil
             $0.disablesAnimations = true
         }
+        // Another place and results are there at once. Nothing typed, or picked by dragging a colour, waits
+        // for cards to move.
+        .transaction(value: Found(shown: shownNow, previewColour: model.previewColour, matches: model.textMatches)) {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .background {
             Placed(frames: targets.map { $0 ?? .zero }, height: placement.height) {
                 Color.clear.accessibilityHidden(true).id(Self.target)
@@ -375,19 +396,55 @@ private struct MasonryGrid: View {
             model.cardFrames.place(items, placement)
         }
         .onChange(of: items) { model.cardFrames.place(items, placement) }
+        // The same cards in the same places, but lower or higher in what scrolls.
+        .onChange(of: top) {
+            model.cardFrames.top = top
+            model.cardFrames.place(items, placement)
+        }
         // The height too: a taller window shows more without scrolling.
         .onGeometryChange(for: CGRect.self) { [windowHeight] proxy in
             CGRect(x: 0, y: -proxy.frame(in: .scrollView).minY, width: .greatestFiniteMagnitude, height: windowHeight)
         } action: { visible in
             model.cardFrames.visible = visible.offsetBy(dx: 0, dy: top)
-            built = CardFrames.built(around: visible)
+            seen = Seen(shown: shownNow, area: CardFrames.inSteps(visible))
+        }
+        // Once the place has faded in, so building the rest doesn't hold that up.
+        .task(id: place) {
+            try? await Task.sleep(for: .seconds(SomewhereMotion.fade))
+            if !Task.isCancelled { settled = place }
         }
     }
 
-    /// What is in view and around it, and the same for the cards that may be scrolled to.
+    /// What starts at its top when it changes.
+    private struct Shown: Equatable {
+        let place: GridPlace
+        let text: String
+    }
+
+    private var shownNow: Shown { Shown(place: place, text: model.query.text) }
+
+    /// Compared, so scrolling within one step doesn't draw the grid again.
+    private struct Seen: Equatable {
+        let shown: Shown
+        let area: CGRect
+    }
+
+    /// What decides which saves are shown, but for changes to the saves themselves, which do move the cards.
+    private struct Found: Equatable {
+        let shown: Shown
+        let previewColour: String?
+        let matches: [UUID]?
+    }
+
+    /// What is in view, what is around it once the place has settled, and the same for the cards that may be scrolled to.
     private func nearby(targets: [CGRect]) -> [CGRect] {
         let width = CGFloat.greatestFiniteMagnitude
-        return [built ?? CardFrames.built(around: CGRect(x: 0, y: 0, width: width, height: windowHeight))]
+        // Something else shown is about to start at its top, so nothing is built where the last one was.
+        let inView = seen.flatMap { $0.shown == shownNow ? $0.area : nil }
+            ?? CardFrames.inSteps(CGRect(x: 0, y: 0, width: width, height: windowHeight))
+        // Dragging a colour finds other saves many times a second, so that builds no more than can be seen.
+        let buildsAhead = settled == place && model.previewColour == nil
+        return [buildsAhead ? CardFrames.built(around: inView, windowHeight: windowHeight) : inView]
             + targets.map { CGRect(x: 0, y: $0.midY - windowHeight, width: width, height: windowHeight * 2) }
     }
 }

@@ -269,7 +269,7 @@ final class LibraryToolbarModelTests {
         for height in [CGFloat(364), 900, 1344] {
             for top in stride(from: CGFloat(-20), to: 20_000, by: 333) {
                 let visible = CGRect(x: 0, y: top, width: 100, height: height)
-                let built = CardFrames.built(around: visible)
+                let built = CardFrames.built(around: CardFrames.inSteps(visible), windowHeight: height)
                 #expect(built.minY <= top - height && built.maxY >= visible.maxY + height, "\(height) at \(top)")
             }
         }
