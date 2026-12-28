@@ -482,7 +482,7 @@ private struct GridCard: View {
             ))
             .modifier(CardNoteMark(note: model.cardNotes.note(on: item.id)))
             .modifier(ItemClicks(model: model, id: item.id))
-            .modifier(ItemMenu(model: model, item: item))
+            .modifier(ItemMenu(model: model, item: item, notes: model.cardNotes))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(item.id) }
             .help(searchHint)

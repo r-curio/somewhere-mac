@@ -115,6 +115,8 @@ struct ColourPicker: View {
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 3).fill(Color(hexString: hex) ?? .clear).frame(width: 14, height: 14)
                 TextField("Hex color", text: Binding(get: { hex }, set: { value in
+                    // Taking focus sends the same text back, which isn't a choice of colour.
+                    guard value != hex else { return }
                     hex = value
                     guard let code = HexColour.parse(value), let colour = NSColor(hexString: code) else { return resetPreview() }
                     setComponents(colour)

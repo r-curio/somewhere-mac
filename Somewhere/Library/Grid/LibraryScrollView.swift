@@ -2,29 +2,42 @@ import SwiftUI
 
 /// Use the same scrollbar in the library panes without changing how their content scrolls.
 struct LibraryScrollView<Content: View>: View {
+    /// For small lists such as menus: the scrollbar floats over the edge and fades when idle, even with a
+    /// mouse connected, when macOS would otherwise keep a track beside the content.
+    var floats = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         ScrollView {
-            content().background(ScrollerInstaller())
+            content().background(ScrollerInstaller(floats: floats))
         }
     }
 }
 
-/// Attach to the enclosing scroll view only. Fields and popovers keep their own scrollbars.
+/// Attach to the enclosing scroll view only. Text fields keep their own scrollbars.
 private struct ScrollerInstaller: NSViewRepresentable {
+    let floats: Bool
+
     final class Anchor: NSView {
+        var floats = false
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard window != nil, let scroll = enclosingScrollView, !(scroll.verticalScroller is LibraryScroller) else { return }
             // NSScroller takes its orientation from the initial frame. AppKit sizes it after installation.
             scroll.verticalScroller = LibraryScroller(frame: NSRect(x: 0, y: 0, width: 1, height: 2))
+            if floats { scroll.scrollerStyle = .overlay }
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
-    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func makeNSView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.floats = floats
+        return anchor
+    }
+
     func updateNSView(_ view: Anchor, context: Context) {}
 }
 
