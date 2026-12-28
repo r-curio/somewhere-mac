@@ -40,6 +40,17 @@ xcodebuild test -project Somewhere.xcodeproj -scheme Somewhere -destination 'pla
 
 Run `xcodegen generate` again after pulling changes that add, move or remove files, or that change `project.yml`.
 
+### Hot reload
+
+`scripts/hot-reload` builds Somewhere, opens it with made-up items, and shows Swift edits in it about a second after each save, whichever editor saves them. Install [InjectionNext](https://github.com/johnno1962/InjectionNext/releases) in `/Applications` first; it doesn't need to be running.
+
+- Add `@HotReload() private var hotReload` to a view to have it redraw by itself. The library window and its sidebar have it. Other views show the edit the next time they redraw.
+- Changes to what is inside a function or a view's `body`, and to tokens and theme colours, show up live. Adding or removing a stored property, `@State` included, crashes the app. Stop it and run the script again. Do the same after adding a file.
+- Mistakes in the code are printed in the terminal, and the app carries on with the last version that worked.
+- Arguments go to the app in place of the made-up items, such as `-SomewhereLibraryPath <folder>`.
+
+The build settings it needs are in the script, so other builds are unchanged.
+
 ### Signing
 
 - **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording and Automation stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.

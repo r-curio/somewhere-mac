@@ -34,6 +34,7 @@ struct SomewhereSidebarRow: View {
     var keyHint: String?
 
 
+    @HotReload() private var hotReload
     @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
     @State private var isHovered = false
@@ -87,6 +88,7 @@ struct SomewhereSidebarRow: View {
         .clipShape(shape)
         .contentShape(shape)
         .onHover { isHovered = $0 }
+        .pointingHand(!isOnSheet)
         .accessibilityElement(children: .combine)
         // Said in full, because the folded sidebar shows only the icon.
         .accessibilityLabel(count.map { "\(title), \($0.formatted())" } ?? title)
@@ -126,6 +128,23 @@ struct SomewhereSidebarRow: View {
     }
 }
 
+extension View {
+    /// Shows the pointing hand while the pointer is over the view.
+    @ViewBuilder func pointingHand(_ isOn: Bool = true) -> some View {
+        if #available(macOS 15, *) {
+            pointerStyle(isOn ? .link : nil)
+        } else {
+            onContinuousHover { phase in
+                guard isOn else { return }
+                switch phase {
+                case .active: NSCursor.pointingHand.set()
+                case .ended: NSCursor.arrow.set()
+                }
+            }
+        }
+    }
+}
+
 /// Where a row drew the parts that do something of their own, so buttons can sit over them.
 struct SomewhereSidebarRowParts: PreferenceKey {
     enum Part: Hashable, Sendable { case icon, chevron }
@@ -139,6 +158,7 @@ struct SomewhereSidebarRowParts: PreferenceKey {
 
 /// Frames a single key, so "2" on a Space reads as a key to press and not as a count.
 private struct KeyCap: ViewModifier {
+    @HotReload() private var hotReload
     @Environment(\.somewhereTheme) private var theme
 
     func body(content: Content) -> some View {

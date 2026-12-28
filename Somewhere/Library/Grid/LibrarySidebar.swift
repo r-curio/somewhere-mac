@@ -11,15 +11,17 @@ struct LibrarySidebar: View {
     let show: () -> Void
     let rename: (Space) -> Void
 
+    @HotReload() private var hotReload
     @Environment(\.sidebarFold) private var fold
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
             SomewhereButtonGroup(isOnWindow: true) {
-                NewCaptureButton()
+                // In the same order as FoldedSidebarActions, so they don't swap as the sidebar folds.
                 SomewhereGroupButton(
                     isDocked ? String(localized: "Hide sidebar") : String(localized: "Keep sidebar open"), icon: .sidebarLeftLine
                 ) { setDocked(!isDocked) }
+                NewCaptureButton()
             }
             .fixedSize()
             .opacity(fold.names)
@@ -81,6 +83,7 @@ private struct NewCaptureButton: View {
 }
 
 private struct SpacesHeading: ViewModifier {
+    @HotReload() private var hotReload
     @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
 
@@ -119,6 +122,8 @@ private struct LibrarySidebarRow: View {
     var isExpanded: Bool?
     /// The open Space is inside this one and has no row of its own.
     var holdsOpenSpace = false
+
+    @HotReload() private var hotReload
 
     /// An open tag is still in Tags.
     private var isSelected: Bool {
@@ -184,6 +189,7 @@ private struct SpaceList: View {
         let isDragging: Bool
     }
 
+    @HotReload() private var hotReload
     @Environment(\.sidebarFold) private var fold
     @Environment(\.somewhereTheme) private var theme
     @State private var drag: Drag?
@@ -341,6 +347,7 @@ private struct SpaceList: View {
         return Button(action: action) { Color.clear.contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .frame(width: frame.width, height: frame.height)
+            .pointingHand()
             .offset(x: frame.minX, y: frame.minY)
             .accessibilityLabel(Text("\(label), \(space.name)"))
             .help(label)
@@ -383,6 +390,7 @@ private struct SpaceNameField: View {
     @State private var name: String
     @State private var isFinished = false
     @FocusState private var isFocused: Bool
+    @HotReload() private var hotReload
     @Environment(\.somewhereTheme) private var theme
 
     init(

@@ -5,6 +5,9 @@ struct SomewhereApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: SomewhereAppDelegate
 
     init() {
+        #if DEBUG
+        HotReload.start()
+        #endif
         // Before anything reads a shortcut.
         if !SaveNotifier.isRunningTests { SomewhereShortcut.moveDefaults() }
         AppActions.shared.registerGlobalShortcuts()
