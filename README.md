@@ -6,6 +6,14 @@
 
 Meet [Wisp](design/logo/README.md), the little ghost holding a red bookmark. [Watch a save](design/mascots/somewhere-loading.mp4) to see the loading ring give way to Wisp when your item lands.
 
+## Library
+
+Use **Filters** to show Type, Tags, Color and Spaces. Selecting more values in one group includes saves matching any of them. Adding another group narrows the results. **Add filter** includes Date saved, Source, Status, Has, Shape and Size.
+
+Drag in the color picker to preview matches, then choose **Add color** to keep the shade. Click a swatch to toggle it directly. Click a space’s icon in the sidebar to choose its color and icon. Select a save to assign it to spaces or create a tag in Info.
+
+The library uses Daylight and sizes its grid to the window. It remembers your sort order and ignores earlier theme, layout and card size choices.
+
 ## Development roadmap
 
 **Polish the native Mac app first.** This repo is the SwiftUI implementation and the reference for how Somewhere looks, behaves and stores a library. The library lives on your Mac and works without an account or a server. A saved link may still need the internet to open the original page.
@@ -86,7 +94,7 @@ Each of the three can also have a shortcut of its own in Settings, under General
 
 ### Capture panel
 
-Press ⌥⌘S in any app but a browser with nothing selected, or choose **New capture** in the menu bar or the + in the library. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
+Press ⌥⌘S in any app but a browser with nothing selected, or choose **New capture** in the menu bar. Type a note and press Return. Shift-Return starts a new line and Esc closes the panel. Pasted words and addresses go in the field first. A pasted picture, and any file, picture or link dropped on the panel, is saved at once, with what you typed as its note. The app you were in, or the one you dragged from, is kept as the source unless you take it off. The code is in `Somewhere/Capture/CapturePanel.swift`.
 
 ### Save the page in your browser
 

@@ -20,6 +20,7 @@ enum SomewhereIconName: String, CaseIterable, Sendable {
     case delete2Line = "delete-2-line"
     case documentLine = "document-line"
     case downLine = "down-line"
+    case eyedropperLine = "eyedropper-line"
     case externalLinkLine = "external-link-line"
     case filmLine = "film-line"
     case filter2Line = "filter-2-line"

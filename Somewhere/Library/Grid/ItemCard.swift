@@ -24,8 +24,8 @@ struct ItemCard: View {
                 HighlightCard(text: text, source: source, width: width)
             case .quote(let text, let speaker):
                 QuoteCard(text: text, speaker: speaker, width: width)
-            case .note(let text):
-                TextCard(text: text, style: SomewhereTextStyle.base.weight(.medium), fill: SomewhereColor.surface, outlined: false, width: width)
+            case .note(let text, let title):
+                NoteCard(title: title, text: text, width: width)
             case .colour(let hex):
                 SwatchCard(hex: hex, width: width)
             case .post(_, _, _, let ratio?):
@@ -227,26 +227,25 @@ private struct LinkCard: View {
 }
 
 /// Notes, on the surface fill. The words keep their own punctuation.
-private struct TextCard: View {
+private struct NoteCard: View {
+    let title: String?
     let text: String
-    let style: SomewhereTextStyle
-    let fill: Color
-    let outlined: Bool
     let width: CGFloat
 
     var body: some View {
-        Text(text)
-            .somewhereText(style)
-            .foregroundStyle(SomewhereColor.text)
-            .lineLimit(LibraryMetrics.textCardLineLimit)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(LibraryMetrics.cardPadding)
-            .background(cardShape.fill(fill))
-            .overlay {
-                if outlined { CardRing() }
+        VStack(alignment: .leading, spacing: SomewhereSpacing.s2) {
+            if let title {
+                Text(title).somewhereText(.lg.weight(.semibold)).lineLimit(2)
             }
+            Text(text).somewhereText(.base).lineLimit(LibraryMetrics.textCardLineLimit)
+        }
+        .foregroundStyle(SomewhereColor.text)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(LibraryMetrics.cardPadding)
+        .frame(minHeight: (width / LibraryMetrics.noteAspectRatio).rounded())
+        .background(cardShape.fill(LibraryAccent.notePaper))
     }
 }
 
@@ -291,10 +290,9 @@ private struct QuoteCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
-            QuoteMark(size: LibraryMetrics.quoteMarkSize, height: LibraryMetrics.quoteMarkHeight)
-            Text(text)
+            Text(verbatim: "“\(text)”")
                 .somewhereText(.quote)
-                .foregroundStyle(SomewhereColor.text)
+                .foregroundStyle(LibraryAccent.quoteInk)
                 .lineLimit(LibraryMetrics.textCardLineLimit)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
@@ -309,8 +307,8 @@ private struct QuoteCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(LibraryMetrics.cardPadding)
-        .background(cardShape.fill(SomewhereColor.bg))
-        .overlay { CardRing() }
+        .frame(minHeight: (width / LibraryMetrics.quoteAspectRatio).rounded())
+        .background(cardShape.fill(LibraryAccent.quotePaper))
     }
 }
 
@@ -430,12 +428,12 @@ struct PictureEdge: View {
     }
 }
 
-/// Draws a picture filling its frame, decoded at the size it's shown.
-/// Shows the item's main colour until the picture is ready.
+/// Grid cards fill their frames. The inspector fits the entire image inside its preview.
 struct CardImage: View {
     let url: URL?
     let placeholder: Color
     let width: CGFloat
+    var contentMode: ContentMode = .fill
 
     @Environment(\.displayScale) private var displayScale
     @State private var image: CGImage?
@@ -448,7 +446,7 @@ struct CardImage: View {
                 if let image = image ?? url.flatMap({ ThumbnailCache.shared.cachedImage(at: $0, maxPixelSize: maxPixelSize) }) {
                     Image(decorative: image, scale: displayScale)
                         .resizable()
-                        .scaledToFill()
+                        .aspectRatio(contentMode: contentMode)
                         // Only when it had to be read first. One still in memory is there from the start.
                         .transition(.opacity.animation(.somewhereQuick))
                 }

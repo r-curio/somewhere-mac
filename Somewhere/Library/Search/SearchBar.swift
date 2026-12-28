@@ -6,17 +6,18 @@ struct SearchField: View {
     /// Set by the toolbar to open the field where only its icon fits, and cleared once the
     /// field has lost the keyboard.
     @Binding var isSearching: Bool
+    var compact = false
 
     @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: SomewhereSpacing.s1 + LibraryMetrics.rowGap) {
-            SomewhereIcon(.search2Line)
+            SomewhereIcon(.search2Line, size: 18)
                 .foregroundStyle(SomewhereColor.brand)
                 .accessibilityHidden(true)
-            TextField(text: $model.query.text, prompt: Text("Search").foregroundStyle(SomewhereColor.textMuted)) { Text(label) }
+            TextField(text: $model.query.text, prompt: Text("Search saves").foregroundStyle(SomewhereColor.textMuted)) { Text(label) }
                 .textFieldStyle(.plain)
-                .somewhereText(.sm)
+                .somewhereText(.key)
                 .foregroundStyle(SomewhereColor.text)
                 .focused($isFocused)
                 .frame(maxWidth: .infinity)
@@ -31,8 +32,7 @@ struct SearchField: View {
                 .onKeyPress(.downArrow) { moveCursor(by: 1) }
                 .onKeyPress(.upArrow) { moveCursor(by: -1) }
                 .onKeyPress(.delete) { removeLastFilter() }
-            if model.query.isActive {
-                FoundCount(model: model)
+            if model.query.hasText {
                 Button { model.clearSearch() } label: {
                     SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
                         .foregroundStyle(SomewhereColor.textMuted)
@@ -43,19 +43,18 @@ struct SearchField: View {
                 .accessibilityLabel("Clear search")
                 .help("Clear search")
                 .transition(.somewhereSwap)
-            } else {
-                hint("⌘F").accessibilityHidden(true)
+            } else if !compact {
+                hint("⌘K").accessibilityHidden(true)
             }
         }
         .lineLimit(1)
         .padding(.leading, SomewhereSpacing.s2 + LibraryMetrics.rowGap)
         .padding(.trailing, SomewhereSpacing.s3)
-        .frame(height: SomewhereControlSize.regular.height)
-        .background(RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous).fill(SomewhereColor.bg))
+        .frame(height: 36)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(LibraryAccent.search))
         .overlay {
-            RoundedRectangle(cornerRadius: SomewhereRadius.md + SomewhereStroke.hairline, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .strokeBorder(isFocused ? SomewhereColor.brand : SomewhereColor.ring, lineWidth: SomewhereStroke.hairline)
-                .padding(-SomewhereStroke.hairline)
                 .animation(.somewhereQuick, value: isFocused)
         }
         .contentShape(Rectangle())
@@ -91,7 +90,7 @@ struct SearchField: View {
 
     private func submit() {
         if takeHexCode(digits: 3...6) { return }
-        if model.showsResultList, let id = model.currentResult(in: model.visibleItems) { model.open(id) }
+        if model.hasTextResults, let id = model.currentResult(in: model.visibleItems) { model.open(id) }
     }
 
     /// A pasted or typed colour such as "#F2A03D" becomes a colour filter. Three digits could be
@@ -103,12 +102,12 @@ struct SearchField: View {
         let name = text.dropFirst()
         if model.tagCounts.contains(where: { $0.name.range(of: name, options: [.anchored, .caseInsensitive]) != nil }) { return false }
         model.query.text = ""
-        model.query.colour = hex
+        if !model.query.picks.contains(.colour(hex)) { model.query.toggle(.colour(hex)) }
         return true
     }
 
     private func moveCursor(by offset: Int) -> KeyPress.Result {
-        if model.showsResultList {
+        if model.hasTextResults {
             model.moveCursor(by: offset)
         } else if offset > 0 {
             // Down from the field goes into the grid.
@@ -119,8 +118,8 @@ struct SearchField: View {
     }
 
     private func removeLastFilter() -> KeyPress.Result {
-        guard model.query.text.isEmpty, let last = LibraryQuery.Filter.allCases.last(where: model.query.has) else { return .ignored }
-        model.query.clear(last)
+        guard model.query.text.isEmpty, let last = model.query.picks.last else { return .ignored }
+        model.query.toggle(last)
         return .handled
     }
 }
@@ -132,7 +131,7 @@ struct FoundCount: View {
     var body: some View {
         let count = model.visibleItems.count
         Text(count.formatted())
-            .somewhereText(.key)
+            .font(.system(size: 13, weight: .medium))
             .monospacedDigit()
             .foregroundStyle(SomewhereColor.textMuted)
             .fixedSize()

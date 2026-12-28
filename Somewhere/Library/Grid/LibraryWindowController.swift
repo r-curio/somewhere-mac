@@ -14,7 +14,6 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var palettes: PaletteBackfill?
     private var texts: TextBackfill?
     private var keys: LibraryKeyMonitor?
-    private var isFollowingTheme = false
     private var buttons: WindowButtonPlacement?
     /// Kept here too, as the library can ask for it before the buttons are placed.
     private var buttonsLeading = LibraryMetrics.windowButtonsLeading { didSet { buttons?.leading = buttonsLeading } }
@@ -101,6 +100,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private func makeWindow() async throws {
         let store = LibraryStore(rootURL: try await rootURL())
         let model = LibraryModel(store: store, index: await Self.makeIndex(for: store), defaults: .standard)
+        model.section = .all
+        model.history = PlaceHistory(startingAt: .all)
         let palettes = PaletteBackfill(store: store)
         let texts = TextBackfill(store: store)
         let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes, weak texts] in
@@ -114,7 +115,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         try watcher.start()
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: SomewhereContainer.lg + LibraryMetrics.chromeWidth, height: SomewhereContainer.md),
+            contentRect: NSRect(x: 0, y: 0, width: 1300, height: 840),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -125,7 +126,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         // The library is the main window, so it can take the whole screen.
         window.collectionBehavior.insert(.fullScreenPrimary)
-        window.minSize = NSSize(width: LibraryMetrics.chromeWidth + SomewhereContainer.sm, height: SomewhereContainer.sm)
+        window.minSize = NSSize(width: LibraryMetrics.sidebarWidth + SomewhereContainer.sm, height: SomewhereContainer.sm)
         window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState()) { [weak self] in
             self?.buttonsLeading = $0
         }
@@ -137,13 +138,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
         self.window = window
         self.model = model
-        if isFollowingTheme {
-            Self.dress(window, in: ThemeStore.shared.theme)
-        } else {
-            // Once is enough: it goes on for whichever window is open.
-            isFollowingTheme = true
-            followTheme()
-        }
+        Self.dress(window, in: .daylight)
         buttons = WindowButtonPlacement(window: window, leading: buttonsLeading)
         self.watcher = watcher
         self.palettes = palettes
@@ -152,16 +147,6 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         await model.reload()
         palettes.update(with: model.items)
         texts.update(with: model.items)
-    }
-
-    /// Dresses the open window in the theme, and again each time the theme changes.
-    private func followTheme() {
-        let theme = withObservationTracking {
-            ThemeStore.shared.theme
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.followTheme() }
-        }
-        if let window { Self.dress(window, in: theme) }
     }
 
     /// Colours a window for a theme. Its appearance follows, so macOS draws its buttons, menus
@@ -181,6 +166,14 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
             try? await Task.sleep(for: .milliseconds(50))
             await model.finishEdits()
         }
+    }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        model?.beginWindowResize()
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        model?.endWindowResize()
     }
 
     func windowWillClose(_ notification: Notification) {

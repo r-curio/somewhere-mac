@@ -13,6 +13,11 @@ struct MasonryLayout: Equatable, Sendable {
     init(availableWidth: CGFloat, minColumnWidth: CGFloat, spacing: CGFloat) {
         let width = max(0, availableWidth)
         let count = max(1, Int(((width + spacing) / (minColumnWidth + spacing)).rounded(.down)))
+        self.init(availableWidth: width, columns: count, spacing: spacing)
+    }
+
+    init(availableWidth width: CGFloat, columns count: Int, spacing: CGFloat) {
+        precondition(count > 0)
         self.columnCount = count
         self.spacing = spacing
         self.columnWidth = max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
@@ -35,10 +40,18 @@ struct MasonryLayout: Equatable, Sendable {
     }
 
     /// Where every card goes, and how tall the grid is.
-    func placement(forHeights heights: [CGFloat]) -> Placement {
+    func placement(forHeights heights: [CGFloat], keeping previous: Placement? = nil) -> Placement {
+        // Rounding or a line of text wrapping can change which column is shortest.
+        // While the same items still fit across, resize them in their existing columns.
+        let columns: [[Int]]
+        if let previous, previous.columns.count == columnCount, previous.frames.count == heights.count {
+            columns = previous.columns
+        } else {
+            columns = self.columns(forHeights: heights)
+        }
         var frames = Array(repeating: CGRect.zero, count: heights.count)
         var tallest: CGFloat = 0
-        for (column, cards) in columns(forHeights: heights).enumerated() {
+        for (column, cards) in columns.enumerated() {
             var top: CGFloat = 0
             for index in cards {
                 let height = max(0, heights[index])
@@ -47,10 +60,11 @@ struct MasonryLayout: Equatable, Sendable {
             }
             tallest = max(tallest, top - spacing)
         }
-        return Placement(frames: frames, height: max(0, tallest))
+        return Placement(columns: columns, frames: frames, height: max(0, tallest))
     }
 
     struct Placement: Equatable, Sendable {
+        let columns: [[Int]]
         var frames: [CGRect]
         var height: CGFloat
     }

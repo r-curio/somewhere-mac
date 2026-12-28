@@ -95,8 +95,7 @@ struct DesignGallery: View {
                         SomewhereSidebarRow(title: "All saves", leading: .icon(.hauntedAllSaves), count: 248, isSelected: true, size: size)
                         SomewhereSidebarRow(title: "Moodboard", leading: .icon(.hauntedFolder), count: 48, size: size)
                         SomewhereSidebarRow(title: "New Space", leading: .icon(.addLine), size: size, isQuiet: true)
-                        Button(theme.name) { ThemeStore.shared.theme = theme }
-                            .buttonStyle(.somewhere(.primary, size: size))
+                        Text(theme.name)
                             .padding(SomewhereSpacing.s2)
                             .background(RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous).fill(SomewhereColor.sheet))
                     }

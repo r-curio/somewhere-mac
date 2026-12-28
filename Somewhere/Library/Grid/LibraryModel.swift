@@ -146,19 +146,18 @@ final class LibraryModel {
     var section: LibrarySection = .inbox { didSet { if section != oldValue { sectionChanged(from: oldValue) } } }
     /// The places opened, for the back and forward buttons.
     var history = PlaceHistory()
-    /// Card size, order and layout.
     var view: LibraryViewOptions {
         didSet {
-            let isRearranged = (view.order, view.layout) != (oldValue.order, oldValue.layout)
-            if isRearranged { revealSelection() }
-            // A drag on the slider is saved when it ends.
-            if isRearranged || !isResizing { saveView() }
+            if view != oldValue {
+                revealSelection()
+                saveView()
+            }
         }
     }
-    @ObservationIgnored var isResizing = false
     @ObservationIgnored private let defaults: UserDefaults?
 
     /// The words, colour and filters in the search field.
+    var previewColour: String?
     var query = LibraryQuery() { didSet { if query != oldValue { queryChanged(from: oldValue) } } }
     /// What the index found for the query's words, best first. `nil` until there is an answer.
     var textMatches: [UUID]?
@@ -203,11 +202,11 @@ final class LibraryModel {
     @ObservationIgnored let cardFrames = CardFrames()
     /// What a card says after something was done to it from a menu.
     @ObservationIgnored let cardNotes = CardNotes()
-    /// The card that stays put while the card size changes.
+    @ObservationIgnored var hasRoomForInspector = true
+    @ObservationIgnored var isResizingWindow = false
+    /// A visible card to anchor while the available grid width changes.
     var heldCard: CardFrames.Held?
     @ObservationIgnored var lettingGo: Task<Void, Never>?
-    /// How far the grid has been scrolled in all to keep that card in place.
-    var heldScroll: CGFloat = 0
 
     /// What an empty place shows arrives once per window, not again after each search or visit.
     @ObservationIgnored var seenEmptyScenes: Set<EmptyScene.Kind> = []

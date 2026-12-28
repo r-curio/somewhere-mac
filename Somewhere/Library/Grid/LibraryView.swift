@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// The main library window, in the theme's colour: the sidebar on the left, and the grid of the
-/// chosen place on a light sheet set into the window.
+/// The Daylight library with a folding sidebar, grid and selection inspector.
 struct LibraryView: View {
     @HotReload() private var hotReload
     @Bindable var model: LibraryModel
     var dropState = LibraryDropState()
-    var themes = ThemeStore.shared
     /// Told where the first window button goes, at every step of the sidebar folding.
     var moveWindowButtons: (CGFloat) -> Void = { _ in }
     /// Folded to a strip of icons.
-    @AppStorage("SidebarHidden") private var isSidebarHidden = false
+    @State private var isSidebarHidden = false
     @State private var editing = SpaceEditing()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -18,17 +16,22 @@ struct LibraryView: View {
         let isCovered = model.openItem != nil || model.settings.isOpen || model.welcome.isOpen
         let peek = dropState.peek
         let target = SidebarFold(openness: isSidebarHidden && !peek.isOpen ? 0 : 1, docked: isSidebarHidden ? 0 : 1)
-        SidebarFolding(fold: target) { fold in
-            library(fold)
-                // The fold is the only thing moving here. Anything else would lag behind it.
-                .transaction(value: target) { $0.animation = nil }
-                .onChange(of: model.settings.isOpen || model.welcome.isOpen ? LibraryMetrics.windowButtonsLeading : fold.windowButtonsLeading, initial: true) {
-                    moveWindowButtons($1)
-                }
+        GeometryReader { proxy in
+            let width = LibraryMetrics.inspectorWidth(in: proxy.size.width)
+            let compact = proxy.size.width < target.dockedWidth + width + 350
+            SidebarFolding(fold: target) { fold in
+                library(fold, inspectorWidth: width, compactInspector: compact)
+                    .transaction(value: target) { $0.animation = nil }
+                    .onChange(of: model.settings.isOpen || model.welcome.isOpen ? LibraryMetrics.windowButtonsLeading : fold.windowButtonsLeading, initial: true) {
+                        moveWindowButtons($1)
+                    }
+            }
+            .onChange(of: compact, initial: true) { model.hasRoomForInspector = !$1 }
+            // A hover only overlays the grid. Docking changes its width immediately.
+            .animation(reduceMotion ? nil : .easeOut(duration: SomewhereMotion.peek), value: peek.isOpen)
+            .transaction(value: isSidebarHidden) { $0.disablesAnimations = true }
         }
-        // The first wins where both change: a sidebar kept open moves with the cards.
-        .animation(reduceMotion ? nil : .easeInOut(duration: SomewhereMotion.fold), value: isSidebarHidden)
-        .animation(reduceMotion ? nil : .easeOut(duration: SomewhereMotion.peek), value: peek.isOpen)
+        .ignoresSafeArea(edges: .top)
         .onChange(of: isCovered) { peek.close() }
         .onChange(of: editing.isBusy) { peek.isBusy = editing.isBusy }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in peek.menuOpened() }
@@ -37,24 +40,25 @@ struct LibraryView: View {
         }
     }
 
-    private func library(_ fold: SidebarFold) -> some View {
-        HStack(spacing: LibraryMetrics.sheetInset) {
+    private func library(_ fold: SidebarFold, inspectorWidth: CGFloat, compactInspector: Bool) -> some View {
+        HStack(spacing: 0) {
             LibrarySidebar(
                 model: model, dropState: dropState, editing: editing,
                 isDocked: !isSidebarHidden, setDocked: { setSidebarHidden(!$0) }, show: showSidebar, rename: rename
             )
             .frame(width: fold.width)
+            .overlay(alignment: .trailing) { LibraryAccent.line.frame(width: 1) }
             .environment(\.sidebarFold, fold)
             // Out to the window's edges, and over the sheet where it covers it.
-            .background(themes.theme.window.color.padding(-LibraryMetrics.sheetInset))
-            .contentShape(Rectangle().inset(by: -LibraryMetrics.sheetInset))
+            .background(SomewhereTheme.daylight.window.color)
+            .contentShape(Rectangle())
             .onContinuousHover(coordinateSpace: .global) { phase in
                 // An open save or Settings lies over it, and a sidebar that is open already has nothing to show.
                 let canPeek = isSidebarHidden && model.openItem == nil && !model.settings.isOpen && !model.welcome.isOpen
                 if canPeek, case .active(let point) = phase { dropState.peek.move(to: point) } else { dropState.peek.leave() }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                dropState.peek.frame = $0.insetBy(dx: -LibraryMetrics.sheetInset, dy: -LibraryMetrics.sheetInset)
+                dropState.peek.frame = $0
             }
             .frame(width: fold.dockedWidth, alignment: .leading)
             .zIndex(1)
@@ -65,10 +69,14 @@ struct LibraryView: View {
                         + (LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding) * fold.sheetActions
                 )
                 LibraryProblemBar(model: model)
-                LibraryContent(model: model, isSidebarFolded: isSidebarHidden, isInspecting: isInspecting)
-                    // As wide as it will be when the fold ends, so the cards find their places once.
-                    .padding(.trailing, (isSidebarHidden ? SidebarFold.folded : .open).width - fold.dockedWidth)
+                LibraryContent(model: model, isInspecting: isInspecting && !compactInspector)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .trailing) {
+                        if compactInspector, isInspecting, let item = model.inspectedItem {
+                            ItemInspector(model: model, item: item, width: inspectorWidth)
+                                .transition(.identity)
+                        }
+                    }
                     .overlay(alignment: .bottom) {
                         ZStack(alignment: .bottom) {
                             if model.selection.count > 1 {
@@ -102,18 +110,14 @@ struct LibraryView: View {
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
             // One save on its own opens beside the grid, which stays in view.
-            if let item = model.inspectedItem, model.section != .tags {
-                ItemInspector(model: model, item: item)
+            if !compactInspector, let item = model.inspectedItem, model.section != .tags {
+                ItemInspector(model: model, item: item, width: inspectorWidth)
                     .environment(\.colorScheme, .light)
-                    .transition(reduceMotion ? .somewhereFade : .move(edge: .trailing))
+                    .transition(.identity)
             }
         }
-        // The sheet makes room for the inspector while it comes in.
-        .animatesLayout(with: isInspecting)
-        .padding(LibraryMetrics.sheetInset)
-        // Into the title bar, level with the window buttons.
-        .ignoresSafeArea(edges: .top)
-        .background(themes.theme.window.color.ignoresSafeArea())
+        .transaction(value: isInspecting) { $0.animation = nil }
+        .background(SomewhereTheme.daylight.window.color.ignoresSafeArea())
         // Keeps Tab and VoiceOver inside the open item, the first steps or Settings.
         .disabled(model.openItem != nil || model.settings.isOpen || model.welcome.isOpen)
         .accessibilityHidden(model.openItem != nil || model.settings.isOpen || model.welcome.isOpen)
@@ -152,9 +156,7 @@ struct LibraryView: View {
         .overlay {
             if model.settings.isOpen { SettingsView(navigation: model.settings).compositingGroup().transition(.somewhereFade) }
         }
-        .environment(\.somewhereTheme, themes.theme)
-        // A new theme washes over the window.
-        .animation(.easeInOut(duration: SomewhereMotion.fold), value: themes.theme)
+        .environment(\.somewhereTheme, .daylight)
         .alert(
             model.pendingTrash.count == 1
                 ? Text("Move this save to the Trash?") : Text("Move \(model.pendingTrash.count) saves to the Trash?"),
@@ -184,6 +186,7 @@ private extension LibraryView {
         // Keeps a Space name that is being typed.
         guard isHidden != isSidebarHidden else { return }
         endTextEditing()
+        model.holdGridPosition()
         isSidebarHidden = isHidden
         dropState.peek.close()
     }
@@ -220,7 +223,6 @@ extension LibraryView {
 
 private struct LibraryContent: View {
     let model: LibraryModel
-    let isSidebarFolded: Bool
     let isInspecting: Bool
 
     var body: some View {
@@ -235,6 +237,8 @@ private struct LibraryContent: View {
             LibraryUnreadableView(model: model)
         } else if !model.hasLoaded {
             Color.clear
+        } else if items.isEmpty, model.previewColour != nil {
+            Text("No matching colors").foregroundStyle(SomewhereColor.textMuted)
         } else if items.isEmpty, model.query.isActive {
             NoResults(model: model)
         } else if model.section == .tags, !model.tagCounts.isEmpty {
@@ -244,34 +248,31 @@ private struct LibraryContent: View {
         } else {
             GeometryReader { proxy in
                 let width = proxy.size.width - LibraryMetrics.contentPadding * 2
-                let layout = MasonryLayout.library(width: width, cardSize: model.view.cardSize)
+                let layout = MasonryLayout.library(width: width, inspecting: isInspecting)
                 ScrollViewReader { scroll in
-                    ScrollView {
+                    LibraryScrollView {
                         VStack(alignment: .trailing, spacing: LibraryMetrics.gridSpacing) {
                             if showsEmptyTrash {
                                 Button("Empty Trash") { model.confirmEmptyTrash() }
                                     .buttonStyle(.somewhere(size: .small))
                             }
-                            if model.showsList {
-                                SearchResults(model: model, items: items)
-                            } else {
-                                MasonryGrid(model: model, items: items, layout: layout, isSidebarFolded: isSidebarFolded, isInspecting: isInspecting, windowHeight: proxy.size.height, top: gridTop)
-                            }
+                            MasonryGrid(model: model, items: items, layout: layout, windowHeight: proxy.size.height, top: gridTop)
                         }
-                        .padding(LibraryMetrics.contentPadding)
+                        .padding([.horizontal, .bottom], LibraryMetrics.contentPadding)
+                        .padding(.top, LibraryMetrics.gridTop)
                         .frame(minHeight: proxy.size.height, alignment: .top)
                         .modifier(BoxSelection(model: model, frames: model.cardFrames))
                     }
                     .onChange(of: model.revealed) {
-                        guard let id = model.revealed else { return }
-                        go(to: id, in: scroll)
+                        guard model.revealed != nil else { return }
+                        scroll.scrollTo(MasonryGrid.target)
                         model.revealed = nil
                     }
                     .onAppear {
-                        guard let id = model.revealedNext else { return }
+                        guard model.revealedNext != nil else { return }
                         model.revealedNext = nil
                         // A turn later, when the new order or layout has been laid out.
-                        DispatchQueue.main.async { go(to: id, in: scroll, anchor: .center) }
+                        DispatchQueue.main.async { scroll.scrollTo(MasonryGrid.target, anchor: .center) }
                     }
                     .onChange(of: layout) {
                         if let held = model.heldCard { scroll.scrollTo(MasonryGrid.heldTarget, anchor: held.anchor) }
@@ -285,27 +286,21 @@ private struct LibraryContent: View {
         }
     }
 
-    private func go(to id: UUID, in scroll: ScrollViewProxy, anchor: UnitPoint? = nil) {
-        if model.showsList { scroll.scrollTo(id, anchor: anchor) } else { scroll.scrollTo(MasonryGrid.target, anchor: anchor) }
-    }
-
     private var showsEmptyTrash: Bool { model.section == .trash && !model.query.isActive }
 
     private var gridTop: CGFloat {
-        LibraryMetrics.contentPadding + (showsEmptyTrash ? SomewhereControlSize.small.height + LibraryMetrics.gridSpacing : 0)
+        LibraryMetrics.gridTop + (showsEmptyTrash ? SomewhereControlSize.small.height + LibraryMetrics.gridSpacing : 0)
     }
 
     private struct ScrollPlace: Hashable {
         let section: LibrarySection
         var query: LibraryQuery
         let order: LibraryViewOptions.Order
-        let layout: LibraryViewOptions.Layout
 
         @MainActor init(_ model: LibraryModel) {
             section = model.section
             query = model.query
             order = model.view.order
-            layout = model.view.layout
         }
     }
 
@@ -320,7 +315,7 @@ private struct LibraryContent: View {
         @MainActor init(_ model: LibraryModel) {
             place = ScrollPlace(model)
             place.query.text = ""
-            hasResults = model.showsResultList
+            hasResults = model.hasTextResults
             isEmpty = model.visibleItems.isEmpty
             hasLoaded = model.hasLoaded
         }
@@ -337,8 +332,6 @@ private struct MasonryGrid: View {
     let model: LibraryModel
     let items: [Item]
     let layout: MasonryLayout
-    let isSidebarFolded: Bool
-    let isInspecting: Bool
     let windowHeight: CGFloat
     let top: CGFloat
 
@@ -348,6 +341,7 @@ private struct MasonryGrid: View {
     var body: some View {
         let placement = model.placement(of: items, in: layout)
         // Scrolling happens a moment after it is asked for, so this stays on the card.
+        let searchCursor = model.hasTextResults && model.selection.isEmpty ? model.currentResult(in: items) : nil
         let targets = [model.cursor, model.heldCard?.id].map { card in
             card.flatMap { id in items.firstIndex { $0.id == id } }.map { placement.frames[$0] }
         }
@@ -356,20 +350,20 @@ private struct MasonryGrid: View {
         Placed(frames: shown.map { placement.frames[$0] }, height: placement.height) {
             // Keyed by item, so a new save only adds its own card.
             ForEach(shown.map { items[$0] }) { item in
-                GridCard(model: model, item: item, width: layout.columnWidth)
+                GridCard(model: model, item: item, width: layout.columnWidth, isSearchCursor: searchCursor == item.id)
                     // A card takes its new size at once and then moves as one piece.
                     .transaction { $0.animation = nil }
                     .geometryGroup()
                     .transition(.somewhereGrow())
             }
         }
-        .modifier(ScrollCushion(scrolled: model.heldScroll))
-        .animatesLayout(.easeOut(duration: LibraryMetrics.resizeDuration), with: model.view.cardSize)
-        .animatesLayout(.easeInOut(duration: SomewhereMotion.fold), with: isSidebarFolded)
-        .animatesLayout(with: isInspecting)
         // A save arriving, leaving or moving up: the others make room for it or close up.
         .animatesLayout(with: items.map(\.id))
-        // Outside the animation, so it is at once where the card will end up.
+        // Changes in available width take effect in one layout pass.
+        .transaction(value: layout) {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .background {
             Placed(frames: targets.map { $0 ?? .zero }, height: placement.height) {
                 Color.clear.accessibilityHidden(true).id(Self.target)
@@ -381,7 +375,6 @@ private struct MasonryGrid: View {
             model.cardFrames.place(items, placement)
         }
         .onChange(of: items) { model.cardFrames.place(items, placement) }
-        .onDisappear { if model.showsList { model.cardFrames.frames = [:] } }
         // The height too: a taller window shows more without scrolling.
         .onGeometryChange(for: CGRect.self) { [windowHeight] proxy in
             CGRect(x: 0, y: -proxy.frame(in: .scrollView).minY, width: .greatestFiniteMagnitude, height: windowHeight)
@@ -396,22 +389,6 @@ private struct MasonryGrid: View {
         let width = CGFloat.greatestFiniteMagnitude
         return [built ?? CardFrames.built(around: CGRect(x: 0, y: 0, width: width, height: windowHeight))]
             + targets.map { CGRect(x: 0, y: $0.midY - windowHeight, width: width, height: windowHeight * 2) }
-    }
-}
-
-/// The grid scrolls at once to keep a card in place, while the cards take a moment to move.
-/// This gives the scrolling back at first and lets go of it at the same pace.
-private struct ScrollCushion: GeometryEffect {
-    private let target: CGFloat
-    var animatableData: CGFloat
-
-    init(scrolled: CGFloat) {
-        target = scrolled
-        animatableData = scrolled
-    }
-
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: 0, y: target - animatableData))
     }
 }
 
@@ -437,11 +414,12 @@ private struct GridCard: View {
     let model: LibraryModel
     let item: Item
     let width: CGFloat
+    let isSearchCursor: Bool
 
     var body: some View {
         ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), motion: motion, width: width)
             .modifier(SelectionMarks(
-                isSelected: model.selection.contains(item.id),
+                isSelected: model.selection.contains(item.id) || isSearchCursor,
                 showsCheck: model.selection.count > 1,
                 isOnText: model.picture(for: item) == nil
             ))
@@ -450,6 +428,13 @@ private struct GridCard: View {
             .modifier(ItemMenu(model: model, item: item))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(item.id) }
+            .help(searchHint)
+    }
+
+    private var searchHint: String {
+        guard model.hasTextResults else { return item.displayTitle }
+        let words = SearchMatch.words(in: model.query.text)
+        return SearchMatch.place(for: words, in: item, title: item.displayTitle)?.text ?? item.displayTitle
     }
 
     /// A GIF or video, or a post's, which plays muted under the pointer.

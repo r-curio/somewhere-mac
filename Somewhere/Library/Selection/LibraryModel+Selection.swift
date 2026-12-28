@@ -63,7 +63,7 @@ extension LibraryModel {
     func moveSelection(_ direction: Direction, extending: Bool) {
         let items = visibleItems
         guard let first = items.first else { return }
-        guard !selection.isEmpty || showsResultList, let cursor = currentResult(in: items) else {
+        guard !selection.isEmpty || hasTextResults, let cursor = currentResult(in: items) else {
             return reveal(first.id)
         }
         guard let next = neighbour(of: cursor, direction, in: items) else { return }
@@ -98,40 +98,40 @@ extension LibraryModel {
 
     private func neighbour(of id: UUID, _ direction: Direction, in items: [Item]) -> UUID? {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
-        if showsList {
-            let next = direction == .up ? index - 1 : direction == .down ? index + 1 : index
-            return items.indices.contains(next) && next != index ? items[next].id : nil
-        }
-        let layout = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
-        let heights = placement(of: items, in: layout).frames.map(\.height)
-        return layout.neighbour(of: index, direction, heights: heights).map { items[$0].id }
+        let layout = MasonryLayout.library(width: gridWidth, inspecting: inspectedID != nil && hasRoomForInspector)
+        return placement(of: items, in: layout).neighbour(of: index, direction).map { items[$0].id }
     }
 
     /// Where each card goes. Kept, as scrolling asks for it again.
     func placement(of items: [Item], in layout: MasonryLayout) -> MasonryLayout.Placement {
         let pictures = snapshot.pictures
-        if let placed = known.placed, placed.layout == layout, placed.items == items { return placed.placement }
+        let previous = known.placed.flatMap { $0.items == items ? $0 : nil }
+        if let previous, previous.layout == layout { return previous.placement }
         let placement = layout.placement(forHeights: items.map {
             CardSizing.height(of: CardContent(item: $0, aspectRatio: pictures[$0.id]?.aspectRatio), width: layout.columnWidth)
-        })
+        }, keeping: previous?.placement)
         known.placed = (layout, items, placement)
         return placement
     }
 }
 
 extension MasonryLayout {
-    /// The columns in the list of tags, which the card size slider leaves alone.
-    static func tags(width: CGFloat) -> MasonryLayout { library(width: width, cardSize: LibraryMetrics.defaultCardSize) }
+    /// The tag directory has its own minimum column width.
+    static func tags(width: CGFloat) -> MasonryLayout { MasonryLayout(availableWidth: width, minColumnWidth: 180, spacing: LibraryMetrics.gridSpacing) }
 
     /// The library grid's columns for a given width.
-    static func library(width: CGFloat, cardSize: CGFloat) -> MasonryLayout {
-        MasonryLayout(availableWidth: width, minColumnWidth: cardSize, spacing: LibraryMetrics.gridSpacing)
+    static func library(width: CGFloat, inspecting: Bool) -> MasonryLayout {
+        // The inspector leaves less space for cards. Keep the third column a little longer.
+        let minimum = width >= 480 ? 3 : width >= 300 ? 2 : 1
+        let columns = Int(((width - 8 + (inspecting ? 26 : 0)) / 224).rounded())
+        return MasonryLayout(availableWidth: width, columns: max(minimum, columns), spacing: LibraryMetrics.gridSpacing)
     }
+}
 
+extension MasonryLayout.Placement {
     /// The card next to card `index`: above or below in its column, or the one most level
     /// with it in the column beside it.
-    func neighbour(of index: Int, _ direction: LibraryModel.Direction, heights: [CGFloat]) -> Int? {
-        let columns = columns(forHeights: heights)
+    func neighbour(of index: Int, _ direction: LibraryModel.Direction) -> Int? {
         guard let column = columns.firstIndex(where: { $0.contains(index) }), let row = columns[column].firstIndex(of: index) else { return nil }
         switch direction {
         case .up: return row > 0 ? columns[column][row - 1] : nil
@@ -139,17 +139,8 @@ extension MasonryLayout {
         case .left, .right:
             let beside = column + (direction == .left ? -1 : 1)
             guard columns.indices.contains(beside) else { return nil }
-            let middle = middles(of: columns[column], heights: heights)[row]
-            let others = middles(of: columns[beside], heights: heights)
-            return others.indices.min { abs(others[$0] - middle) < abs(others[$1] - middle) }.map { columns[beside][$0] }
-        }
-    }
-
-    private func middles(of column: [Int], heights: [CGFloat]) -> [CGFloat] {
-        var top: CGFloat = 0
-        return column.map { index in
-            defer { top += heights[index] + spacing }
-            return top + heights[index] / 2
+            let middle = frames[index].midY
+            return columns[beside].min { abs(frames[$0].midY - middle) < abs(frames[$1].midY - middle) }
         }
     }
 }

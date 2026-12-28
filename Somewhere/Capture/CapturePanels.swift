@@ -101,7 +101,7 @@ extension View {
     /// The ground of a floating panel, in the user's theme.
     @MainActor
     func somewherePanel() -> some View {
-        environment(\.somewhereTheme, ThemeStore.shared.theme)
+        environment(\.somewhereTheme, .daylight)
             .background(SomewhereColor.bg)
             .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.md, style: .continuous))
     }

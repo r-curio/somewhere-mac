@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct MasonryLayoutTests {
     private let spacing = LibraryMetrics.gridSpacing
-    private let minWidth = LibraryMetrics.defaultCardSize
+    private let minWidth: CGFloat = 180
 
     @Test func fitsAsManyColumnsAsTheWidthAllows() {
         // Five minimum-width columns and their gaps fit exactly.
@@ -49,6 +49,20 @@ struct MasonryLayoutTests {
         for column in columns {
             #expect(column == column.sorted())
         }
+    }
+
+    @Test func widthChangesKeepColumnsAndKeyboardNeighboursUntilTheCountChanges() {
+        let two = MasonryLayout(availableWidth: 400, columns: 2, spacing: spacing)
+        let original = two.placement(forHeights: [100, 101, 90, 110])
+        let wider = MasonryLayout(availableWidth: 420, columns: 2, spacing: spacing)
+        let resized = wider.placement(forHeights: [105, 102, 90, 110], keeping: original)
+        #expect(resized.columns == [[0, 2], [1, 3]])
+        #expect(resized.neighbour(of: 0, .down) == 2)
+        #expect(resized.neighbour(of: 2, .right) == 3)
+        #expect(resized.frames[2].minY == 105 + spacing)
+        #expect(resized.frames[2].width == wider.columnWidth)
+        let three = MasonryLayout(availableWidth: 620, columns: 3, spacing: spacing)
+        #expect(three.placement(forHeights: [105, 102, 90, 110], keeping: resized).columns == [[0], [1], [2, 3]])
     }
 
     @Test func placesEveryCardWithoutOverlaps() {
@@ -113,6 +127,13 @@ struct CardSizingTests {
     @Test func unknownPicturesUseTheFallbackShape() {
         #expect(CardSizing.pictureHeight(aspectRatio: nil, width: width)
             == CardSizing.pictureHeight(aspectRatio: LibraryMetrics.fallbackAspectRatio, width: width))
+    }
+
+    @Test func textCardsUseTheirMinimumAspectRatioAndKeepTheTitle() {
+        let note = CardContent(item: Item(type: .note, title: "Launch", text: "Start here"), aspectRatio: nil)
+        #expect(note == .note("Start here", title: "Launch"))
+        #expect(CardSizing.height(of: note, width: 239) == 181)
+        #expect(CardSizing.height(of: .quote("Short", speaker: nil), width: 239) == 208)
     }
 
     @Test func longerTextMakesATallerCardUpToTheLineLimit() {

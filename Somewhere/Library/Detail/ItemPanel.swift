@@ -9,7 +9,7 @@ struct ItemPanel: View {
     @State private var copied = Confirmation()
 
     var body: some View {
-        ScrollView {
+        LibraryScrollView {
             VStack(alignment: .leading, spacing: SomewhereSpacing.s6) {
                 controls
                 if item.isTrashed {
@@ -99,7 +99,6 @@ struct ItemPanel: View {
             .padding(SomewhereSpacing.s6)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollIndicators(.never)
     }
 
     /// The user's own words. A note item is already nothing but that, so it has no second one.
@@ -253,9 +252,19 @@ struct PaletteSwatch: View {
     let model: LibraryModel
     let hex: String
     let isInTrash: Bool
+    var circular = false
+
+    @ViewBuilder private var swatch: some View {
+        let colour = Color(hexString: hex) ?? SomewhereColor.surface
+        if circular {
+            Circle().fill(colour).frame(width: 26, height: 26)
+                .overlay(Circle().strokeBorder(SomewhereColor.ring, lineWidth: 0.5))
+        } else {
+            SomewhereSwatch(colour: colour, size: SomewhereSpacing.s5)
+        }
+    }
 
     var body: some View {
-        let swatch = SomewhereSwatch(colour: Color(hexString: hex) ?? SomewhereColor.surface, size: SomewhereSpacing.s5)
         // Searching for a colour leaves the Trash, so there it is only shown.
         if isInTrash {
             swatch

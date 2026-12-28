@@ -44,12 +44,11 @@ struct SimilarSavesTests {
 }
 
 struct InspectorInfoTests {
-    @Test @MainActor func aPictureKeepsItsShapeInsideTheSpaceAtTheTop() {
-        let tall = CardSizing.inspectorPreviewWidth(of: .picture(aspectRatio: 0.75))
-        #expect(tall == 150)
-        #expect(CardSizing.pictureHeight(aspectRatio: 0.75, width: tall) <= LibraryMetrics.inspectorPictureHeight)
-        #expect(CardSizing.inspectorPreviewWidth(of: .picture(aspectRatio: 2)) == LibraryMetrics.inspectorContentWidth, "A wide one stops at the sides")
-        #expect(CardSizing.inspectorPreviewWidth(of: .note("Words")) == LibraryMetrics.inspectorContentWidth)
+    @Test func fullWidthPreviewStaysWithinItsHeightLimit() {
+        #expect(CardSizing.inspectorPreviewHeight(aspectRatio: 0.75, width: 273, panelHeight: 840) == 210)
+        #expect(CardSizing.inspectorPreviewHeight(aspectRatio: 2, width: 274, panelHeight: 840) == 137)
+        #expect(CardSizing.inspectorPreviewHeight(aspectRatio: 1, width: 273, panelHeight: 730) == 152)
+        #expect(CardSizing.inspectorPreviewHeight(aspectRatio: 1, width: 273, panelHeight: 700) == 143)
     }
 
     @Test func copyTakesTheLinkTheFileOrTheWords() {

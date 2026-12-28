@@ -287,6 +287,12 @@ extension View {
 
 /// Inside a sidebar row.
 enum SomewhereRowSpacing {
+    static let libraryHeight: CGFloat = 34
+    static let libraryInset: CGFloat = 11
+    static let libraryIcon: CGFloat = 18
+    static let libraryGap: CGFloat = 9
+    static let libraryRadius: CGFloat = 8
+    static let count = SomewhereTextStyle(size: 11, leading: 16, tracking: SomewhereTracking.normal, weight: .medium)
     static let leading: CGFloat = 10
     static let trailing: CGFloat = SomewhereSpacing.s3
     static let gap: CGFloat = 10
@@ -355,4 +361,15 @@ enum SomewhereControlSize: Sendable, CaseIterable {
     var height: CGFloat { textStyle.leading + verticalPadding * 2 }
 
     var iconSize: CGFloat { SomewhereIconSize.regular }
+}
+
+enum LibraryAccent {
+    static let quotePaper = ColorToken(name: "quote-paper", value: 0xE4EDDA).color
+    static let quoteInk = ColorToken(name: "quote-ink", value: 0x263924).color
+    static let notePaper = ColorToken(name: "note-paper", value: 0xEDF0F7).color
+    static let ink = ColorToken(name: "library-ink", value: 0x2149AC).color
+    static let wash = SomewhereTheme.daylight.selected.color
+    static let accent = SomewhereTheme.daylight.fill.color
+    static let line = ColorToken(name: "library-line", value: 0xE4E6EA).color
+    static let search = ColorToken(name: "library-search", value: 0xF5F6F8).color
 }

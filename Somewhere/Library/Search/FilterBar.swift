@@ -1,145 +1,343 @@
 import SwiftUI
 
-/// The filters to choose from. One that is on has a check, and choosing it again takes it off.
-struct FilterMenu: View {
-    @Bindable var model: LibraryModel
+private typealias FilterGroup = LibraryQuery.Filter
+private typealias Pick = LibraryQuery.Pick
 
-    @State private var isPickingColour = false
+/// Each button owns its popover so it stays anchored as the grid and inspector resize.
+struct FilterBar: View {
+    let model: LibraryModel
+
+    @State private var compact = false
 
     var body: some View {
-        ToolbarMenu(label: String(localized: "Filter"), icon: .filter2Line) {
-            ForEach(LibraryQuery.Filter.allCases.filter(isUseful), id: \.self) { filter in
-                switch filter {
-                case .inbox: Toggle(filter.name, isOn: $model.query.inboxOnly)
-                case .colour: Button(filter.name) { isPickingColour = true }
-                default: Menu(filter.name) { choices(for: filter) }
-                }
+        HStack(spacing: 5) {
+            ForEach(FilterGroup.quick, id: \.self) { group in
+                FilterButton(model: model, group: group, compact: compact)
             }
+            FilterButton(model: model, group: nil, compact: compact)
         }
-        .popover(isPresented: $isPickingColour, arrowEdge: .bottom) {
-            ColourPicker { hex in
-                isPickingColour = false
-                model.query.colour = hex
-            }
-        }
-    }
-
-    /// Leaves out filters with nothing to choose, and ones that repeat the open place.
-    private func isUseful(_ filter: LibraryQuery.Filter) -> Bool {
-        switch filter {
-        case .space: !model.spaces.isEmpty
-        case .tag: !model.usedTags.isEmpty
-        case .source: !model.usedApps.isEmpty || !model.usedSites.isEmpty
-        case .inbox: model.section != .inbox && model.section != .trash
-        case .type, .date, .colour, .orientation, .size: true
-        }
-    }
-
-    @ViewBuilder private func choices(for filter: LibraryQuery.Filter) -> some View {
-        switch filter {
-        case .type:
-            ForEach(model.usedTypes, id: \.self) { type in
-                Toggle(isOn: isOn(\.type, type)) { Label(type.name, icon: type.symbol) }
-            }
-        case .space:
-            ForEach(model.spaces) { space in
-                Toggle(space.name, isOn: Binding { model.query.spaceIDs == [space.id] } set: { model.query.spaceIDs = $0 ? [space.id] : [] })
-            }
-        case .tag:
-            ForEach(model.usedTags, id: \.self) { tag in
-                Toggle(tag, isOn: isOn(\.tag, tag))
-            }
-        case .source:
-            Section {
-                ForEach(model.usedApps, id: \.self) { app in
-                    Toggle(app, isOn: isOn(\.source, .app(app)))
-                }
-            }
-            Section {
-                ForEach(model.usedSites, id: \.self) { site in
-                    Toggle(site, isOn: isOn(\.source, .site(site)))
-                }
-            }
-        case .date:
-            ForEach(LibraryQuery.DateRange.allCases, id: \.self) { range in
-                Toggle(range.name, isOn: isOn(\.date, range))
-            }
-        case .orientation:
-            ForEach(LibraryQuery.Orientation.allCases, id: \.self) { orientation in
-                Toggle(isOn: isOn(\.orientation, orientation)) { Label(orientation.name, icon: orientation.symbol) }
-            }
-        case .size:
-            ForEach(LibraryQuery.SizeRange.allCases, id: \.self) { size in
-                Toggle(size.name, isOn: isOn(\.size, size))
-            }
-        case .colour, .inbox:
-            EmptyView()
-        }
-    }
-
-    private func isOn<Value: Equatable>(_ filter: WritableKeyPath<LibraryQuery, Value?>, _ value: Value) -> Binding<Bool> {
-        Binding { model.query[keyPath: filter] == value } set: { model.query[keyPath: filter] = $0 ? value : nil }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 435 } action: { compact = $0 }
     }
 }
 
-/// The filters that are on, in a row under the toolbar. Clicking one takes it off.
+private struct FilterButton: View {
+    let model: LibraryModel
+    let group: FilterGroup?
+    let compact: Bool
+    @State private var open = false
+    @State private var hovered = false
+
+    var body: some View {
+        let count = model.query.picks.count { pick in
+            group.map { $0 == pick.filter } ?? !FilterGroup.quick.contains(pick.filter)
+        }
+        let name = group?.name ?? String(localized: "Add filter")
+        Button { open.toggle() } label: {
+            HStack(spacing: 6) {
+                SomewhereIcon(group?.icon ?? .addLine, size: 17)
+                if !compact { Text(name).font(.system(size: 13, weight: .medium)).lineLimit(1) }
+                if count > 0 {
+                    Text(count, format: .number).font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 4).background(LibraryAccent.wash, in: RoundedRectangle(cornerRadius: 4))
+                }
+            }
+            .foregroundStyle(open || count > 0 ? LibraryAccent.ink : SomewhereColor.textMuted)
+            .padding(.horizontal, compact ? 5 : 10).frame(height: 31)
+            .background(open ? LibraryAccent.wash : hovered ? SomewhereColor.surface : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityLabel(name)
+        .accessibilityValue(count.formatted())
+        .help(name)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            FilterPopup(model: model, root: group)
+                .background(SomewhereColor.bg)
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+private struct FilterPopup: View {
+    let model: LibraryModel
+    let root: FilterGroup?
+    @State private var nested: FilterGroup?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let group = root ?? nested {
+                if root == nil {
+                    Button { nested = nil } label: {
+                        HStack {
+                            SomewhereIcon(.leftLine, size: 16)
+                            Text(group.name).fontWeight(.semibold)
+                        }.padding(7)
+                    }.buttonStyle(.plain)
+                }
+                if group == .colour {
+                    ColourPicker(model: model)
+                } else {
+                    FilterOptions(model: model, group: group, counts: model.filterCounts(group))
+                        .id(group)
+                }
+                if model.query.has(group) {
+                    Divider()
+                    HStack {
+                        Button("Clear") { model.query.clear(group) }
+                        Spacer()
+                        Button("Done") { dismiss() }.fontWeight(.semibold)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(LibraryAccent.ink).padding(6)
+                }
+            } else {
+                ForEach(FilterGroup.allCases.filter { !FilterGroup.quick.contains($0) }, id: \.self) { group in
+                    FilterRow(name: group.name, icon: group.icon, selected: model.query.has(group)) { nested = group }
+                }
+            }
+        }
+        .frame(width: root == .tag ? 292 : root == .colour ? 250 : 228)
+        .padding(9)
+        .foregroundStyle(SomewhereColor.text)
+    }
+}
+
+private struct FilterOptions: View {
+    let model: LibraryModel
+    let group: FilterGroup
+    let counts: [Pick: Int]
+    @State private var search = ""
+
+    private var choices: [Pick] {
+        switch group {
+        case .type: model.usedTypes.map(Pick.type)
+        case .tag: model.usedTags.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map(Pick.tag)
+        case .space: model.spaces.map { .space($0.id) }
+        case .date: LibraryQuery.DateRange.allCases.map(Pick.date)
+        case .source: model.usedApps.map { .source(.app($0)) } + model.usedSites.map { .source(.site($0)) }
+        case .status: LibraryQuery.Status.allCases.map(Pick.status)
+        case .has: LibraryQuery.Attribute.allCases.map(Pick.has)
+        case .orientation: LibraryQuery.Orientation.allCases.map(Pick.orientation)
+        case .size: LibraryQuery.SizeRange.allCases.map(Pick.size)
+        case .colour: []
+        }
+    }
+
+    var body: some View {
+        let options = choices.filter { search.isEmpty || model.label(for: $0).localizedStandardContains(search) }
+        if [.tag, .space, .source].contains(group) {
+            SomewhereSearchField(String(localized: "Search \(group.name)"), text: $search)
+                .onSubmit { if let first = options.first { model.query.toggle(first) } }
+        }
+        if options.isEmpty {
+            Text("No options found").foregroundStyle(SomewhereColor.textMuted).padding()
+        } else if group == .tag {
+            let letters = Dictionary(grouping: options) { model.label(for: $0).prefix(1).uppercased() }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 6) {
+                    ForEach(letters.keys.sorted(), id: \.self) { letter in
+                        Text(letter).font(.caption.weight(.medium)).foregroundStyle(SomewhereColor.textMuted).padding(.top, 6)
+                        FlowLayout(spacing: 6) {
+                            ForEach(letters[letter] ?? [], id: \.self) { row($0) }
+                        }
+                    }
+                }.padding(.horizontal, 4)
+            }.frame(height: min(320, CGFloat(options.count + letters.count) * 34))
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(options, id: \.self) { row($0) }
+                }
+            }.frame(height: min(306, CGFloat(options.count) * 34))
+        }
+    }
+
+    private func row(_ pick: Pick) -> some View {
+        let key: Pick = if case .tag(let tag) = pick { .tag(Tags.key(tag)) } else { pick }
+        return FilterRow(name: model.label(for: pick), icon: model.symbol(for: pick), tint: model.tint(for: pick),
+                         selected: model.query.picks.contains(pick), count: counts[key, default: 0], compact: group == .tag) {
+            model.query.toggle(pick)
+        }
+    }
+}
+
+struct FilterRow: View {
+    let name: String
+    let icon: SomewhereIconName
+    var tint: Color?
+    let selected: Bool
+    var count: Int?
+    var compact = false
+    var disclosure = true
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: compact ? 4 : 8) {
+                SomewhereIcon(icon, size: compact ? 14 : 16)
+                    .foregroundStyle(tint ?? (selected ? LibraryAccent.ink : SomewhereColor.textMuted))
+                Text(name).lineLimit(1)
+                if !compact { Spacer(minLength: 4) }
+                if let count {
+                    Text(count, format: .number).font(.caption).monospacedDigit().foregroundStyle(SomewhereColor.textMuted)
+                }
+                if selected { SomewhereIcon(.checkLine, size: 14) }
+                if count == nil && disclosure { SomewhereIcon(.rightLine, size: 14) }
+            }
+            .font(.system(size: 13, weight: selected ? .medium : .regular))
+            .foregroundStyle(selected ? LibraryAccent.ink : SomewhereColor.text)
+            .padding(.horizontal, 8).frame(height: compact ? 28 : 34)
+            .background(selected ? LibraryAccent.wash : hovered ? SomewhereColor.ring : compact ? SomewhereColor.surface : .clear,
+                        in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).onHover { hovered = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(name)
+    }
+}
+
 struct ActiveFilters: View {
     let model: LibraryModel
 
     var body: some View {
-        FlowLayout {
-            ForEach(LibraryQuery.Filter.allCases.filter(model.query.has), id: \.self) { filter in
-                SomewhereFilterChip(model.name(of: filter)) {
-                    model.query.clear(filter)
+        ViewThatFits(in: .vertical) {
+            chips.fixedSize(horizontal: false, vertical: true)
+            ScrollView { chips }
+        }.frame(maxHeight: 100, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var chips: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(model.query.picks, id: \.self) { pick in
+                SomewhereFilterChip(model.label(for: pick)) {
+                    model.query.toggle(pick)
                 } icon: {
-                    // The other names say enough by themselves.
-                    if filter == .colour {
-                        SomewhereSwatch(colour: Color(hexString: model.query.colour) ?? SomewhereColor.surface, size: SomewhereIconSize.small)
+                    if case .colour(let hex) = pick {
+                        Circle().fill(Color(hexString: hex) ?? .clear)
+                            .overlay(Circle().strokeBorder(SomewhereColor.ring, lineWidth: 1))
+                            .frame(width: 13, height: 13)
+                    } else {
+                        SomewhereIcon(model.symbol(for: pick), size: 14)
+                            .foregroundStyle(model.tint(for: pick) ?? LibraryAccent.ink)
                     }
                 }
-                .transition(.somewhereGrow())
             }
-        }
-        .animatesLayout(with: LibraryQuery.Filter.allCases.filter(model.query.has))
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// MARK: - Names and icons
-
 extension LibraryQuery.Filter {
+    static let quick: [Self] = [.type, .tag, .colour, .space]
+
     var name: String {
         switch self {
         case .type: String(localized: "Type")
-        case .space: String(localized: "Space")
-        case .tag: String(localized: "Tag")
+        case .space: String(localized: "Spaces")
+        case .tag: String(localized: "Tags")
         case .source: String(localized: "Source")
-        case .date: String(localized: "Date")
-        case .colour: String(localized: "Colour")
+        case .date: String(localized: "Date saved")
+        case .colour: String(localized: "Color")
         case .orientation: String(localized: "Shape")
         case .size: String(localized: "Size")
-        case .inbox: String(localized: "Unsorted")
+        case .status: String(localized: "Status")
+        case .has: String(localized: "Has")
+        }
+    }
+
+    var icon: SomewhereIconName {
+        switch self {
+        case .type: .gridLine
+        case .space: .folderLine
+        case .tag: .hashtagLine
+        case .source: .world2Line
+        case .date: .timeLine
+        case .colour: .palette2Line
+        case .orientation: .rectangleLine
+        case .size: .fullscreenLine
+        case .status: .starLine
+        case .has: .listCheckLine
+        }
+    }
+}
+
+extension LibraryQuery.Status {
+    var name: String {
+        switch self {
+        case .unstarred: String(localized: "Unstarred")
+        case .filed: String(localized: "In a space")
+        case .favorite: String(localized: "Favorite")
+        case .unsorted: String(localized: "Unsorted")
         }
     }
 }
 
 extension LibraryModel {
-    /// What a filter is set to, for its chip.
-    func name(of filter: LibraryQuery.Filter) -> String {
-        switch filter {
-        case .type: query.type?.name ?? ""
-        case .space: spaces.filter { query.spaceIDs.contains($0.id) }.map(\.name).formatted(.list(type: .or))
-        case .tag: query.tag ?? ""
-        case .source: query.source?.name ?? ""
-        case .date: query.date?.name ?? ""
-        case .colour: query.colour ?? ""
-        case .orientation: query.orientation?.name ?? ""
-        case .size: query.size?.name ?? ""
-        case .inbox: filter.name
+    func label(for pick: LibraryQuery.Pick) -> String {
+        switch pick {
+        case .type(let type): type.filterLabel
+        case .space(let id): spaces.first { $0.id == id }?.name ?? ""
+        case .tag(let name), .colour(let name): name
+        case .source(let source): source.name
+        case .date(let date): date.name
+        case .orientation(let shape): shape.name
+        case .size(let size): size.name
+        case .status(let status): status.name
+        case .has(.tags): String(localized: "Tags")
+        case .has(.note): String(localized: "Notes")
+        case .has(.link): String(localized: "Source link")
+        case .has(.palette): String(localized: "Color palette")
         }
+    }
+
+    func symbol(for pick: LibraryQuery.Pick) -> SomewhereIconName {
+        switch pick {
+        case .type(let type): type.symbol
+        case .space(let id): spaces.first { $0.id == id }?.libraryIcon ?? .folderLine
+        case .orientation(let shape): shape.symbol
+        case .source(.app): .computerLine
+        case .status(.unstarred): .starLine
+        case .status(.filed): .folderLine
+        case .status(.favorite): .starFill
+        case .status(.unsorted): .inboxLine
+        case .has(.tags): .hashtagLine
+        case .has(.note): .textLine
+        case .has(.link): .linkLine
+        case .has(.palette): .palette2Line
+        default: pick.filter.icon
+        }
+    }
+
+    func tint(for pick: LibraryQuery.Pick) -> Color? {
+        guard case .space(let id) = pick else { return nil }
+        return spaces.first { $0.id == id }?.libraryTint
     }
 }
 
+extension Space {
+    var libraryIcon: SomewhereIconName { shownIcon == SpaceIcon.standard ? .folderLine : shownIcon }
+    var libraryTint: Color? { shownColour.map { SomewhereTheme.daylight.space($0).color } }
+}
+
 extension ItemType {
+    var filterLabel: String {
+        switch self {
+        case .image: String(localized: "Images")
+        case .screenshot: String(localized: "Screenshots")
+        case .gif: String(localized: "GIFs")
+        case .video: String(localized: "Videos")
+        case .pdf: String(localized: "PDFs")
+        case .link: String(localized: "Links")
+        case .quote: String(localized: "Quotes")
+        case .note: String(localized: "Notes")
+        case .colour: String(localized: "Colors")
+        case .post: String(localized: "Posts")
+        }
+    }
+
     var name: String {
         switch self {
         case .image: String(localized: "Image")

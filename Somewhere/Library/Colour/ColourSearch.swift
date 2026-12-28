@@ -17,18 +17,29 @@ enum ColourSearch {
     /// more of the picture, so it comes before an equally close match further down.
     /// Equal matches keep the order they came in.
     static func rank(_ items: [Item], by hex: String) -> [Item] {
-        guard let wanted = LabColour(hex: hex) else { return [] }
-        let cutOff = cutOff(for: wanted)
-        return items.enumerated()
-            .compactMap { offset, item in score(item.palette, against: wanted, cutOff: cutOff).map { (offset, item, $0) } }
-            .sorted { ($0.2, $0.0) < ($1.2, $1.0) }
-            .map(\.1)
+        rank(items, by: [hex])
     }
 
-    private static func score(_ palette: [String], against wanted: LabColour, cutOff: Double) -> Double? {
-        palette.enumerated().compactMap { place, hex -> Double? in
-            guard let distance = LabColour(hex: hex)?.distance(to: wanted), distance <= cutOff else { return nil }
-            return distance + Double(place) * stepDown
-        }.min()
+    /// A save matching multiple colours appears once, at its best palette distance.
+    static func rank(_ items: [Item], by hexes: [String]) -> [Item] {
+        let targets = hexes.compactMap(LabColour.init(hex:)).map { ($0, cutOff(for: $0)) }
+        var cache: [String: Double] = [:]
+        var scores: [(offset: Int, item: Item, score: Double)] = []
+        for (offset, item) in items.enumerated() {
+            var best = Double.infinity
+            for (position, hex) in item.palette.enumerated() {
+                if cache[hex] == nil, let colour = LabColour(hex: hex) {
+                    var closest = Double.infinity
+                    for (target, limit) in targets {
+                        let distance = colour.distance(to: target)
+                        if distance <= limit { closest = min(closest, distance) }
+                    }
+                    cache[hex] = closest
+                }
+                best = min(best, (cache[hex] ?? .infinity) + Double(position) * stepDown)
+            }
+            if best.isFinite { scores.append((offset, item, best)) }
+        }
+        return scores.sorted { ($0.score, $0.offset) < ($1.score, $1.offset) }.map(\.item)
     }
 }

@@ -7,7 +7,7 @@ extension LibraryModel {
         if settings.isOpen { return settings.handle(key, modifiers: modifiers) }
         // Its buttons have the keys they need.
         if welcome.isOpen { return false }
-        if key == .character("f"), modifiers == .command {
+        if key == .character("f") || key == .character("k"), modifiers == .command {
             focusSearch()
             return true
         }
@@ -20,8 +20,6 @@ extension LibraryModel {
         switch key {
         case .character("a") where modifiers == .command: selectAll()
         // The plus shares a key with the equals sign.
-        case .character("="), .character("+"): if modifiers.contains(.command) { resizeCards(.bigger) } else { return false }
-        case .character("-") where modifiers == .command: resizeCards(.smaller)
         case .escape where !selection.isEmpty || inspectedID != nil: clearSelection()
         case .escape where query.isActive: clearSearch()
         case .left where modifiers != .command: moveSelection(.left, extending: modifiers == .shift)
@@ -46,7 +44,7 @@ extension LibraryModel {
         if selection.count == 1 { return selection.first }
         guard selection.isEmpty else { return nil }
         if let inspectedID { return inspectedID }
-        return showsResultList ? currentResult(in: visibleItems) : nil
+        return hasTextResults ? currentResult(in: visibleItems) : nil
     }
 
     /// One item in the Inbox goes straight to the Trash, like the other sorting keys. Anything else asks first.

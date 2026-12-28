@@ -2,18 +2,21 @@ import Foundation
 
 /// Searching and filtering. The query narrows whichever place is open, and stays while moving between them.
 extension LibraryModel {
-    /// What the grid or the result list shows, in order.
+    /// What the grid shows, in order.
     var visibleItems: [Item] {
-        let snapshot = snapshot, section = section, query = query, matches = textMatches
+        let snapshot = snapshot, matches = textMatches
+        var query = self.query
+        if let previewColour, !query.picks.contains(.colour(previewColour)) { query.toggle(.colour(previewColour)) }
+        let section: LibrarySection = previewColour != nil && !self.query.isActive && self.section == .inbox ? .all : self.section
         // Sorting is off for a colour, so it doesn't decide between equal matches either.
-        let order = query.colour == nil ? view.order : .newest
+        let order = !query.has(.colour) ? view.order : .newest
         if let visible = known.visible, visible.section == section, visible.query == query, visible.matches == matches, visible.order == order {
             return visible.items
         }
         var items = sortedItems(in: section, order)
         if query.isActive {
             var search = query
-            search.spaceIDs = SpaceTree.including(query.spaceIDs, in: snapshot.spaces)
+            if query.has(.space) { search.spaceIDs = SpaceTree.including(query.spaceIDs, in: snapshot.spaces) }
             items = search.matches(in: items, ranked: matches, pixelSizes: snapshot.pixelSizes)
         }
         known.visible = (section, query, matches, order, items)
@@ -28,15 +31,11 @@ extension LibraryModel {
         return items
     }
 
-    /// True once there are results for typed words, which are listed with the match in view.
-    /// Filters and colours alone keep the grid, where pictures are easier to compare.
-    var showsResultList: Bool { query.hasText && textMatches != nil }
-
-    /// True while a list is shown rather than the grid.
-    var showsList: Bool { showsResultList || view.layout == .list }
+    /// Return and the arrow keys navigate the ranked cards once search has finished.
+    var hasTextResults: Bool { query.hasText && textMatches != nil }
 
     /// Typed words and colours put the best match first, whatever the order chosen for the library.
-    var isRanked: Bool { query.hasText || query.colour != nil }
+    var isRanked: Bool { query.hasText || query.has(.colour) }
 
     /// The result the keyboard is on.
     func currentResult(in items: [Item]) -> UUID? {
@@ -124,8 +123,50 @@ extension LibraryModel {
 
     /// Drops filters on a Space or tag that no longer exists, so nothing is hidden by a chip with no name.
     func keepFiltersValid() {
-        if !query.spaceIDs.isEmpty, !spaces.contains(where: { query.spaceIDs.contains($0.id) }) { query.clear(.space) }
-        if let tag = query.tag, !searchedItems.contains(where: { $0.tags.contains { Tags.matches($0, tag) } }) { query.clear(.tag) }
+        guard query.has(.space) || query.has(.tag) else { return }
+        let ids = Set(spaces.map(\.id))
+        let names = query.has(.tag) ? Set(usedTags.map(Tags.key)) : []
+        var valid = query
+        for pick in query.picks {
+            switch pick {
+            case .space(let id) where !ids.contains(id): valid.toggle(pick)
+            case .tag(let tag) where !names.contains(Tags.key(tag)): valid.toggle(pick)
+            default: break
+            }
+        }
+        if valid != query { query = valid }
+    }
+
+    /// Count matching saves with all other filters in effect. Starting a search from
+    /// Unsorted will search All saves, so the first menu uses that same scope.
+    func filterCounts(_ group: LibraryQuery.Filter) -> [LibraryQuery.Pick: Int] {
+        var search = query
+        search.clear(group)
+        if search.has(.space) { search.spaceIDs = SpaceTree.including(search.spaceIDs, in: spaces) }
+        let place: LibrarySection = section == .inbox && !query.isActive ? .all : section
+        let pool = search.matches(in: items(in: place), ranked: textMatches, pixelSizes: snapshot.pixelSizes)
+        var counts: [LibraryQuery.Pick: Int] = [:]
+        if group == .date {
+            for range in LibraryQuery.DateRange.allCases {
+                let start = range.start(now: .now, calendar: .current)
+                counts[.date(range)] = pool.count { $0.createdAt >= start }
+            }
+        } else if group == .space {
+            var parents: [UUID: UUID] = [:]
+            for space in spaces { parents[space.id] = space.parentID }
+            for item in pool {
+                for id in Set(item.spaceIDs + item.spaceIDs.compactMap({ parents[$0] })) {
+                    counts[.space(id), default: 0] += 1
+                }
+            }
+        } else {
+            for item in pool {
+                for pick in group.values(for: item, pixels: snapshot.pixelSizes[item.id]) {
+                    counts[pick, default: 0] += 1
+                }
+            }
+        }
+        return counts
     }
 
     // MARK: - What can be filtered by

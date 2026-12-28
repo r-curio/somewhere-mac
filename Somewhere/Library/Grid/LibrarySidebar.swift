@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// The window buttons' strip, the places in the library, the Spaces, and Settings at the foot.
+/// The window buttons' strip, the places in the library, and the Spaces.
 /// Folded, it is a strip of the same icons, which opens while the pointer stays on it.
 struct LibrarySidebar: View {
     let model: LibraryModel
     let dropState: LibraryDropState
     let editing: SpaceEditing
     let isDocked: Bool
+    @State private var hoveringSpaces = false
     let setDocked: (Bool) -> Void
     let show: () -> Void
     let rename: (Space) -> Void
@@ -14,50 +15,72 @@ struct LibrarySidebar: View {
     @HotReload() private var hotReload
     @Environment(\.sidebarFold) private var fold
 
+    @Environment(\.somewhereTheme) private var theme
+
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
-            SomewhereButtonGroup(isOnWindow: true) {
-                // In the same order as FoldedSidebarActions, so they don't swap as the sidebar folds.
-                SomewhereGroupButton(
-                    isDocked ? String(localized: "Hide sidebar") : String(localized: "Keep sidebar open"), icon: .sidebarLeftLine
-                ) { setDocked(!isDocked) }
-                NewCaptureButton()
+            Button { setDocked(!isDocked) } label: {
+                SomewhereIcon(.sidebarLeftLine, size: 18)
+                    .foregroundStyle(theme.onWindowMuted.color)
+                    .frame(width: 34, height: 34).contentShape(Rectangle())
             }
-            .fixedSize()
+            .buttonStyle(.somewherePress)
+            .help(isDocked ? "Hide sidebar" : "Keep sidebar open")
+            .accessibilityLabel(isDocked ? "Hide sidebar" : "Keep sidebar open")
+            .padding(.trailing, 15)
             .opacity(fold.names)
             .disabled(fold.names == 0)
             .accessibilityHidden(fold.isFolded)
             .frame(minWidth: .zero, maxWidth: .infinity, alignment: .trailing)
-            .frame(height: LibraryMetrics.titleBarHeight)
-            .padding(.top, LibraryMetrics.titleBarInset)
-            ScrollView {
+            .frame(height: 50)
+            LibraryScrollView {
                 VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
+                    if fold.names > 0 {
+                        HStack(spacing: 8) {
+                            Image(.daylightWisp).resizable().scaledToFit().frame(width: 32, height: 32)
+                            Text("Somewhere").font(.system(size: 18, weight: .semibold)).foregroundStyle(theme.onWindow.color)
+                        }
+                        .fixedSize().padding(.leading, 2).padding(.bottom, 21).opacity(fold.names)
+                    }
+                    LibrarySidebarRow(model: model, section: .all, icon: .gridLine, dropState: dropState)
                     LibrarySidebarRow(
-                        model: model, section: .inbox, icon: .hauntedUnsorted,
-                        emphasizesCount: model.inboxCount > 0, dropState: dropState, takesDrops: true
+                        model: model, section: .inbox, icon: .inboxLine,
+                        dropState: dropState, takesDrops: true
                     )
-                    LibrarySidebarRow(model: model, section: .all, icon: .hauntedAllSaves, dropState: dropState)
-                    LibrarySidebarRow(model: model, section: .favorites, icon: .hauntedFavorites, dropState: dropState)
-                    LibrarySidebarRow(model: model, section: .tags, icon: .hauntedTags, dropState: dropState)
-                    LibrarySidebarRow(model: model, section: .trash, icon: .hauntedTrash, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .favorites, icon: .starLine, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .tags, icon: .hashtagLine, dropState: dropState)
+                    LibrarySidebarRow(model: model, section: .trash, icon: .delete2Line, dropState: dropState)
                         .contextMenu {
                             Button("Empty Trash") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
                         }
-                    Text("Spaces")
-                        .modifier(SpacesHeading())
+                    HStack(spacing: 0) {
+                        Text("Spaces").modifier(SpacesHeading())
+                        if fold.names > 0 {
+                            Button {
+                                show()
+                                editing.isCreating = true
+                            } label: {
+                                SomewhereIcon(.addLine, size: 16).frame(width: 30, height: 24)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(theme.onWindowMuted.color)
+                            .help("New Space").accessibilityLabel("New Space")
+                            .opacity(hoveringSpaces ? fold.names : 0)
+                        }
+                    }
+                    .frame(height: 17)
+                    .contentShape(Rectangle())
+                    .onHover { hoveringSpaces = $0 }
+                    .padding(.top, 18)
+                    .padding(.bottom, 6)
                     SpaceList(model: model, dropState: dropState, editing: editing, show: show, rename: rename)
                 }
-                .padding(.horizontal, fold.rowInset)
-                .padding(.top, SomewhereSpacing.s3 + LibraryMetrics.rowGap)
+                .padding(.horizontal, fold.rowInset + 17 * fold.openness)
+                .padding(.top, 8)
                 .padding(.bottom, SomewhereSpacing.s3)
             }
-            .scrollIndicators(.never)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropState.rowsViewport = $0 }
-            Button { AppActions.shared.perform(.openSettings) } label: {
-                SomewhereSidebarRow(title: String(localized: "Settings"), leading: .icon(.hauntedSettings))
-            }
-            .buttonStyle(.somewherePress)
-            .padding(.horizontal, fold.rowInset)
         }
     }
 }
@@ -69,16 +92,7 @@ struct FoldedSidebarActions: View {
     var body: some View {
         SomewhereButtonGroup {
             SomewhereGroupButton(String(localized: "Show sidebar"), icon: .sidebarLeftLine, action: show)
-            NewCaptureButton()
         }
-    }
-}
-
-private struct NewCaptureButton: View {
-    var body: some View {
-        SomewhereGroupButton(String(localized: "New"), icon: .addLine) { AppActions.shared.perform(.showCapturePanel) }
-            // Off until there is a capture panel to open (#7).
-            .disabled(!AppActions.shared.hasHandler(for: .showCapturePanel))
     }
 }
 
@@ -102,8 +116,6 @@ private struct SpacesHeading: ViewModifier {
                     .frame(width: LibraryMetrics.foldedDividerWidth, height: SomewhereStroke.hairline)
                     .opacity(fold.divider * SomewhereOpacity.muted)
             }
-            .padding(.top, SomewhereSpacing.s4 + SomewhereSpacing.s1)
-            .padding(.bottom, SomewhereSpacing.s1 + LibraryMetrics.rowGap)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -141,7 +153,7 @@ private struct LibrarySidebarRow: View {
                 title: model.title(for: section),
                 leading: .icon(icon),
                 iconColour: iconColour,
-                count: count > 0 && keyHint == nil ? count : nil,
+                count: (section == .inbox || section == .trash) && count > 0 && keyHint == nil ? count : nil,
                 emphasizesCount: emphasizesCount,
                 isSelected: isSelected,
                 isDropTarget: isDropTarget || dropState.targetedRow == section,
@@ -162,7 +174,7 @@ private struct LibrarySidebarRow: View {
 
 // MARK: - Spaces
 
-/// The Spaces, each with the ones inside it, then "New Space". Drag a row to reorder it or put it
+/// The Spaces, each with the ones inside it. Drag a row to reorder it or put it
 /// inside another; right-click for the same from a menu.
 private struct SpaceList: View {
     let model: LibraryModel
@@ -200,6 +212,12 @@ private struct SpaceList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
+            if editing.isCreating {
+                SpaceNameField(name: "") { name in
+                    if let name { model.createSpace(named: name) }
+                    editing.isCreating = false
+                }
+            }
             ForEach(SpaceTree.children(of: nil, in: model.spaces)) { space in
                 let inside = SpaceTree.children(of: space.id, in: model.spaces)
                 let isExpanded = !model.collapsedSpaces.contains(space.id)
@@ -220,12 +238,7 @@ private struct SpaceList: View {
                 .zIndex(drag.map { drag in drag.space == space.id || inside.contains { $0.id == drag.space } } == true ? 1 : 0)
                 .transition(.somewhereRise(from: .leading))
             }
-            if editing.isCreating {
-                SpaceNameField(name: "") { name in
-                    if let name { model.createSpace(named: name) }
-                    editing.isCreating = false
-                }
-            } else {
+            if fold.isFolded && !editing.isCreating {
                 Button {
                     // There is no room for a name in the strip.
                     show()
@@ -286,7 +299,7 @@ private struct SpaceList: View {
 
     @ViewBuilder private func row(_ space: Space, isExpanded: Bool? = nil) -> some View {
         if editing.renaming == space.id {
-            SpaceNameField(name: space.name, icon: space.shownIcon, iconColour: colour(of: space), isNested: space.parentID != nil) { name in
+            SpaceNameField(name: space.name, icon: space.libraryIcon, iconColour: colour(of: space), isNested: space.parentID != nil) { name in
                 if let name { model.renameSpace(space.id, to: name) }
                 editing.renaming = nil
             }
@@ -301,7 +314,7 @@ private struct SpaceList: View {
         let isDragged = drag?.space == space.id
         let inside = SpaceTree.children(of: space.id, in: model.spaces)
         return LibrarySidebarRow(
-            model: model, section: .space(space.id), icon: space.shownIcon,
+            model: model, section: .space(space.id), icon: space.libraryIcon,
             isDropTarget: isDragged || drag?.target?.mark == .inside(space.id),
             keyHint: model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey), dropState: dropState, takesDrops: true,
             iconColour: colour(of: space), isNested: space.parentID != nil, isExpanded: isExpanded,
@@ -311,7 +324,7 @@ private struct SpaceList: View {
             GeometryReader { proxy in
                 // Folded, the icon is the whole row and opens the Space.
                 if fold.isOpen, let icon = parts[.icon] {
-                    part(String(localized: "Choose icon"), of: space, over: proxy[icon]) { editing.pickingIcon = space.id }
+                    part(String(localized: "Choose icon and color"), of: space, over: proxy[icon]) { editing.pickingIcon = space.id }
                 }
                 if fold.isOpen, let chevron = parts[.chevron], let isExpanded {
                     part(isExpanded ? String(localized: "Collapse") : String(localized: "Expand"), of: space, over: proxy[chevron]) {
@@ -418,7 +431,7 @@ private struct SpaceNameField: View {
         .foregroundStyle(theme.onWindow.color)
         .padding(.leading, SomewhereRowSpacing.leading)
         .padding(.trailing, SomewhereRowSpacing.trailing)
-        .frame(height: (isNested ? SomewhereControlSize.small : .regular).height)
+        .frame(height: isNested ? SomewhereControlSize.small.height : SomewhereRowSpacing.libraryHeight)
         .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(theme.wash.color))
         .overlay {
             RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)

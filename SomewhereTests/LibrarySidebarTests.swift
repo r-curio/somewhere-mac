@@ -33,7 +33,7 @@ struct LibrarySidebarTests {
     @Test func theInboxIsCalledUnsorted() {
         let model = LibraryModel(store: store)
         #expect(model.title(for: .inbox) == "Unsorted")
-        #expect(LibraryQuery.Filter.inbox.name == "Unsorted")
+        #expect(LibraryQuery.Status.unsorted.name == "Unsorted")
     }
 
     /// Rows scrolled out of sight keep their frames, behind the Settings row or the buttons.

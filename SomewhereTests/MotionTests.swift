@@ -10,7 +10,7 @@ struct MotionTokensTests {
     @Test func everythingIsOverInAThirdOfASecond() {
         let times = [
             SomewhereMotion.press, SomewhereMotion.quick, SomewhereMotion.fold, SomewhereMotion.peek, SomewhereMotion.arrive,
-            SomewhereMotion.leave, SomewhereMotion.fade, SomewhereMotion.move, LibraryMetrics.resizeDuration,
+            SomewhereMotion.leave, SomewhereMotion.fade, SomewhereMotion.move,
             SomewhereMotion.shakeStep * Double(SomewhereMotion.shake.count),
         ]
         for time in times { #expect(time > 0 && time <= 1.0 / 3) }
@@ -95,7 +95,7 @@ struct OpeningMotionTests {
     @Test func theInspectorLeavesTheCardWhereItWasClicked() async throws {
         let model = try await makeModel(items: 120)
         func frame(of id: UUID, width: CGFloat) throws -> CGRect {
-            let items = model.visibleItems, layout = MasonryLayout.library(width: width, cardSize: model.view.cardSize)
+            let items = model.visibleItems, layout = MasonryLayout.library(width: width, inspecting: model.inspectedID != nil)
             model.cardFrames.place(items, model.placement(of: items, in: layout))
             return try #require(model.cardFrames.frames[id])
         }
@@ -105,15 +105,16 @@ struct OpeningMotionTests {
         let before = try frame(of: id, width: model.gridWidth)
         model.select(id)
         #expect(model.heldCard?.id == id)
-        let narrower = model.gridWidth - LibraryMetrics.inspectorWidth - LibraryMetrics.sheetInset
+        let narrower = model.gridWidth - LibraryMetrics.inspectorWidth
         let after = try frame(of: id, width: narrower)
-        let top = 1500 + model.heldScroll
+        let held = try #require(model.heldCard)
+        let top = held.visible(around: after, height: 800).minY
         #expect(abs((before.minY - 1500) / (800 - before.height) - (after.minY - top) / (800 - after.height)) < 0.001)
     }
 
     @Test func theKeyboardTakesOverFromTheCardKeptInPlace() async throws {
         let model = try await makeModel(items: 120)
-        let items = model.visibleItems, layout = MasonryLayout.library(width: model.gridWidth, cardSize: model.view.cardSize)
+        let items = model.visibleItems, layout = MasonryLayout.library(width: model.gridWidth, inspecting: model.inspectedID != nil)
         model.cardFrames.place(items, model.placement(of: items, in: layout))
         model.cardFrames.visible = CGRect(x: 0, y: 0, width: 1132, height: 800)
         let shown = items[0].id, hidden = items[100].id
@@ -125,14 +126,29 @@ struct OpeningMotionTests {
 
         model.clearSelection()
         model.heldCard = nil
-        model.heldScroll = 0
         model.reveal(hidden)
-        #expect(model.heldCard == nil && model.heldScroll == 0, "The grid scrolls to one out of view by itself")
+        #expect(model.heldCard == nil, "The grid scrolls to one out of view by itself")
     }
 
-    @Test func theCardIsKeptUntilTheOthersHaveMoved() async throws {
+    @Test func liveResizeKeepsTheSameAnchorUntilTheDragEnds() async throws {
         let model = try await makeModel(items: 120)
-        let items = model.visibleItems, layout = MasonryLayout.library(width: model.gridWidth, cardSize: model.view.cardSize)
+        let items = model.visibleItems
+        let layout = MasonryLayout.library(width: model.gridWidth, inspecting: false)
+        model.cardFrames.place(items, model.placement(of: items, in: layout))
+        model.cardFrames.visible = CGRect(x: 0, y: 1500, width: 1132, height: 800)
+        let anchor = try #require(model.cardFrames.cardToHold())
+        model.beginWindowResize()
+        #expect(model.heldCard == anchor)
+        model.cardFrames.visible.origin.y = 1800
+        try await Task.sleep(for: .seconds(SomewhereMotion.move + 0.05))
+        #expect(model.heldCard == anchor)
+        model.endWindowResize()
+        try await waitUntil { model.heldCard == nil }
+    }
+
+    @Test func theCardIsKeptUntilLayoutSettles() async throws {
+        let model = try await makeModel(items: 120)
+        let items = model.visibleItems, layout = MasonryLayout.library(width: model.gridWidth, inspecting: model.inspectedID != nil)
         model.cardFrames.place(items, model.placement(of: items, in: layout))
         model.cardFrames.visible = CGRect(x: 0, y: 0, width: 1132, height: 800)
         model.select(items[0].id)

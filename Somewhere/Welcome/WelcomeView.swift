@@ -26,7 +26,7 @@ struct WelcomeView: View {
         .background(SomewhereColor.sheet)
         .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.lg, style: .continuous))
         .environment(\.colorScheme, .light)
-        .padding(LibraryMetrics.sheetInset)
+        .padding(SomewhereSpacing.s2)
         // Into the title bar, around the window buttons.
         .ignoresSafeArea(edges: .top)
         .background(theme.window.color.ignoresSafeArea())

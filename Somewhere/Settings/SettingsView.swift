@@ -9,7 +9,7 @@ struct SettingsView: View {
     @Environment(\.somewhereTheme) private var theme
 
     var body: some View {
-        HStack(spacing: LibraryMetrics.sheetInset) {
+        HStack(spacing: SomewhereSpacing.s2) {
             SettingsSidebar(navigation: navigation)
                 .frame(width: LibraryMetrics.sidebarWidth)
             VStack(spacing: .zero) {
@@ -30,7 +30,7 @@ struct SettingsView: View {
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
         }
-        .padding(LibraryMetrics.sheetInset)
+        .padding(SomewhereSpacing.s2)
         // Into the title bar, level with the window buttons.
         .ignoresSafeArea(edges: .top)
         .background(theme.window.color.ignoresSafeArea())
