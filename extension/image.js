@@ -18,9 +18,10 @@ export async function loadImage(tabId, { imageURL, frameId, pageURL }) {
   return { blob, title: found?.alt };
 }
 
-export async function run(target, func, args = []) {
+/** `world` is "MAIN" for what only the page's own scripts can see. */
+export async function run(target, func, args = [], world = "ISOLATED") {
   try {
-    const [injection] = await chrome.scripting.executeScript({ target, func, args });
+    const [injection] = await chrome.scripting.executeScript({ target, func, args, world });
     return injection?.result ?? undefined;
   } catch {
     return undefined;

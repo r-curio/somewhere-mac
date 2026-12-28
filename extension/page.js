@@ -66,8 +66,8 @@ async function prepareVideo(tabId, request) {
 
 async function prepareLink(tabId, request) {
   if (isPDF(request.url)) return preparePDF(request.url, "", request.url);
-  // A post on a site that can be asked without opening it.
-  const post = await readPost(request.url);
+  // A post on a site that can be asked without opening it, or one in the timeline that was clicked.
+  const post = await readPost(request.url, tabId);
   const saved = post && (await preparePost(post));
   if (saved) return saved;
   const text = await run({ tabId, frameIds: [request.frameId] }, linkText, [request.url]);
@@ -93,7 +93,7 @@ async function preparePage(tabId, request) {
   if (request.useSelection && found?.selection) return prepareQuote(tabId, { ...request, frameId: 0, selectionText: found.selection });
   if (found?.isPDF || (!found && isPDF(request.pageURL))) return preparePDF(request.pageURL, found?.title ?? request.pageTitle, request.pageURL);
 
-  const post = await readPost(request.pageURL, tabId);
+  const post = await readPost(request.pageURL, tabId, { isOpen: true });
   const saved = post && (await preparePost(post, request.pageURL));
   if (saved) return saved;
 
