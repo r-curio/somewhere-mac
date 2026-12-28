@@ -1,12 +1,33 @@
 import SwiftUI
 
-/// The right-click menu on a card.
+/// The right-click menu on a card, or on the picture in the info sheet.
 struct ItemMenu: ViewModifier {
     let model: LibraryModel
     let item: Item
+    /// Where what was done is said: on what was right-clicked, as a save can be on screen twice.
+    let notes: CardNotes
+
+    @State private var chooser: Chooser?
+    /// Not observed, so moving over a card doesn't redraw it.
+    @State private var pointer = Pointer()
+
+    private final class Pointer { var place: CGPoint? }
+
+    private struct Chooser: Identifiable {
+        let id = UUID()
+        let kind: OrganiseChooser.Kind
+        let ids: Set<UUID>
+        let place: CGPoint?
+
+        /// Where the card was clicked, as a tall one's edges can be out of view.
+        var anchor: PopoverAttachmentAnchor {
+            .rect(place.map { .rect(CGRect(origin: $0, size: CGSize(width: 1, height: 1))) } ?? .bounds)
+        }
+    }
 
     func body(content: Content) -> some View {
         content
+            .onContinuousHover { if case .active(let place) = $0 { pointer.place = place } }
             .contextMenu {
                 let ids = model.targets(of: item.id)
                 if ids.count == 1 { Button("Open") { model.open(item.id) } }
@@ -16,43 +37,25 @@ struct ItemMenu: ViewModifier {
                     let areFavorites = model.areFavorites(ids)
                     Button(areFavorites ? "Remove from Favorites" : "Add to Favorites") {
                         model.toggleFavorites(ids)
-                        model.cardNotes.show(
+                        notes.show(
                             areFavorites ? String(localized: "Removed from Favorites") : String(localized: "Added to Favorites"),
                             icon: areFavorites ? .starLine : .starFill, on: ids
                         )
                     }
-                    Menu("Spaces") { SpaceChoices(model: model, ids: ids, saysSoOnCards: true) }
+                    Button("Spaces") { chooser = Chooser(kind: .spaces, ids: ids, place: pointer.place) }
+                    Button("Tags") { chooser = Chooser(kind: .tags, ids: ids, place: pointer.place) }
                 }
                 if ids.count == 1 {
-                    ItemFileActions(model: model, item: item) { model.cardNotes.show(SomewhereCopyButton.done, on: [item.id]) }
+                    ItemFileActions(model: model, item: item) { notes.show(SomewhereCopyButton.done, on: [item.id]) }
                 } else if item.isTrashed {
                     Button("Delete \(ids.count)") { model.confirmDelete(ids) }
                 } else {
                     Button("Move \(ids.count) to Trash") { model.confirmTrash(ids) }
                 }
             }
-    }
-}
-
-/// A tick beside each Space all the items are in. Choosing one adds or removes them.
-struct SpaceChoices: View {
-    let model: LibraryModel
-    let ids: Set<UUID>
-    /// Where nothing else shows which Spaces they are in.
-    var saysSoOnCards = false
-
-    var body: some View {
-        let items = model.items.filter { ids.contains($0.id) }
-        ForEach(model.spaces) { space in
-            Toggle(isOn: Binding {
-                items.allSatisfy { $0.spaceIDs.contains(space.id) }
-            } set: { isMember in
-                if isMember { model.moveSelected(ids, toSpace: space.id) } else { model.remove(ids, fromSpace: space.id) }
-                if saysSoOnCards { model.cardNotes.show(isIn: isMember, space: space.name, on: ids) }
-            }) {
-                Label(space.name, icon: space.libraryIcon)
+            .popover(item: $chooser, attachmentAnchor: chooser?.anchor ?? .rect(.bounds), arrowEdge: .bottom) { shown in
+                OrganiseChooser(model: model, kind: shown.kind, ids: shown.ids, sorts: true) { chooser = nil }
             }
-        }
     }
 }
 
@@ -68,7 +71,7 @@ struct ItemFileActions: View {
             Button("Copy link") { if ItemPasteboard.copy(url.absoluteString) { copied() } }
         }
         if let original = model.store?.originalURL(for: item) {
-            Button(item.type == .link ? "Copy picture" : "Copy") { if ItemPasteboard.copyFile(at: original) { copied() } }
+            ItemCopies(model: model, item: item, original: original, copied: copied)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([original]) }
         }
         Divider()
@@ -78,6 +81,47 @@ struct ItemFileActions: View {
             Button("Move to Trash") { model.confirmTrash([item.id]) }
         }
     }
+}
+
+/// The saved file, and for a picture the words in it.
+struct ItemCopies: View {
+    let model: LibraryModel
+    let item: Item
+    let original: URL
+    let copied: () -> Void
+
+    var body: some View {
+        Button(item.type == .link || TextBackfill.isPicture(original.lastPathComponent) ? "Copy picture" : "Copy") {
+            if ItemPasteboard.copyFile(at: original) { copied() }
+        }
+        if TextBackfill.isRead(item) {
+            Button("Copy text", action: copyText).disabled(!item.mayHaveWordsInPicture)
+        }
+    }
+
+    /// A picture whose words haven't been read yet is read first.
+    private func copyText() {
+        if let words = item.words {
+            if ItemPasteboard.copy(words) { copied() }
+        } else if let store = model.store {
+            Task {
+                guard let words = await TextBackfill.text(of: item, in: store) else { return ItemPasteboard.couldNotCopy() }
+                if words.isEmpty {
+                    CapturePanels.showMessage(String(localized: "No text in this picture"))
+                } else if ItemPasteboard.copy(words) {
+                    copied()
+                }
+            }
+        }
+    }
+}
+
+extension Item {
+    /// Its own words, or else the ones read in its picture.
+    var words: String? { [text, ai.ocrText].compactMap(\.self).first { !$0.isEmpty } }
+
+    /// A picture with words to copy, or one that hasn't been read yet.
+    var mayHaveWordsInPicture: Bool { TextBackfill.isRead(self) && (words != nil || ai.ocrText == nil) }
 }
 
 /// What the Copy button takes: a link's address, the saved file, or the saved words.
@@ -126,8 +170,10 @@ enum ItemPasteboard {
         return report(pasteboard.setString(text, forType: .string))
     }
 
+    static func couldNotCopy() { CapturePanels.showMessage(String(localized: "Couldn’t copy that")) }
+
     private static func report(_ worked: Bool) -> Bool {
-        if !worked { CapturePanels.showMessage(String(localized: "Couldn’t copy that")) }
+        if !worked { couldNotCopy() }
         return worked
     }
 }

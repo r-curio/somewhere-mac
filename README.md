@@ -10,7 +10,7 @@ Meet [Wisp](design/logo/README.md), the little ghost holding a red bookmark. [Wa
 
 Use **Filters** to show Type, Tags, Color and Spaces. Selecting more values in one group includes saves matching any of them. Adding another group narrows the results. **Add filter** includes Date saved, Source, Status, Has, Shape and Size.
 
-Drag in the color picker to preview matches, then choose **Add color** to keep the shade. Click a swatch to toggle it directly. Click a space’s icon in the sidebar to choose its color and icon. Select a save to assign it to spaces or create a tag in Info.
+Drag in the color picker to preview matches, then choose **Add color** to keep the shade. Click a swatch to toggle it directly. Click a space’s icon in the sidebar to choose its color and icon. Select a save to assign it to spaces or create a tag in Info, or right-click it and choose **Spaces** or **Tags** to search, tick several or create one. A picture’s menu can copy the picture or the text in it.
 
 The library uses Daylight and sizes its grid to the window. It remembers your sort order and ignores earlier theme, layout and card size choices.
 

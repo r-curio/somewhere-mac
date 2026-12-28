@@ -99,12 +99,14 @@ final class TextBackfill {
         return ([item.originalFilename].compactMap { $0 } + (item.extraFilenames ?? [])).contains(where: isPicture)
     }
 
-    nonisolated private static func isPicture(_ filename: String) -> Bool {
+    nonisolated static func isPicture(_ filename: String) -> Bool {
         UTType(filenameExtension: (filename as NSString).pathExtension)?.conforms(to: .image) == true
     }
 
     /// The words in all of a save's pictures, or `nil` when one can't be read.
-    nonisolated private static func text(of item: Item, in store: LibraryStore, read: @escaping Reader) async -> String? {
+    nonisolated static func text(
+        of item: Item, in store: LibraryStore, read: @escaping Reader = { try TextRecognizer.text(inImageAt: $0) }
+    ) async -> String? {
         let pictures = store.fileURLs(for: item).filter { isPicture($0.lastPathComponent) }
         return await withCheckedContinuation { continuation in
             queue.async {

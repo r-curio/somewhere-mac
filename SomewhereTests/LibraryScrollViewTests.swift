@@ -32,4 +32,26 @@ struct LibraryScrollViewTests {
             scroll.reflectScrolledClipView(scroll.contentView)
         }
     }
+
+    /// Filter menus: no track beside the list, also after the list has changed.
+    @Test func floatingScrollbarTakesNoRoom() async throws {
+        let host = NSHostingView(rootView: LibraryScrollView(floats: true) { Color.white.frame(height: 2400) })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 228, height: 306), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func findScrollView(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { findScrollView(in: $0) }.first
+        }
+        for height in [2400.0, 1200, 100, 2400] {
+            host.rootView = LibraryScrollView(floats: true) { Color.white.frame(height: height) }
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(50))
+            let scroll = try #require(findScrollView(in: host))
+            #expect(scroll.verticalScroller is LibraryScroller)
+            #expect(scroll.scrollerStyle == .overlay)
+            #expect(scroll.contentView.frame.width == 228)
+        }
+    }
 }

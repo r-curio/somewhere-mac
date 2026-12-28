@@ -61,6 +61,9 @@ private struct FilterButton: View {
 }
 
 private struct FilterPopup: View {
+    /// Lists reach across it on the right, so their scrollbar stays clear of the counts.
+    static let margin: CGFloat = 9
+
     let model: LibraryModel
     let root: FilterGroup?
     @State private var nested: FilterGroup?
@@ -99,7 +102,7 @@ private struct FilterPopup: View {
             }
         }
         .frame(width: root == .tag ? 292 : root == .colour ? 250 : 228)
-        .padding(9)
+        .padding(Self.margin)
         .foregroundStyle(SomewhereColor.text)
     }
 }
@@ -135,7 +138,7 @@ private struct FilterOptions: View {
             Text("No options found").foregroundStyle(SomewhereColor.textMuted).padding()
         } else if group == .tag {
             let letters = Dictionary(grouping: options) { model.label(for: $0).prefix(1).uppercased() }
-            ScrollView {
+            LibraryScrollView(floats: true) {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(letters.keys.sorted(), id: \.self) { letter in
                         Text(letter).font(.caption.weight(.medium)).foregroundStyle(SomewhereColor.textMuted).padding(.top, 6)
@@ -143,14 +146,18 @@ private struct FilterOptions: View {
                             ForEach(letters[letter] ?? [], id: \.self) { row($0) }
                         }
                     }
-                }.padding(.horizontal, 4)
-            }.frame(height: min(320, CGFloat(options.count + letters.count) * 34))
+                }.padding(.horizontal, 4).padding(.trailing, FilterPopup.margin)
+            }
+            .frame(height: min(320, CGFloat(options.count + letters.count) * 34))
+            .padding(.trailing, -FilterPopup.margin)
         } else {
-            ScrollView {
+            LibraryScrollView(floats: true) {
                 LazyVStack(spacing: 0) {
                     ForEach(options, id: \.self) { row($0) }
-                }
-            }.frame(height: min(306, CGFloat(options.count) * 34))
+                }.padding(.trailing, FilterPopup.margin)
+            }
+            .frame(height: min(306, CGFloat(options.count) * 34))
+            .padding(.trailing, -FilterPopup.margin)
         }
     }
 
@@ -169,8 +176,12 @@ struct FilterRow: View {
     var tint: Color?
     let selected: Bool
     var count: Int?
+    /// Quiet words at the end, such as "2 of 5".
+    var detail: String?
     var compact = false
     var disclosure = true
+    /// Where the arrow keys are.
+    var highlighted = false
     let action: () -> Void
     @State private var hovered = false
 
@@ -184,14 +195,17 @@ struct FilterRow: View {
                 if let count {
                     Text(count, format: .number).font(.caption).monospacedDigit().foregroundStyle(SomewhereColor.textMuted)
                 }
+                if let detail { Text(detail).font(.caption).monospacedDigit().foregroundStyle(SomewhereColor.textMuted) }
                 if selected { SomewhereIcon(.checkLine, size: 14) }
                 if count == nil && disclosure { SomewhereIcon(.rightLine, size: 14) }
             }
             .font(.system(size: 13, weight: selected ? .medium : .regular))
             .foregroundStyle(selected ? LibraryAccent.ink : SomewhereColor.text)
             .padding(.horizontal, 8).frame(height: compact ? 28 : 34)
-            .background(selected ? LibraryAccent.wash : hovered ? SomewhereColor.ring : compact ? SomewhereColor.surface : .clear,
+            .background(selected ? LibraryAccent.wash : hovered || highlighted ? SomewhereColor.ring : compact ? SomewhereColor.surface : .clear,
                         in: RoundedRectangle(cornerRadius: 6))
+            // A ticked row is filled already.
+            .overlay { if highlighted && selected { RoundedRectangle(cornerRadius: 6).strokeBorder(LibraryAccent.ink) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { hovered = $0 }

@@ -11,6 +11,8 @@ struct InspectorInfo: View {
     @State private var addingLink = false
     @State private var link = ""
     @State private var copied = Confirmation()
+    /// What the picture's menu did, said on the picture and not on its card in the grid.
+    @State private var notes = CardNotes()
 
     var body: some View {
         LibraryScrollView {
@@ -49,7 +51,8 @@ struct InspectorInfo: View {
         }
         .contentShape(cardShape)
         .onTapGesture(count: 2) { model.open(item.id) }
-        .modifier(ItemMenu(model: model, item: item))
+        .modifier(CardNoteMark(note: notes.note(on: item.id)))
+        .modifier(ItemMenu(model: model, item: item, notes: notes))
         .help("Double-click to see it larger")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.open(item.id) }
@@ -150,16 +153,25 @@ struct InspectorInfo: View {
         model.edit([item.id]) { $0.source.url = url }
     }
 
+    /// Asks which when a picture has words in it too.
+    @ViewBuilder private var copyButton: some View {
+        let original = model.store?.originalURL(for: item)
+        let icon: SomewhereIconName = copied.isShown ? .checkLine : .copy2Line
+        let done = copied.isShown ? SomewhereCopyButton.done : nil
+        if let original, item.mayHaveWordsInPicture {
+            SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
+                ItemCopies(model: model, item: item, original: original) { copied.show(saying: SomewhereCopyButton.done) }
+            }
+        } else if let copy = ItemCopy(item, original: original) {
+            SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
+                if copy.perform() { copied.show(saying: SomewhereCopyButton.done) }
+            }
+        }
+    }
+
     private var buttons: some View {
         HStack(spacing: SomewhereSpacing.s1) {
-            if let copy = ItemCopy(item, original: model.store?.originalURL(for: item)) {
-                SomewhereFloatingButton(
-                    String(localized: "Copy"), icon: copied.isShown ? .checkLine : .copy2Line,
-                    done: copied.isShown ? SomewhereCopyButton.done : nil
-                ) {
-                    if copy.perform() { copied.show(saying: SomewhereCopyButton.done) }
-                }
-            }
+            copyButton
             if let page = ItemDetailText.page(item) {
                 SomewhereFloatingButton(String(localized: "Open page"), icon: .externalLinkLine, help: ItemDetailText.address(page)) {
                     NSWorkspace.shared.open(page)
@@ -221,12 +233,10 @@ struct SpaceAssignment: View {
     let model: LibraryModel
     let item: Item
     @State private var open = false
-    @State private var search = ""
 
     var body: some View {
         let assigned = model.spaces(of: item)
         Button {
-            search = ""
             open = true
         } label: {
             HStack(spacing: 7) {
@@ -243,45 +253,8 @@ struct SpaceAssignment: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Assign spaces")
-        .popover(isPresented: $open, arrowEdge: .bottom) { choices }
-    }
-
-    private var choices: some View {
-        let name = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rows = model.spaces.filter { name.isEmpty || $0.name.localizedStandardContains(name) }
-        let existing = rows.first { Tags.matches($0.name, name) }
-        return VStack(spacing: 6) {
-            SomewhereSearchField(String(localized: "Find or create a space"), text: $search)
-                .onSubmit {
-                    if let existing { toggle(existing) }
-                    else if !name.isEmpty { create(name) }
-                }
-            if !name.isEmpty && existing == nil {
-                FilterRow(name: String(localized: "Create “\(name)”"), icon: .addLine, selected: false, disclosure: false) { create(name) }
-            }
-            if !rows.isEmpty {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(rows) { space in
-                            FilterRow(name: space.name, icon: space.libraryIcon, tint: space.libraryTint,
-                                      selected: item.spaceIDs.contains(space.id), disclosure: false) { toggle(space) }
-                                .padding(.leading, space.parentID == nil ? 0 : 12)
-                        }
-                    }
-                }.frame(height: min(238, CGFloat(rows.count) * 34))
-            }
-            Button("Done") { open = false }.buttonStyle(.plain).foregroundStyle(LibraryAccent.ink).padding(6)
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            OrganiseChooser(model: model, kind: .spaces, ids: [item.id]) { open = false }
         }
-        .frame(width: 244).padding(10).background(SomewhereColor.bg).preferredColorScheme(.light)
-    }
-
-    private func create(_ name: String) {
-        model.createSpace(named: name, adding: [item.id])
-        search = ""
-    }
-
-    private func toggle(_ space: Space) {
-        if item.spaceIDs.contains(space.id) { model.remove([item.id], fromSpace: space.id) }
-        else { model.add([item.id], toSpace: space.id) }
     }
 }
