@@ -11,6 +11,9 @@ struct TagEditor: View {
     var startsFocused = false
     /// Always show the search and creation field in the inspector.
     var isSection = false
+    /// What the tags belong to, for an editor that stays while what it shows changes. It starts
+    /// again with the next one: a half-typed tag isn't carried over.
+    var owner: UUID?
 
     @State private var text = ""
     @State private var highlighted: Int?
@@ -54,6 +57,9 @@ struct TagEditor: View {
                     if !isSection { field }
                 }
                 .animatesLayout(with: tags)
+                // Another save's tags are there at once. Only a tag added or taken away moves.
+                .id(owner)
+                .transition(.identity)
             }
             if isSection {
                 HStack(spacing: 7) {
@@ -82,6 +88,10 @@ struct TagEditor: View {
                 }
                 .transition(.somewhereRise(from: .top))
             }
+        }
+        .onChange(of: owner) {
+            withoutAnimation { showsSuggestions = false }
+            close()
         }
         // From here rather than with the values, so what is below the editor moves too.
         .onChange(of: isInUse && !suggestions.isEmpty, initial: true) { _, shows in

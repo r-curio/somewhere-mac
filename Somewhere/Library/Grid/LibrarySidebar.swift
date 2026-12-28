@@ -126,25 +126,27 @@ private struct LibrarySidebarRow: View {
     let icon: SomewhereIconName
     var emphasizesCount = false
     var isDropTarget = false
-    var keyHint: String?
+    /// This and `holdsOpenSpace` are asked for by the row. They change with the place and the selection, and
+    /// read any earlier they would have every Space made again for each click.
+    var keyHint: () -> String? = { nil }
     let dropState: LibraryDropState
     var takesDrops = false
     var iconColour: Color?
     var isNested = false
     var isExpanded: Bool?
     /// The open Space is inside this one and has no row of its own.
-    var holdsOpenSpace = false
+    var holdsOpenSpace: () -> Bool = { false }
 
     @HotReload() private var hotReload
 
     /// An open tag is still in Tags.
     private var isSelected: Bool {
         if case .tag = model.section { return section == .tags }
-        return model.section == section || holdsOpenSpace
+        return model.section == section || holdsOpenSpace()
     }
 
     var body: some View {
-        let count = model.count(for: section)
+        let count = model.count(for: section), keyHint = keyHint()
         Button {
             dropState.peek.clicked()
             model.choose(section)
@@ -316,9 +318,9 @@ private struct SpaceList: View {
         return LibrarySidebarRow(
             model: model, section: .space(space.id), icon: space.libraryIcon,
             isDropTarget: isDragged || drag?.target?.mark == .inside(space.id),
-            keyHint: model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey), dropState: dropState, takesDrops: true,
+            keyHint: { model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey) }, dropState: dropState, takesDrops: true,
             iconColour: colour(of: space), isNested: space.parentID != nil, isExpanded: isExpanded,
-            holdsOpenSpace: fold.openness < 0.5 && inside.contains { model.section == .space($0.id) }
+            holdsOpenSpace: { fold.openness < 0.5 && inside.contains { model.section == .space($0.id) } }
         )
         .overlayPreferenceValue(SomewhereSidebarRowParts.self) { parts in
             GeometryReader { proxy in

@@ -14,23 +14,44 @@ struct InspectorInfo: View {
     /// What the picture's menu did, said on the picture and not on its card in the grid.
     @State private var notes = CardNotes()
 
+    /// The view stays from one save to the next, as making its fields, buttons and scroll view again takes
+    /// long enough to see. What belongs to one save has its id or starts again when the save changes.
     var body: some View {
+        ScrollViewReader { scroll in
+            content.onChange(of: item.id) {
+                scroll.scrollTo(Self.top, anchor: .top)
+                // Again a turn later: a save with less to show is only laid out by then, and would stop short.
+                DispatchQueue.main.async { scroll.scrollTo(Self.top, anchor: .top) }
+                addingLink = false
+                link = ""
+                if copied.isShown { withoutAnimation { copied = Confirmation() } }
+            }
+        }
+    }
+
+    private static let top = "top of the inspector"
+
+    private var content: some View {
         LibraryScrollView {
             VStack(alignment: .leading, spacing: LibraryMetrics.inspectorSectionSpacing) {
                 if item.isTrashed || (item.type != .note && item.type != .quote) {
                     VStack(alignment: .leading, spacing: 13) {
-                        preview
+                        // Its picture would stay until the next one is read.
+                        preview.id(item.id).transition(.identity)
                         if !item.palette.isEmpty { palette }
                     }
                 }
                 if item.isTrashed { whatItWas } else { editable }
             }
             .frame(width: width, alignment: .leading)
+            // Another save is there at once.
+            .transaction(value: item.id) { $0.animation = nil }
             // A tag or Space added or taken away makes the rest move over.
             .animatesLayout(with: item.sorting)
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 20)
+            .id(Self.top)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
     }
@@ -61,7 +82,8 @@ struct InspectorInfo: View {
     /// Each colour finds everything else that has it.
     private var palette: some View {
         FlowLayout(spacing: 7) {
-            ForEach(item.palette, id: \.self) { hex in
+            // By place, so the next save's colours reuse these swatches.
+            ForEach(Array(item.palette.enumerated()), id: \.offset) { _, hex in
                 PaletteSwatch(model: model, hex: hex, isInTrash: item.isTrashed, circular: true)
             }
         }
@@ -71,7 +93,7 @@ struct InspectorInfo: View {
 
     @ViewBuilder private var editable: some View {
         VStack(alignment: .leading, spacing: 0) {
-            EditableText(text: item.title, prompt: "Title", style: SomewhereTextStyle(size: 20, leading: 27, tracking: SomewhereTracking.snug, weight: .semibold)) { title in
+            EditableText(text: item.title, prompt: "Title", style: SomewhereTextStyle(size: 20, leading: 27, tracking: SomewhereTracking.snug, weight: .semibold), owner: item.id) { title in
                 model.edit([item.id]) { $0.title = title }
             }
             if let page = ItemDetailText.page(item) {
@@ -84,25 +106,26 @@ struct InspectorInfo: View {
             }
         }
         InspectorSection(title: "Spaces") {
-            SpaceAssignment(model: model, item: item)
+            SpaceAssignment(model: model, item: item).id(item.id).transition(.identity)
         }
         TagEditor(
             tags: item.tags,
             allTags: model.tagCounts.map(\.name),
             add: { model.addTag($0, to: [item.id]) },
             remove: { model.removeTag($0, from: [item.id]) },
-            isSection: true
+            isSection: true,
+            owner: item.id
         )
         if item.type == .note || item.type == .quote {
             InspectorSection(title: "Text") {
-                EditableText(text: item.text ?? "", prompt: "Add text", style: .key, isBoxed: true) { text in
+                EditableText(text: item.text ?? "", prompt: "Add text", style: .key, isBoxed: true, owner: item.id) { text in
                     model.edit([item.id]) { $0.text = text }
                 }
             }
         }
         if item.type != .note && (item.type != .quote || item.note?.isEmpty == false) {
             InspectorSection(title: "Notes") {
-                EditableText(text: item.note ?? "", prompt: "Add a note", style: .key, isBoxed: true) { note in
+                EditableText(text: item.note ?? "", prompt: "Add a note", style: .key, isBoxed: true, owner: item.id) { note in
                     model.edit([item.id]) { $0.note = note.isEmpty ? nil : note }
                 }
             }
@@ -160,7 +183,10 @@ struct InspectorInfo: View {
         let done = copied.isShown ? SomewhereCopyButton.done : nil
         if let original, item.mayHaveWordsInPicture {
             SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
-                ItemCopies(model: model, item: item, original: original) { copied.show(saying: SomewhereCopyButton.done) }
+                ItemCopies(model: model, item: item, original: original) {
+                    // Reading a picture's words takes a moment, and another save may be shown by then.
+                    if model.inspectedID == item.id { copied.show(saying: SomewhereCopyButton.done) }
+                }
             }
         } else if let copy = ItemCopy(item, original: original) {
             SomewhereFloatingButton(String(localized: "Copy"), icon: icon, done: done, doneAlignment: .topLeading) {
@@ -197,6 +223,9 @@ struct InspectorInfo: View {
                     item.isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
                     icon: item.isFavorite ? .starFill : .starLine
                 ) { model.toggleFavorites([item.id]) }
+                // The star only bounces when it is pressed, not on the way to a save that has one.
+                .id(item.id)
+                .transition(.identity)
                 SomewhereFloatingButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.confirmTrash([item.id]) }
             }
         }

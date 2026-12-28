@@ -62,6 +62,8 @@ extension LibraryModel {
 
     func inspectorChanged(from old: UUID?) {
         guard (old == nil) != (inspectedID == nil), hasRoomForInspector, section != .tags, gridWidth > 0 else { return }
+        // A save just moved to the Trash closes the inspector too, and there is no card left to hold.
+        if inspectedID == nil { cardFrames.keep(only: Set(visibleItems.map(\.id))) }
         // Keyboard navigation to a card outside the viewport handles its own scrolling.
         heldCard = if let inspectedID { cardFrames.hold(inspectedID) } else { old.flatMap(cardFrames.hold) ?? cardFrames.cardToHold() }
         releaseAfterLayout()

@@ -7,23 +7,33 @@ struct EditableText: View {
     let style: SomewhereTextStyle
     /// In a grey box, where a click anywhere starts typing.
     let isBoxed: Bool
+    /// What the words belong to, for a field that stays while what it shows changes. Words not yet
+    /// saved then go to the one they were typed for, and the field starts again with the next.
+    let owner: UUID?
     let save: (String) -> Void
 
     @State private var text: String
     /// The words the field started from. Only a difference from this is an edit.
     @State private var original: String
+    /// Saves to the owner the words were typed for. `save` is already the next one's when the owner changes.
+    @State private var saveToOwner: (String) -> Void
     /// The words were just kept. Shown, since nothing else says that leaving the field saves them.
     @State private var kept = Confirmation()
     @FocusState private var isFocused: Bool
 
-    init(text: String, prompt: LocalizedStringKey, style: SomewhereTextStyle, isBoxed: Bool = false, save: @escaping (String) -> Void) {
+    init(
+        text: String, prompt: LocalizedStringKey, style: SomewhereTextStyle, isBoxed: Bool = false, owner: UUID? = nil,
+        save: @escaping (String) -> Void
+    ) {
         saved = text
         self.prompt = prompt
         self.style = style
         self.isBoxed = isBoxed
+        self.owner = owner
         self.save = save
         _text = State(initialValue: text)
         _original = State(initialValue: text)
+        _saveToOwner = State(initialValue: save)
     }
 
     var body: some View {
@@ -63,14 +73,22 @@ struct EditableText: View {
                 isFocused = false
             }
             .onChange(of: isFocused) { if !isFocused { commit() } }
-            // Changed elsewhere, such as on another Mac. Words being typed are left alone.
-            .onChange(of: saved) {
-                guard text == original else { return }
-                text = saved
-                original = saved
+            .onChange(of: Source(owner: owner, saved: saved)) { old, new in
+                if old.owner != new.owner {
+                    startAgain()
+                } else if text == original {
+                    // Changed elsewhere, such as on another Mac. Words being typed are left alone.
+                    text = saved
+                    original = saved
+                }
             }
             // Closing the view or moving on doesn't always take focus away first.
             .onDisappear { commit() }
+    }
+
+    private struct Source: Equatable {
+        let owner: UUID?
+        let saved: String
     }
 
     private func commit() {
@@ -78,8 +96,19 @@ struct EditableText: View {
         guard edited != original else { return }
         original = edited
         text = edited
-        save(edited)
+        saveToOwner(edited)
         kept.show(saying: String(localized: "Saved"))
+    }
+
+    /// Saves what was typed for the last owner, then shows the next one's words.
+    private func startAgain() {
+        commit()
+        saveToOwner = save
+        text = saved
+        original = saved
+        // The tick was about the words that have gone.
+        if kept.isShown { withoutAnimation { kept = Confirmation() } }
+        isFocused = false
     }
 }
 

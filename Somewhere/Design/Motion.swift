@@ -138,6 +138,13 @@ extension View {
     func shakes(with count: Int) -> some View { modifier(Shake(count: count)) }
 }
 
+/// For what belonged to something no longer shown: it is gone at once, whatever its own transition.
+@MainActor func withoutAnimation(_ change: () -> Void) {
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction, change)
+}
+
 private struct Shake: ViewModifier {
     let count: Int
 

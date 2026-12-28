@@ -84,6 +84,8 @@ extension LibraryModel {
             updateTextMatches()
         }
         keepSelectionValid()
+        // The results start at the top, not at the card that was in view before.
+        heldCard = nil
     }
 
     /// Looks the words up again, after typing or when the library has changed.
