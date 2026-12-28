@@ -3,6 +3,7 @@ import SwiftUI
 /// The main library window, in the theme's colour: the sidebar on the left, and the grid of the
 /// chosen place on a light sheet set into the window.
 struct LibraryView: View {
+    @HotReload() private var hotReload
     @Bindable var model: LibraryModel
     var dropState = LibraryDropState()
     var themes = ThemeStore.shared

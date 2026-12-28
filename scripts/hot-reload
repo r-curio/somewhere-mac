@@ -1,0 +1,36 @@
+#!/bin/bash
+# Builds Somewhere, opens it, and shows Swift edits in it as they are saved. See "Hot reload" in README.md.
+# Uses a library of made-up items unless told otherwise. Arguments go to the app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+injection=/Applications/InjectionNext.app
+bundle="$injection/Contents/Resources/macOSInjection.bundle"
+derived="$PWD/build/HotReload"
+if [ ! -d "$bundle" ]; then
+    echo "Install InjectionNext in /Applications first: https://github.com/johnno1962/InjectionNext/releases" >&2
+    exit 1
+fi
+
+xcodegen generate --quiet
+# -interposable lets new code replace old, and InjectionNext finds the compile commands in the build log.
+# Opaque type erasure lets a view gain or lose parts; without it that crashes.
+# The hardened runtime would refuse to load code signed by someone else. Only this build is changed.
+xcodebuild build -quiet -project Somewhere.xcodeproj -scheme Somewhere -configuration Debug \
+    -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$derived" \
+    OTHER_LDFLAGS='$(inherited) -Xlinker -interposable' \
+    EMIT_FRONTEND_COMMAND_LINES=YES COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_HARDENED_RUNTIME=NO \
+    SWIFT_ENABLE_OPAQUE_TYPE_ERASURE=YES
+
+# InjectionNext keeps compile commands between runs, and an old one with other settings crashes the app.
+rm -f /tmp/InjectionNext_Somewhere_macOS_builds.plist
+log=$(ls -t "$derived"/Logs/Build/*.xcactivitylog | head -1)
+
+# The first change it sees only starts its watcher, so give it one that isn't an edit.
+(for _ in 1 2 3 4 5; do sleep 2; date > "$derived/started"; done) &
+
+[ $# -gt 0 ] || set -- -SomewhereFixtureItems 200
+echo "Watching $PWD/Somewhere. Quit Somewhere or press Control-C to stop."
+SOMEWHERE_HOT_RELOAD_BUNDLE="$bundle" INJECTION_DIRECTORIES="$PWD" \
+    exec "$derived/Build/Products/Debug/Somewhere.app/Contents/MacOS/Somewhere" \
+    -SomewhereOpenLibraryAtLaunch YES -HotReloadingBuildLogsDir "$log" "$@"
