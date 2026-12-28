@@ -80,7 +80,7 @@ struct DesignGallery: View {
                 }
                 SomewhereTagChip("side-project", size: size)
                 SomewhereTagChip("Moodboard", mark: .folder, size: size)
-                SomewhereFloatingButton("Copy", icon: .copy2Line) {}
+                SomewhereFloatingButton("Copy", icon: .copy2Line, action: {})
             }
 
             HStack(spacing: SomewhereSpacing.s4) {

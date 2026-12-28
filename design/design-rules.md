@@ -47,8 +47,8 @@ How to follow rules 16 and 17. Look here before adding a control or a screen. If
 |---|---|---|
 | A control is pressed or hovered | It gives a little, and its fill fades in | `answersPointer`, `.somewherePress`, `.somewhereIconPress` |
 | A button copied something | Its words become a tick and "Copied" for 1.6 seconds, at the same width | `SomewhereCopyButton` |
-| A round button copied something | Its icon becomes a tick, with "Copied" above it | `SomewhereFloatingButton(done:)` with `Confirmation` |
-| A menu did something to a card | The card says it in its middle: "Added to Favorites", "Copied" | `cardNotes.show` |
+| A round button copied something | Its icon becomes a tick, with "Copied" above it, kept inside the sheet | `SomewhereFloatingButton(done:)` with `Confirmation` |
+| A menu did something to a save | What was right-clicked says it in its middle, the card or the picture in the info sheet: "Added to Favorites", "Copied" | `ItemMenu(notes:)`, `CardNotes.show` |
 | Something is turned on or off | Its icon becomes the other one with a small bounce | `SomewhereSwappingIcon` |
 | Typed words were kept | A tick beside the field | `Confirmation` |
 | A number changed | Its digits roll | `.contentTransition(.numericText(value:))` |

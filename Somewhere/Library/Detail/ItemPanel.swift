@@ -7,6 +7,7 @@ struct ItemPanel: View {
 
     /// Something was copied from the More menu, which has closed by then.
     @State private var copied = Confirmation()
+    @State private var choosesSpaces = false
 
     var body: some View {
         LibraryScrollView {
@@ -22,7 +23,7 @@ struct ItemPanel: View {
                     trashActions
                 } else {
                     EditableText(text: item.title, prompt: "Title", style: .title) { title in model.edit([item.id]) { $0.title = title } }
-                    if page != nil || copyableText != nil { actions }
+                    if page != nil || item.words != nil { actions }
                 }
                 VStack(alignment: .leading, spacing: SomewhereSpacing.s3) {
                     if item.isTrashed {
@@ -195,38 +196,32 @@ struct ItemPanel: View {
                 }
                 .buttonStyle(.somewhere(.primary))
             }
-            if let copyableText {
-                SomewhereCopyButton(title: String(localized: "Copy text"), icon: .copy2Line) { ItemPasteboard.copy(copyableText) }
+            if let words = item.words {
+                SomewhereCopyButton(title: String(localized: "Copy text"), icon: .copy2Line) { ItemPasteboard.copy(words) }
             }
         }
     }
 
     private var spacePicker: some View {
-        Menu {
-            SpaceChoices(model: model, ids: [item.id])
-        } label: {
+        Button { choosesSpaces = true } label: {
             HStack(spacing: SomewhereSpacing.s2) {
                 let names = model.spaces(of: item).map(\.name)
                 Text(names.isEmpty ? String(localized: "Add to Space") : names.formatted(.list(type: .and, width: .narrow)))
                 SomewhereIcon(.downLine, size: SomewhereIconSize.small).accessibilityHidden(true)
             }
         }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
         .buttonStyle(.somewhere(size: .small))
         .fixedSize(horizontal: model.spaces(of: item).count < 3, vertical: true)
-        .disabled(model.spaces.isEmpty)
         .accessibilityLabel("Spaces")
+        .popover(isPresented: $choosesSpaces, arrowEdge: .bottom) {
+            OrganiseChooser(model: model, kind: .spaces, ids: [item.id]) { choosesSpaces = false }
+        }
     }
 
     private var page: URL? { ItemDetailText.page(item) }
 
     private var recognised: String? {
         item.ai.ocrText.flatMap { $0.isEmpty ? nil : $0 }
-    }
-
-    private var copyableText: String? {
-        item.text.flatMap { $0.isEmpty ? nil : $0 } ?? recognised
     }
 }
 
