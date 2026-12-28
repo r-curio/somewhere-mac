@@ -5,51 +5,61 @@ import SwiftUI
 struct InspectorInfo: View {
     let model: LibraryModel
     let item: Item
+    let width: CGFloat
+    let panelHeight: CGFloat
 
+    @State private var addingLink = false
+    @State private var link = ""
     @State private var copied = Confirmation()
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: SomewhereSpacing.s5) {
-                VStack(spacing: LibraryMetrics.inspectorSectionSpacing) {
-                    preview
-                    if !item.palette.isEmpty { palette }
+        LibraryScrollView {
+            VStack(alignment: .leading, spacing: LibraryMetrics.inspectorSectionSpacing) {
+                if item.isTrashed || (item.type != .note && item.type != .quote) {
+                    VStack(alignment: .leading, spacing: 13) {
+                        preview
+                        if !item.palette.isEmpty { palette }
+                    }
                 }
-                VStack(alignment: .leading, spacing: LibraryMetrics.inspectorSectionSpacing) {
-                    if item.isTrashed { whatItWas } else { editable }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if item.isTrashed { whatItWas } else { editable }
             }
+            .frame(width: width, alignment: .leading)
             // A tag or Space added or taken away makes the rest move over.
             .animatesLayout(with: item.sorting)
-            .padding(.horizontal, SomewhereSpacing.s5)
-            .padding(.top, SomewhereSpacing.s3)
-            // The last of it scrolls clear of the buttons.
-            .padding(.bottom, SomewhereFloatingSize.inset + SomewhereFloatingSize.side + SomewhereSpacing.s5)
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 20)
         }
-        .scrollIndicators(.never)
-        .overlay(alignment: .bottom) { buttons }
+        .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
     }
 
     // MARK: - The save
 
     private var preview: some View {
         let picture = model.picture(for: item)
-        let width = CardSizing.inspectorPreviewWidth(of: CardContent(item: item, aspectRatio: picture?.aspectRatio))
-        return ItemCard(item: item, picture: picture, icon: model.icon(for: item), width: width)
-            .contentShape(cardShape)
-            .onTapGesture(count: 2) { model.open(item.id) }
-            .modifier(ItemMenu(model: model, item: item))
-            .help("Double-click to see it larger")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { model.open(item.id) }
+        return Group {
+            if let picture {
+                let height = CardSizing.inspectorPreviewHeight(aspectRatio: picture.aspectRatio, width: width, panelHeight: panelHeight)
+                CardImage(url: picture.url, placeholder: SomewhereColor.surface, width: width, contentMode: .fit)
+                    .frame(width: width, height: height)
+                    .clipShape(cardShape)
+            } else {
+                ItemCard(item: item, picture: nil, icon: model.icon(for: item), width: width)
+            }
+        }
+        .contentShape(cardShape)
+        .onTapGesture(count: 2) { model.open(item.id) }
+        .modifier(ItemMenu(model: model, item: item))
+        .help("Double-click to see it larger")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { model.open(item.id) }
     }
 
     /// Each colour finds everything else that has it.
     private var palette: some View {
-        FlowLayout(spacing: SomewhereSpacing.s2) {
+        FlowLayout(spacing: 7) {
             ForEach(item.palette, id: \.self) { hex in
-                PaletteSwatch(model: model, hex: hex, isInTrash: item.isTrashed)
+                PaletteSwatch(model: model, hex: hex, isInTrash: item.isTrashed, circular: true)
             }
         }
     }
@@ -57,38 +67,21 @@ struct InspectorInfo: View {
     // MARK: - What can be changed
 
     @ViewBuilder private var editable: some View {
-        EditableText(text: item.title, prompt: "Title", style: .itemTitle) { title in
-            model.edit([item.id]) { $0.title = title }
-        }
-        // A note is already nothing but the user's own words, so it has no second one.
-        if item.type != .note {
-            EditableText(text: item.note ?? "", prompt: "Add a note", style: .sm, isBoxed: true) { note in
-                model.edit([item.id]) { $0.note = note.isEmpty ? nil : note }
+        VStack(alignment: .leading, spacing: 0) {
+            EditableText(text: item.title, prompt: "Title", style: SomewhereTextStyle(size: 20, leading: 27, tracking: SomewhereTracking.snug, weight: .semibold)) { title in
+                model.edit([item.id]) { $0.title = title }
+            }
+            if let page = ItemDetailText.page(item) {
+                Link(destination: page) {
+                    HStack(spacing: 5) {
+                        SomewhereIcon(.linkLine, size: 15)
+                        Text(item.source.site ?? page.absoluteString).lineLimit(1).somewhereText(.key)
+                    }.foregroundStyle(SomewhereColor.textMuted).frame(height: 23)
+                }.help(page.absoluteString)
             }
         }
-        InspectorSection(title: "Space") {
-            Menu {
-                SpaceChoices(model: model, ids: [item.id])
-            } label: {
-                InspectorAddIcon()
-            }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(.somewhereIconPress)
-            .fixedSize()
-            .disabled(model.spaces.isEmpty)
-            .accessibilityLabel("Spaces")
-            .help("Spaces")
-        } content: {
-            let spaces = model.spaces(of: item)
-            if !spaces.isEmpty {
-                FlowLayout(spacing: SomewhereChipSize.spacing) {
-                    ForEach(spaces) { space in
-                        SomewhereTagChip(space.name, mark: .folder) { model.remove([item.id], fromSpace: space.id) }
-                            .transition(.somewhereGrow())
-                    }
-                }
-            }
+        InspectorSection(title: "Spaces") {
+            SpaceAssignment(model: model, item: item)
         }
         TagEditor(
             tags: item.tags,
@@ -97,6 +90,20 @@ struct InspectorInfo: View {
             remove: { model.removeTag($0, from: [item.id]) },
             isSection: true
         )
+        if item.type == .note || item.type == .quote {
+            InspectorSection(title: "Text") {
+                EditableText(text: item.text ?? "", prompt: "Add text", style: .key, isBoxed: true) { text in
+                    model.edit([item.id]) { $0.text = text }
+                }
+            }
+        }
+        if item.type != .note && (item.type != .quote || item.note?.isEmpty == false) {
+            InspectorSection(title: "Notes") {
+                EditableText(text: item.note ?? "", prompt: "Add a note", style: .key, isBoxed: true) { note in
+                    model.edit([item.id]) { $0.note = note.isEmpty ? nil : note }
+                }
+            }
+        }
     }
 
     /// In the Trash it can be read but not changed.
@@ -117,18 +124,31 @@ struct InspectorInfo: View {
         }
         let spaces = model.spaces(of: item)
         if !spaces.isEmpty {
-            InspectorSection(title: "Space") {} content: {
-                FlowLayout(spacing: SomewhereChipSize.spacing) { ForEach(spaces) { SomewhereTagChip($0.name, mark: .folder) } }
+            InspectorSection(title: "Space") {
+                FlowLayout(spacing: SomewhereChipSize.spacing) { ForEach(spaces) { SomewhereTagChip($0.name, mark: .space($0)) } }
             }
         }
         if !item.tags.isEmpty {
-            InspectorSection(title: "Tags") {} content: {
+            InspectorSection(title: "Tags") {
                 FlowLayout(spacing: SomewhereChipSize.spacing) { ForEach(item.tags, id: \.self) { SomewhereTagChip($0) } }
             }
         }
     }
 
     // MARK: - Buttons
+
+    private var validLink: URL? {
+        guard let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              url.host()?.isEmpty == false else { return nil }
+        return url
+    }
+
+    private func saveLink() {
+        guard let url = validLink else { return }
+        addingLink = false
+        model.edit([item.id]) { $0.source.url = url }
+    }
 
     private var buttons: some View {
         HStack(spacing: SomewhereSpacing.s1) {
@@ -144,6 +164,17 @@ struct InspectorInfo: View {
                 SomewhereFloatingButton(String(localized: "Open page"), icon: .externalLinkLine, help: ItemDetailText.address(page)) {
                     NSWorkspace.shared.open(page)
                 }
+            } else if !item.isTrashed && item.source.url == nil {
+                SomewhereFloatingButton(String(localized: "Add source link"), icon: .linkLine) {
+                    addingLink = true
+                }
+                .popover(isPresented: $addingLink) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Source link").fontWeight(.medium)
+                        SomewhereTextField("https://", text: $link).onSubmit(saveLink)
+                        Button("Save link", action: saveLink).disabled(validLink == nil)
+                    }.frame(width: 242).padding().background(SomewhereColor.bg)
+                }
             }
             Spacer()
             if item.isTrashed {
@@ -157,54 +188,100 @@ struct InspectorInfo: View {
                 SomewhereFloatingButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.confirmTrash([item.id]) }
             }
         }
-        .padding(.horizontal, SomewhereFloatingSize.inset)
-        .padding(.bottom, SomewhereFloatingSize.inset)
-        .padding(.top, SomewhereSpacing.s5)
-        .background {
-            // What scrolls behind fades out rather than running into the buttons.
-            LinearGradient(colors: [SomewhereColor.bg.opacity(0), SomewhereColor.bg], startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false)
-        }
+        .padding(.horizontal, 7)
+        .padding(.bottom, 8)
+        .padding(.top, 15)
+        .background(SomewhereColor.bg)
     }
 }
 
-/// A heading with what adds to it at the end, a hairline, then what is in it.
-struct InspectorSection<Accessory: View, Content: View>: View {
+struct InspectorSection<Content: View>: View {
     let title: LocalizedStringKey
-    @ViewBuilder let accessory: Accessory
-    @ViewBuilder let content: Content
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SomewhereSpacing.s3) {
-            HStack(spacing: SomewhereSpacing.s2) {
-                Text(title)
-                    .somewhereText(SomewhereTextStyle.sm.weight(.medium))
-                    .foregroundStyle(SomewhereColor.textMuted)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                accessory
-            }
-            .frame(height: SomewhereSpacing.s6)
-            .overlay(alignment: .bottom) { SomewhereColor.border.frame(height: SomewhereStroke.hairline) }
-            content
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(height: 19)
+                .foregroundStyle(SomewhereColor.text)
+                .accessibilityAddTraits(.isHeader)
+            content()
         }
-    }
-}
-
-/// The plus at the end of a section's heading.
-struct InspectorAddIcon: View {
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        SomewhereIcon(.addLine, size: SomewhereIconSize.nested)
-            .foregroundStyle(isEnabled ? SomewhereColor.brand : SomewhereColor.iconOff)
-            // Room to click, with the icon itself still on the edge.
-            .frame(width: SomewhereSpacing.s6, height: SomewhereSpacing.s6, alignment: .trailing)
-            .contentShape(Rectangle())
     }
 }
 
 extension Item {
     /// The Spaces and tags it is in. When they change, whatever stands around their chips moves over.
     var sorting: [String] { spaceIDs.map(\.uuidString) + tags }
+}
+
+/// Keep the chooser open while assigning a save to several spaces.
+struct SpaceAssignment: View {
+    let model: LibraryModel
+    let item: Item
+    @State private var open = false
+    @State private var search = ""
+
+    var body: some View {
+        let assigned = model.spaces(of: item)
+        Button {
+            search = ""
+            open = true
+        } label: {
+            HStack(spacing: 7) {
+                SomewhereIcon(assigned.first?.libraryIcon ?? .folderLine, size: 17)
+                    .foregroundStyle(assigned.first?.libraryTint ?? LibraryAccent.ink)
+                Text(assigned.first?.name ?? String(localized: "Add to Space")).lineLimit(1)
+                if assigned.count > 1 { Text("+\(assigned.count - 1)").font(.caption) }
+                Spacer(minLength: 4)
+                SomewhereIcon(.downLine, size: 16)
+            }
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(SomewhereColor.text)
+            .padding(.horizontal, 10).frame(height: 35)
+            .background(SomewhereColor.surface, in: RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Assign spaces")
+        .popover(isPresented: $open, arrowEdge: .bottom) { choices }
+    }
+
+    private var choices: some View {
+        let name = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = model.spaces.filter { name.isEmpty || $0.name.localizedStandardContains(name) }
+        let existing = rows.first { Tags.matches($0.name, name) }
+        return VStack(spacing: 6) {
+            SomewhereSearchField(String(localized: "Find or create a space"), text: $search)
+                .onSubmit {
+                    if let existing { toggle(existing) }
+                    else if !name.isEmpty { create(name) }
+                }
+            if !name.isEmpty && existing == nil {
+                FilterRow(name: String(localized: "Create “\(name)”"), icon: .addLine, selected: false, disclosure: false) { create(name) }
+            }
+            if !rows.isEmpty {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows) { space in
+                            FilterRow(name: space.name, icon: space.libraryIcon, tint: space.libraryTint,
+                                      selected: item.spaceIDs.contains(space.id), disclosure: false) { toggle(space) }
+                                .padding(.leading, space.parentID == nil ? 0 : 12)
+                        }
+                    }
+                }.frame(height: min(238, CGFloat(rows.count) * 34))
+            }
+            Button("Done") { open = false }.buttonStyle(.plain).foregroundStyle(LibraryAccent.ink).padding(6)
+        }
+        .frame(width: 244).padding(10).background(SomewhereColor.bg).preferredColorScheme(.light)
+    }
+
+    private func create(_ name: String) {
+        model.createSpace(named: name, adding: [item.id])
+        search = ""
+    }
+
+    private func toggle(_ space: Space) {
+        if item.spaceIDs.contains(space.id) { model.remove([item.id], fromSpace: space.id) }
+        else { model.add([item.id], toSpace: space.id) }
+    }
 }

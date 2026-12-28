@@ -54,7 +54,7 @@ struct SheetShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let shown = CGRect(x: rect.minX + covered, y: rect.minY, width: max(rect.width - covered, 0), height: rect.height)
-        return RoundedRectangle(cornerRadius: SomewhereRadius.lg, style: .continuous).path(in: shown)
+        return Path(shown)
     }
 }
 

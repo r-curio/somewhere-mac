@@ -18,18 +18,20 @@ struct SomewhereFilterChip<Icon: View>: View {
         let size = SomewhereControlSize.small
         let shape = RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)
         Button(action: remove) {
-            HStack(spacing: SomewhereSpacing.s2) {
+            HStack(spacing: SomewhereSpacing.s1 + SomewhereStroke.hairline) {
                 icon
                 Text(name)
-                    .somewhereText(size.textStyle.weight(.medium))
+                    .somewhereText(.xs.weight(.semibold))
                     .lineLimit(1)
                 SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
-                    .foregroundStyle(isHovered ? SomewhereColor.text : SomewhereColor.textMuted)
+                    .foregroundStyle(isHovered ? SomewhereColor.text : LibraryAccent.ink)
             }
-            .foregroundStyle(SomewhereColor.text)
-            .padding(.horizontal, size.horizontalPadding)
+            .foregroundStyle(LibraryAccent.ink)
+            .padding(.horizontal, SomewhereSpacing.s2)
+            .frame(maxWidth: SomewhereSpacing.s9 * 2.5)
+            .fixedSize(horizontal: true, vertical: false)
             .frame(height: size.height)
-            .background(shape.fill(SomewhereColor.surface))
+            .background(shape.fill(LibraryAccent.wash))
             .contentShape(shape)
         }
         .buttonStyle(.somewherePress)

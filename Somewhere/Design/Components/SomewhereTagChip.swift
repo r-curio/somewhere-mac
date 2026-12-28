@@ -4,7 +4,7 @@ import SwiftUI
 /// one that can be removed, a cross fades in over the end of the name, so nothing moves.
 struct SomewhereTagChip: View {
     enum Mark {
-        case hash, folder
+        case hash, folder, space(Space)
     }
 
     let name: String
@@ -28,6 +28,9 @@ struct SomewhereTagChip: View {
             Group {
                 switch mark {
                 case .hash: Text(verbatim: "#").somewhereText(SomewhereTextStyle.key.weight(.medium))
+                case .space(let space):
+                    SomewhereIcon(space.libraryIcon, size: SomewhereIconSize.small)
+                        .foregroundStyle(space.libraryTint ?? SomewhereColor.chipMark)
                 case .folder: SomewhereIcon(.folderLine, size: SomewhereIconSize.small)
                 }
             }

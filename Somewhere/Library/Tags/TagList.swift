@@ -9,7 +9,7 @@ struct TagList: View {
             let width = proxy.size.width - LibraryMetrics.contentPadding * 2
             let layout = MasonryLayout.tags(width: width)
             ScrollViewReader { scroll in
-                ScrollView {
+                LibraryScrollView {
                     LazyVGrid(
                         columns: Array(repeating: GridItem(.flexible(), spacing: layout.spacing), count: layout.columnCount),
                         spacing: LibraryMetrics.rowGap

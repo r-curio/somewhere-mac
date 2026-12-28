@@ -1,35 +1,31 @@
 import AppKit
 
-/// Sizes used by the library window. Every value is built from the design tokens.
+/// Shared dimensions for the library window and grid.
 enum LibraryMetrics {
-    /// The window colour shows this far around the sheet, and between it and the sidebar.
-    static let sheetInset = SomewhereSpacing.s2
-    static let sidebarWidth = SomewhereSpacing.s9 * 3 - SomewhereSpacing.s2
-    /// Everything left and right of the sheet.
-    static let chromeWidth = sidebarWidth + sheetInset * 3
-    static let rowGap = SomewhereSpacing.s1 / 2
+    static let sidebarWidth: CGFloat = 205
+    static let rowGap: CGFloat = 3
     /// The strip holding the window buttons, level with the toolbar on the sheet.
     static let titleBarHeight = SomewhereControlSize.regular.height
     static let titleBarInset = SomewhereSpacing.s2 + rowGap
     /// The window buttons: the first one's left edge, and their shared centre, from the window's top left.
-    static let windowButtonsLeading = sheetInset + SomewhereSpacing.s4
-    static let windowButtonsCentre = sheetInset + titleBarInset + titleBarHeight / 2
+    static let windowButtonsLeading: CGFloat = 20
+    static let windowButtonsCentre: CGFloat = 25
     static let windowButtonStep: CGFloat = 20
     /// The folded sidebar: a strip as wide as the window buttons, with an icon for each row.
-    static let foldedSidebarWidth = SomewhereSpacing.s8
-    static let foldedRowInset = SomewhereSpacing.s1 + rowGap
+    static let foldedSidebarWidth: CGFloat = 72
+    static let foldedRowInset: CGFloat = 13
     static let foldedIconShift = rowGap
-    static let foldedWindowButtonsLeading = sheetInset + rowGap
+    static let foldedWindowButtonsLeading: CGFloat = 10
     static let foldedDividerWidth = SomewhereSpacing.s5
     /// Its buttons then sit at the start of the toolbar.
-    static let sheetActionsWidth = SomewhereGroupSize.onSheet.width * 2 + rowGap * 3
+    static let sheetActionsWidth = SomewhereGroupSize.onSheet.width + rowGap * 2
     /// How far the toolbar moves over to clear them.
     static let sheetActionsClearance = contentPadding + sheetActionsWidth + SomewhereSpacing.s3
-    /// The card size slider. Columns are at least this wide; the grid fits as many as the window allows.
-    static let cardSizes = SomewhereSpacing.s9 * 1.5...SomewhereSpacing.s9 * 4.5
-    static let defaultCardSize = SomewhereSpacing.s9 * 2.85
+    static let gridTop: CGFloat = 14
     static let gridSpacing = SomewhereSpacing.s3
     static let contentPadding = SomewhereSpacing.s4 + SomewhereSpacing.s1
+    static let noteAspectRatio: CGFloat = 1.32
+    static let quoteAspectRatio: CGFloat = 1.15
     static let cardPadding = SomewhereSpacing.s4
 
     /// Width over height. Very tall screenshots and very wide banners are cropped to these,
@@ -42,31 +38,18 @@ enum LibraryMetrics {
     static let swatchAspectRatio: CGFloat = 5 / 4
 
     static let textCardLineLimit = 12
-    /// The quotation mark hanging above a quote: its size, and the room it takes above the words.
-    static let quoteMarkSize = SomewhereSpacing.s7
-    static let quoteMarkHeight = SomewhereSpacing.s5
     static let stageQuoteMarkSize = SomewhereSpacing.s9
     static let stageQuoteMarkHeight = SomewhereSpacing.s6 + SomewhereSpacing.s2
     /// How far the marker reaches past the words on either side.
     static let markerOverhang: CGFloat = 3
     static let linkTitleLineLimit = 3
     static let postLineLimit = 8
-    static let resizeDuration = 0.2
 
     // The toolbar.
-    static let toolbarHeight = SomewhereSpacing.s8
-    static let toolbarGap = SomewhereSpacing.s3
-    static let searchWidth = SomewhereSpacing.s9 * 3
-    /// The search field gives up this much before anything leaves the toolbar.
-    static let minSearchWidth = SomewhereSpacing.s9 * 2
-    /// Room for a place's name, such as "Unsorted".
-    static let minTitleWidth = SomewhereSpacing.s9 + SomewhereSpacing.s4
+    static let toolbarHeight: CGFloat = 64
     /// How far a long name shrinks before it is cut.
     static let titleScale: CGFloat = 0.85
 
-    // Search results.
-    static let resultThumbnail = CGSize(width: SomewhereSpacing.s9 * 1.5, height: SomewhereSpacing.s9)
-    static let resultPlaceWidth = SomewhereSpacing.s9 * 1.5
     static let colourColumns = 5
     /// The Space icon picker.
     static let iconColumns = 7
@@ -84,13 +67,15 @@ enum LibraryMetrics {
     static let scrimOpacity = 0.4
 
     // The inspector beside the grid.
-    static let inspectorWidth = SomewhereSpacing.s9 * 4.25
-    static let inspectorContentWidth = inspectorWidth - SomewhereSpacing.s5 * 2
+    static func inspectorWidth(in windowWidth: CGFloat) -> CGFloat {
+        min(352, max(inspectorWidth, (windowWidth * 0.23).rounded()))
+    }
+    static let inspectorWidth: CGFloat = 314
     /// A picture at the top is no taller than this.
-    static let inspectorPictureHeight = SomewhereSpacing.s9 * 2.5
-    static let inspectorTabGap = SomewhereSpacing.s5 - SomewhereSpacing.s1 / 2
-    static let inspectorSectionSpacing = SomewhereSpacing.s5 - SomewhereSpacing.s1
-    static let inspectorNoteHeight = SomewhereSpacing.s9 - SomewhereSpacing.s1
+    static let inspectorPictureHeight: CGFloat = 210
+    static let inspectorTabGap: CGFloat = 5
+    static let inspectorSectionSpacing: CGFloat = 16
+    static let inspectorNoteHeight: CGFloat = 82
     /// Between the chips that pick which kinds of save are shown.
     static let similarChipGap = SomewhereSpacing.s3
 }
@@ -115,7 +100,7 @@ enum CardContent: Equatable {
     case highlight(String, source: String?)
     /// Words saved in quotation marks, with who said them when the selection says.
     case quote(String, speaker: String?)
-    case note(String)
+    case note(String, title: String? = nil)
     /// A hex code, such as "#A4502B".
     case colour(String)
     /// Its first photo alone when it has one; otherwise its words, then who posted it and where.
@@ -146,7 +131,8 @@ enum CardContent: Equatable {
                 self = .quote(words, speaker: speaker)
             }
         case .note:
-            self = .note(Self.words(of: item))
+            let body = Self.words(of: item)
+            self = .note(body, title: item.title.isEmpty || body == item.title ? nil : item.title)
         case .colour:
             self = .colour(item.text ?? item.palette.first ?? "")
         case .post:
@@ -160,7 +146,8 @@ enum CardContent: Equatable {
         switch self {
         case .picture: nil
         case .link(let title, let host, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
-        case .highlight(let text, _), .note(let text), .colour(let text): text
+        case .highlight(let text, _), .colour(let text): text
+        case .note(let text, let title): [title, text].compactMap { $0 }.joined(separator: ", ")
         case .quote(let text, let speaker): ([text] + [speaker].compactMap { $0 }).joined(separator: ", ")
         case .post(let text, let author, let site, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
         }
@@ -191,18 +178,10 @@ enum CardSizing {
         return (width / ratio).rounded()
     }
 
-    /// The width of the save at the top of the inspector: a picture is as large as fits, keeping its shape;
-    /// anything else is as wide as the panel.
-    static func inspectorPreviewWidth(of content: CardContent) -> CGFloat {
-        let ratio: CGFloat?
-        switch content {
-        case .picture(let own): ratio = own
-        case .post(_, _, _, let own?): ratio = own
-        case .colour: ratio = LibraryMetrics.swatchAspectRatio
-        default: return LibraryMetrics.inspectorContentWidth
-        }
-        let atFullHeight = LibraryMetrics.inspectorPictureHeight / pictureHeight(aspectRatio: ratio, width: 1000) * 1000
-        return min(atFullHeight.rounded(.down), LibraryMetrics.inspectorContentWidth)
+    /// Bound the preview area while the full picture scales to fit inside it.
+    static func inspectorPreviewHeight(aspectRatio: CGFloat?, width: CGFloat, panelHeight: CGFloat) -> CGFloat {
+        let cap: CGFloat = panelHeight <= 710 ? 143 : panelHeight < 740 ? 152 : LibraryMetrics.inspectorPictureHeight
+        return min(cap, pictureHeight(aspectRatio: aspectRatio, width: width))
     }
 
     /// The card's height at `width`. Exact, since the grid places every card by it.
@@ -222,11 +201,15 @@ enum CardSizing {
             if source != nil { height += SomewhereSpacing.s3 + SomewhereTextStyle.sm.height(lines: 1) }
             return height
         case .quote(let text, let speaker):
-            var height = padding * 2 + LibraryMetrics.quoteMarkHeight + textHeight(text, style: .quote, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            var height = padding * 2 + textHeight("“\(text)”", style: .quote, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
             if speaker != nil { height += SomewhereSpacing.s4 + SomewhereTextStyle.sm.height(lines: 1) }
-            return height
-        case .note(let text):
-            return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            return max(height, (width / LibraryMetrics.quoteAspectRatio).rounded())
+        case .note(let text, let title):
+            var height = padding * 2 + textHeight(text, style: .base, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            if let title {
+                height += SomewhereSpacing.s2 + textHeight(title, style: .lg.weight(.semibold), width: textWidth, lineLimit: 2)
+            }
+            return max(height, (width / LibraryMetrics.noteAspectRatio).rounded())
         case .colour:
             return pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width)
         case .post(_, _, _, let ratio?):

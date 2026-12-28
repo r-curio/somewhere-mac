@@ -29,12 +29,16 @@ enum Tags {
         tags.filter { !matches($0, tag) }
     }
 
+    static func key(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+
     /// Every tag in the library, most used first. Spellings that differ only in case count as one.
     static func counts(in items: [Item]) -> [Count] {
         var counts: [String: Count] = [:]
         for item in items {
             for tag in item.tags {
-                let key = tag.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                let key = key(tag)
                 counts[key, default: Count(name: tag, count: 0)].count += 1
             }
         }

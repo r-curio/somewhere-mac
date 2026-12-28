@@ -41,7 +41,7 @@ final class SidebarPeek {
     func move(to point: CGPoint) {
         guard !isMenuOpen else { return }
         // The strip's top holds the window buttons, which should stay put under the pointer.
-        let isOnTitleBar = point.y < LibraryMetrics.sheetInset + LibraryMetrics.titleBarInset + LibraryMetrics.titleBarHeight
+        let isOnTitleBar = point.y < LibraryMetrics.titleBarInset + LibraryMetrics.titleBarHeight
         if isOnTitleBar, !isOpen { leave() } else { enter(at: point) }
     }
 

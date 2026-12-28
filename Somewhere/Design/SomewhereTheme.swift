@@ -5,12 +5,13 @@ import SwiftUI
 /// around it, what is drawn on the window, and solid fills such as the primary button change.
 /// Every value comes from the Paper file "Nen · Midnight", board "Icons, sidebar in every theme".
 enum SomewhereTheme: String, CaseIterable, Sendable {
-    case midnight, denim
+    case daylight, midnight, denim
     // Saved under their first names, so a theme picked before they were renamed stays picked.
     case lagoon = "aizome", graphite = "sumi", blush = "sakura"
 
     var name: String {
         switch self {
+        case .daylight: String(localized: "Daylight")
         case .midnight: String(localized: "Midnight")
         case .denim: String(localized: "Denim")
         case .lagoon: String(localized: "Lagoon")
@@ -20,11 +21,12 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// Whether the window is dark, so macOS draws its buttons, menus and alerts to match.
-    var isDark: Bool { self != .blush }
+    var isDark: Bool { self != .blush && self != .daylight }
 
     /// The window itself, behind the sidebar and around the sheet.
     var window: ColorToken {
         switch self {
+        case .daylight: token("window", 0xF7F8FA)
         case .midnight: token("window", 0x12233C)
         case .denim: token("window", 0x3A5378)
         case .lagoon: token("window", 0x1B4350)
@@ -34,11 +36,12 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// Text on the window.
-    var onWindow: ColorToken { token("on-window", isDark ? 0xFFFFFF : 0x3A1523) }
+    var onWindow: ColorToken { token("on-window", self == .daylight ? 0x1D222B : isDark ? 0xFFFFFF : 0x3A1523) }
 
     /// Counts, headings and quiet actions on the window.
     var onWindowMuted: ColorToken {
         switch self {
+        case .daylight: token("on-window-muted", 0x5B6473)
         case .midnight: token("on-window-muted", 0xA8B6CB)
         case .denim: token("on-window-muted", 0xD0D9E5)
         case .lagoon: token("on-window-muted", 0xB4CACF)
@@ -48,19 +51,19 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 
     /// Icons on the window.
-    var onWindowIcon: ColorToken { token("on-window-icon", isDark ? 0xFFFFFF : 0x5B2138) }
+    var onWindowIcon: ColorToken { token("on-window-icon", self == .daylight ? 0x535C6A : isDark ? 0xFFFFFF : 0x5B2138) }
 
     /// Behind the current place in the sidebar.
-    var selected: ColorToken { token("selected", 0xFFFFFF, isDark ? 0.12 : 0.5) }
+    var selected: ColorToken { self == .daylight ? token("selected", 0xE1EBFF) : token("selected", 0xFFFFFF, isDark ? 0.12 : 0.5) }
 
     /// Behind grouped buttons on the window.
-    var group: ColorToken { token("group", 0xFFFFFF, isDark ? 0.1 : 0.5) }
+    var group: ColorToken { self == .daylight ? token("group", 0xF7F8FA) : token("group", 0xFFFFFF, isDark ? 0.1 : 0.5) }
 
     /// Behind a hovered row.
-    var wash: ColorToken { token("wash", 0xFFFFFF, isDark ? 0.06 : 0.3) }
+    var wash: ColorToken { self == .daylight ? token("wash", 0xEBEEF4) : token("wash", 0xFFFFFF, isDark ? 0.06 : 0.3) }
 
     /// The line beside the Spaces inside another.
-    var line: ColorToken { isDark ? token("line", 0xFFFFFF, 0.2) : token("line", 0x5B2138, 0.2) }
+    var line: ColorToken { self == .daylight ? token("line", 0xDDE1E8) : isDark ? token("line", 0xFFFFFF, 0.2) : token("line", 0x5B2138, 0.2) }
 
     /// A Space's icon on the window.
     func space(_ colour: SpaceColour) -> ColorToken {
@@ -95,7 +98,7 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
 
     /// A solid fill on the sheet: the primary button and switches that are on. The window colour,
     /// except on Blush, where white text would not be readable on it.
-    var fill: ColorToken { isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
+    var fill: ColorToken { self == .daylight ? token("fill", 0x2858CC) : isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
 
     var tokens: [ColorToken] {
         [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, line, fill]
@@ -106,25 +109,6 @@ enum SomewhereTheme: String, CaseIterable, Sendable {
     }
 }
 
-/// The theme in use, remembered between launches. Views read it from the environment.
-@MainActor
-@Observable
-final class ThemeStore {
-    static let shared = ThemeStore()
-    static let key = "Theme"
-
-    var theme: SomewhereTheme {
-        didSet { defaults.set(theme.rawValue, forKey: Self.key) }
-    }
-
-    @ObservationIgnored private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        theme = defaults.string(forKey: Self.key).flatMap(SomewhereTheme.init) ?? .midnight
-    }
-}
-
 extension EnvironmentValues {
-    @Entry var somewhereTheme = SomewhereTheme.midnight
+    @Entry var somewhereTheme = SomewhereTheme.daylight
 }

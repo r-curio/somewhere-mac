@@ -44,12 +44,14 @@ struct SpaceChoices: View {
     var body: some View {
         let items = model.items.filter { ids.contains($0.id) }
         ForEach(model.spaces) { space in
-            Toggle(space.name, isOn: Binding {
+            Toggle(isOn: Binding {
                 items.allSatisfy { $0.spaceIDs.contains(space.id) }
             } set: { isMember in
                 if isMember { model.moveSelected(ids, toSpace: space.id) } else { model.remove(ids, fromSpace: space.id) }
                 if saysSoOnCards { model.cardNotes.show(isIn: isMember, space: space.name, on: ids) }
-            })
+            }) {
+                Label(space.name, icon: space.libraryIcon)
+            }
         }
     }
 }

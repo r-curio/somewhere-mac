@@ -84,9 +84,7 @@ struct BoxSelection: ViewModifier {
                     .onEnded { _ in
                         drag = nil
                         startedOnCard = false
-                    },
-                // A row in the list takes the whole width, with no empty spot to start from.
-                including: model.showsList ? .subviews : .all
+                    }
             )
             .overlay(alignment: .topLeading) {
                 if let box = drag?.box {

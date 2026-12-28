@@ -1,8 +1,8 @@
 import Foundation
 
-/// Stepping through places and changing the size of the cards.
+/// Stepping through places and keeping the inspected card in view.
 extension LibraryModel {
-    /// The card size, filters, order and layout have nothing to act on.
+    /// Filters and sort order have nothing to act on.
     var hasNoCards: Bool {
         guard hasLoaded else { return false }
         return switch section {
@@ -42,79 +42,38 @@ extension LibraryModel {
         if valid != history { history = valid }
     }
 
-    // MARK: - Card size
+    // MARK: - Keeping the reading position
 
-    enum CardStep {
-        case bigger, smaller
+    /// Use one anchor throughout a drag. Picking another card on each resize lets the grid drift.
+    func beginWindowResize() {
+        isResizingWindow = true
+        holdGridPosition()
     }
 
-    /// The size that changes the number of columns by one, or `nil` at either end.
-    func cardSize(_ step: CardStep) -> CGFloat? {
-        let layout = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
-        let count = layout.columnCount + (step == .bigger ? -1 : 1)
-        guard count > 0 else { return nil }
-        let width = (gridWidth - layout.spacing * CGFloat(count - 1)) / CGFloat(count)
-        let size = LibraryViewOptions.clamped(width.rounded(.down))
-        return MasonryLayout.library(width: gridWidth, cardSize: size).columnCount == layout.columnCount ? nil : size
+    func endWindowResize() {
+        isResizingWindow = false
+        releaseAfterLayout()
     }
 
-    func resizeCards(_ step: CardStep) {
-        guard !showsList, !hasNoCards, let size = cardSize(step) else { return }
-        holdPlace()
-        setCardSize(size)
-        releasePlace()
+    func holdGridPosition() {
+        heldCard = inspectedID.flatMap(cardFrames.hold) ?? cardFrames.cardToHold()
+        releaseAfterLayout()
     }
 
-    func setCardSize(_ size: CGFloat) {
-        let old = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
-        view.cardSize = LibraryViewOptions.clamped(size)
-        let new = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
-        if new != old { scrollWithHeldCard(to: new) }
+    func inspectorChanged(from old: UUID?) {
+        guard (old == nil) != (inspectedID == nil), hasRoomForInspector, section != .tags, gridWidth > 0 else { return }
+        // Keyboard navigation to a card outside the viewport handles its own scrolling.
+        heldCard = if let inspectedID { cardFrames.hold(inspectedID) } else { old.flatMap(cardFrames.hold) ?? cardFrames.cardToHold() }
+        releaseAfterLayout()
     }
 
-    /// Counts how far the grid is about to scroll to keep the held card in place in its new layout.
-    private func scrollWithHeldCard(to new: MasonryLayout) {
-        let items = visibleItems
-        guard let heldCard, let index = items.firstIndex(where: { $0.id == heldCard.id }) else { return }
-        let placement = placement(of: items, in: new), window = cardFrames.visible
-        let top = heldCard.visible(around: cardFrames.inContent(placement.frames[index]), height: window.height).minY
-        heldScroll += min(max(top, 0), max(cardFrames.top + placement.height + LibraryMetrics.contentPadding - window.height, 0)) - window.minY
-    }
-
-    /// Remembers the card in the middle of the window, which stays there while the size changes.
-    func holdPlace() {
-        isResizing = true
+    /// ScrollViewReader can resolve a target a few turns after the size changes.
+    private func releaseAfterLayout() {
         lettingGo?.cancel()
-        heldCard = cardFrames.cardToHold()
-    }
-
-    func releasePlace() {
-        isResizing = false
-        saveView()
-        letGoOfCard()
-    }
-
-    /// Once the cards have moved. The grid may be laid out a few turns later when there is a lot to do, and
-    /// letting go before that would lose the place.
-    private func letGoOfCard() {
-        lettingGo?.cancel()
+        guard heldCard != nil, !isResizingWindow else { return }
         lettingGo = Task {
             try? await Task.sleep(for: .seconds(SomewhereMotion.move))
             if !Task.isCancelled { heldCard = nil }
         }
-    }
-
-    /// The inspector takes its width from the grid and gives it back, so the cards move to other columns. The
-    /// save it is about stays level with where it was, rather than ending up out of sight.
-    func inspectorChanged(from old: UUID?) {
-        guard (old == nil) != (inspectedID == nil), !showsList, section != .tags, gridWidth > 0 else { return }
-        let taken = LibraryMetrics.inspectorWidth + LibraryMetrics.sheetInset
-        let layout = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
-        let next = MasonryLayout.library(width: gridWidth + (inspectedID == nil ? taken : -taken), cardSize: view.cardSize)
-        guard next != layout else { return }
-        // One the keyboard went to may be out of view. The grid scrolls to it by itself.
-        heldCard = if let inspectedID { cardFrames.hold(inspectedID) } else { old.flatMap(cardFrames.hold) ?? cardFrames.cardToHold() }
-        scrollWithHeldCard(to: next)
-        letGoOfCard()
     }
 }

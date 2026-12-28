@@ -9,158 +9,125 @@ struct LibraryToolbar: View {
 
     /// Search has been opened where there is only room for its icon.
     @State private var isSearching = false
-    /// There is only room for the search icon, which can't show the number found.
-    @State private var foldsSearch = false
-
+    @State private var showsFilters = true
     var body: some View {
         let leading = max(leadingInset, LibraryMetrics.contentPadding)
         // Read here: inside the geometry reader it can be out of date after a resize.
         let opensSearch = isSearching || model.query.hasText
         VStack(alignment: .leading, spacing: .zero) {
             GeometryReader { proxy in
-                bar(ToolbarFit(width: proxy.size.width - leading - LibraryMetrics.contentPadding), opensSearch: opensSearch)
+                bar(ToolbarFit(width: proxy.size.width - leading + LibraryMetrics.contentPadding), opensSearch: opensSearch)
                     .padding(.leading, leading)
                     .padding(.trailing, LibraryMetrics.contentPadding)
                     .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            .onGeometryChange(for: Bool.self) { proxy in
-                ToolbarFit(width: proxy.size.width - leading - LibraryMetrics.contentPadding).searchWidth == nil
-            } action: { foldsSearch = $0 }
             .frame(height: LibraryMetrics.toolbarHeight)
+            if showsFilters && !model.hasNoCards {
+                FilterBar(model: model)
+                    .padding(.horizontal, LibraryMetrics.contentPadding - 7)
+                    .padding(.bottom, 9)
+            }
             if model.query.hasFilters {
                 HStack(alignment: .top, spacing: SomewhereSpacing.s3) {
                     ActiveFilters(model: model).frame(maxWidth: .infinity, alignment: .leading)
-                    if foldsSearch, !opensSearch { FoundCount(model: model).frame(height: SomewhereControlSize.small.height) }
+                    Button("Clear all") { model.query.clearFilters() }
+                        .buttonStyle(.plain).foregroundStyle(LibraryAccent.ink).font(.system(size: 12, weight: .medium))
+                        .frame(height: SomewhereControlSize.small.height).fixedSize()
                 }
                     .padding(.horizontal, LibraryMetrics.contentPadding)
-                    .padding(.bottom, SomewhereSpacing.s3)
+                    .padding(.bottom, 14)
                     .transition(.somewhereRise(from: .top))
             }
         }
-        .overlay(alignment: .bottom) { SomewhereColor.ring.frame(height: SomewhereStroke.hairline) }
+        .padding(.bottom, 1)
+        .overlay(alignment: .bottom) { LibraryAccent.line.frame(height: 1) }
         .onChange(of: model.searchFocusRequests) { isSearching = true }
     }
 
     private func bar(_ fit: ToolbarFit, opensSearch: Bool) -> some View {
         let showsField = fit.searchWidth != nil || opensSearch
-        return HStack(spacing: LibraryMetrics.toolbarGap) {
-            SomewhereButtonGroup {
-                SomewhereGroupButton(String(localized: "Back"), icon: .leftLine) {
-                    endTextEditing()
-                    model.goBack()
+        let active = showsFilters || model.query.hasFilters
+        return HStack(spacing: 0) {
+            if fit.searchWidth != nil || !showsField {
+                title
+                if !fit.isCompact {
+                    FoundCount(model: model)
+                        .padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(SomewhereColor.surface, in: RoundedRectangle(cornerRadius: 7))
+                        .padding(.leading, 10)
                 }
-                    .disabled(!model.canGoBack)
-                SomewhereGroupButton(String(localized: "Forward"), icon: .rightLine) {
-                    endTextEditing()
-                    model.goForward()
-                }
-                    .disabled(!model.history.canGoForward)
+                Spacer(minLength: 10)
             }
-            // Where there is no room for both, the search field stands in for the title.
-            if fit.searchWidth != nil || !showsField { title }
-            if fit.showsSlider { slider }
-            SomewhereButtonGroup {
-                FilterMenu(model: model)
-                orderMenu.disabled(model.isRanked)
-                layoutMenu
-            }
-            .disabled(model.hasNoCards)
             if showsField {
-                SearchField(model: model, isSearching: $isSearching)
-                    .frame(maxWidth: fit.searchWidth ?? .infinity)
+                SearchField(model: model, isSearching: $isSearching, compact: fit.isCompact)
+                    .frame(width: fit.searchWidth)
             } else {
-                SomewhereButtonGroup {
-                    SomewhereGroupButton(String(localized: "Search"), icon: .search2Line) { isSearching = true }
-                }
+                Button { isSearching = true } label: {
+                    SomewhereIcon(.search2Line, size: 18).frame(width: 34, height: 34)
+                }.buttonStyle(.plain).accessibilityLabel("Search")
             }
+            Button { showsFilters.toggle() } label: {
+                HStack(spacing: 6) {
+                    SomewhereIcon(.filter2Line, size: 17)
+                    if !fit.isCompact { Text("Filters").font(.system(size: 13, weight: .medium)) }
+                    if model.query.hasFilters {
+                        Text(model.query.picks.count, format: .number)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white).padding(.horizontal, 5).frame(height: 18)
+                            .background(LibraryAccent.accent, in: RoundedRectangle(cornerRadius: 5))
+                    }
+                }
+                .padding(.horizontal, fit.isCompact ? 8 : 11).frame(height: 34)
+                .foregroundStyle(active ? LibraryAccent.ink : SomewhereColor.textMuted)
+                .background(active ? LibraryAccent.wash : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Filters").accessibilityLabel("Filters")
+            .accessibilityAddTraits(showsFilters ? .isSelected : [])
+            .disabled(model.hasNoCards)
+            .padding(.leading, 12)
+            orderMenu.disabled(model.isRanked || model.hasNoCards).padding(.leading, 4)
         }
     }
 
     private var title: some View {
         let name = model.title(for: model.section)
         return Text(name)
-            .somewhereText(.title)
+            .font(.system(size: 19, weight: .semibold))
             .foregroundStyle(SomewhereColor.brand)
             .lineLimit(1)
             .minimumScaleFactor(LibraryMetrics.titleScale)
             .truncationMode(.tail)
-            .padding(.leading, SomewhereSpacing.s1)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .help(name)
             .accessibilityAddTraits(.isHeader)
             .fadesIn(with: name)
     }
 
-    private var slider: some View {
-        let size = Binding { model.view.sliderValue } set: { model.setCardSize(LibraryViewOptions.cardSize(at: $0)) }
-        return SomewhereSlider(label: String(localized: "Card size"), value: size) { isDragging in
-            if isDragging { model.holdPlace() } else { model.releasePlace() }
-        }
-        .padding(.trailing, SomewhereSpacing.s2)
-        .disabled(model.hasNoCards || model.showsList)
-    }
-
     private var orderMenu: some View {
-        ToolbarMenu(label: String(localized: "Sort"), icon: .sortDescendingLine) {
+        Menu {
             Picker("Sort", selection: $model.view.order) {
                 ForEach(LibraryViewOptions.Order.allCases, id: \.self) { Text($0.name) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
+        } label: {
+            SomewhereIcon(.sortDescendingLine, size: 18).frame(width: 34, height: 34)
         }
-    }
-
-    private var layoutMenu: some View {
-        ToolbarMenu(label: String(localized: "Layout"), icon: model.view.layout.symbol) {
-            Picker("Layout", selection: $model.view.layout) {
-                ForEach(LibraryViewOptions.Layout.allCases, id: \.self) { Text($0.name) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            Button("Bigger cards") { model.resizeCards(.bigger) }
-                .keyboardShortcut("+")
-                .disabled(model.showsList || model.cardSize(.bigger) == nil)
-            Button("Smaller cards") { model.resizeCards(.smaller) }
-                .keyboardShortcut("-")
-                .disabled(model.showsList || model.cardSize(.smaller) == nil)
-        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sort")
+        .help("Sort")
     }
 }
 
-/// A toolbar button that opens a menu.
-struct ToolbarMenu<Content: View>: View {
-    let label: String
-    let icon: SomewhereIconName
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        Menu(content: content) { SomewhereSwappingIcon(icon) }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(SomewhereGroupButtonStyle())
-            .fixedSize()
-            .accessibilityLabel(label)
-            .help(label)
-    }
-}
-
-/// What the toolbar has room for. Search narrows first, then the slider moves into the layout
-/// menu, then search folds into its icon.
+/// Compact toolbars drop the labels before collapsing search to its icon.
 struct ToolbarFit: Equatable {
-    let showsSlider: Bool
-    /// `nil` when only the icon fits.
+    let isCompact: Bool
     let searchWidth: CGFloat?
 
     init(width: CGFloat) {
-        let gap = LibraryMetrics.toolbarGap
-        let withoutSlider = width - Self.groupWidth(2) - Self.groupWidth(3) - LibraryMetrics.minTitleWidth - gap * 3
-        let withSlider = withoutSlider - SomewhereSliderSize.width - SomewhereSpacing.s2 - gap
-        showsSlider = withSlider >= LibraryMetrics.minSearchWidth
-        let room = showsSlider ? withSlider : withoutSlider
-        searchWidth = room >= LibraryMetrics.minSearchWidth ? min(room, LibraryMetrics.searchWidth) : nil
-    }
-    private static func groupWidth(_ buttons: CGFloat) -> CGFloat {
-        SomewhereGroupSize.onSheet.width * buttons + LibraryMetrics.rowGap * (buttons + 1)
+        isCompact = width < 600
+        searchWidth = width < 410 ? nil : isCompact ? 148 : min(310, max(185, (width * 0.25).rounded()))
     }
 }

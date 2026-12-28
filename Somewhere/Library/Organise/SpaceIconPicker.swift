@@ -46,7 +46,7 @@ struct SpaceIconPicker: View {
     private func colourButton(_ colour: SpaceColour) -> some View {
         let isChosen = space.shownColour == colour
         return Button { chooseColour(isChosen ? nil : colour) } label: {
-            Circle().fill(SomewhereTheme.pastel(colour).color)
+            Circle().fill(SomewhereTheme.daylight.space(colour).color)
                 .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
                 .frame(width: SomewhereControlSize.small.height, height: SomewhereControlSize.small.height)
                 .overlay { if isChosen { Circle().stroke(SomewhereColor.brand, lineWidth: SomewhereStroke.ring).transition(.somewhereGrow()) } }
@@ -62,7 +62,7 @@ struct SpaceIconPicker: View {
         let isChosen = space.shownIcon == choice.icon
         let isHovered = hovered == choice.icon
         return Button { chooseIcon(choice) } label: {
-            SomewhereIcon(choice.icon)
+            SomewhereIcon(choice.icon == SpaceIcon.standard ? .folderLine : choice.icon)
                 .foregroundStyle(isChosen ? space.shownColour.map { SomewhereTheme.pastel($0).color } ?? SomewhereColor.onDark : SomewhereColor.textMuted)
                 .frame(width: LibraryMetrics.iconCell, height: LibraryMetrics.iconCell)
                 .background {

@@ -1,6 +1,9 @@
 /// The places opened in the library window, in order, and which one is open now.
 struct PlaceHistory: Equatable {
-    private(set) var places: [LibrarySection] = [.inbox]
+    private(set) var places: [LibrarySection]
+    init(startingAt place: LibrarySection = .inbox) {
+        places = [place]
+    }
     private(set) var index = 0
 
     /// Enough to retrace an afternoon.

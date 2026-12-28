@@ -40,8 +40,8 @@ struct SomewhereSidebarRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)
-        HStack(spacing: isNested ? SomewhereRowSpacing.nestedGap : SomewhereRowSpacing.gap) {
+        let shape = RoundedRectangle(cornerRadius: isOnSheet ? SomewhereRadius.sm : SomewhereRowSpacing.libraryRadius, style: .continuous)
+        HStack(spacing: isNested ? SomewhereRowSpacing.nestedGap : isOnSheet ? SomewhereRowSpacing.gap : SomewhereRowSpacing.libraryGap) {
             leadingView
                 .frame(width: iconSize, height: iconSize)
                 .anchorPreference(key: SomewhereSidebarRowParts.self, value: .bounds) { [.icon: $0] }
@@ -62,7 +62,7 @@ struct SomewhereSidebarRow: View {
             .opacity(fold.names)
             if let count {
                 Text(count, format: .number)
-                    .somewhereText(textStyle)
+                    .somewhereText(SomewhereRowSpacing.count)
                     .monospacedDigit()
                     .foregroundStyle(emphasizesCount ? primary : muted)
                     .fixedSize()
@@ -81,7 +81,7 @@ struct SomewhereSidebarRow: View {
                     .transition(.somewhereFade)
             }
         }
-        .padding(.leading, SomewhereRowSpacing.leading + fold.iconShift)
+        .padding(.leading, (isOnSheet ? SomewhereRowSpacing.leading : SomewhereRowSpacing.libraryInset) + fold.iconShift)
         .padding(.trailing, SomewhereRowSpacing.trailing - fold.rowCut)
         .frame(height: height)
         .background(shape.fill(background).animation(.somewherePress, value: background))
@@ -95,16 +95,19 @@ struct SomewhereSidebarRow: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var height: CGFloat { isNested ? SomewhereControlSize.small.height : size.height }
-    private var iconSize: CGFloat { isNested ? SomewhereIconSize.nested : size.iconSize }
+    private var height: CGFloat {
+        if isNested { return SomewhereControlSize.small.height }
+        return isOnSheet || size == .small ? size.height : SomewhereRowSpacing.libraryHeight
+    }
+    private var iconSize: CGFloat { isNested ? SomewhereIconSize.nested : isOnSheet ? size.iconSize : SomewhereRowSpacing.libraryIcon }
     private var titleColor: Color { isQuiet ? muted : primary }
-    private var primary: Color { isOnSheet ? SomewhereColor.text : theme.onWindow.color }
+    private var primary: Color { isOnSheet ? SomewhereColor.text : isHighlighted && theme == .daylight ? LibraryAccent.ink : theme.onWindow.color }
     /// Muted text is too faint on the highlight in Denim and Lagoon, so there it is full strength.
     private var muted: Color { isOnSheet ? SomewhereColor.textMuted : (isHighlighted ? theme.onWindow : theme.onWindowMuted).color }
     private var isHighlighted: Bool { isSelected || isDropTarget }
 
     private var textStyle: SomewhereTextStyle {
-        size.textStyle.weight(isSelected ? .medium : .regular)
+        isOnSheet ? size.textStyle.weight(isSelected ? .medium : .regular) : .key.weight(isSelected ? .semibold : .medium)
     }
 
     private var background: Color {
@@ -117,7 +120,7 @@ struct SomewhereSidebarRow: View {
         switch leading {
         case .icon(let name):
             SomewhereIcon(name, size: iconSize)
-                .foregroundStyle(iconColour ?? (isQuiet ? muted : isOnSheet ? SomewhereColor.brand : theme.onWindowIcon.color))
+                .foregroundStyle(iconColour ?? (isQuiet ? muted : isOnSheet ? SomewhereColor.brand : isHighlighted && theme == .daylight ? primary : theme.onWindowIcon.color))
         case .glyph(let glyph):
             Text(glyph)
                 .somewhereText(size.textStyle)

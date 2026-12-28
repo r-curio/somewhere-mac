@@ -144,9 +144,9 @@ struct SidebarPeekTests {
         #expect(SidebarFold.open.names == 1 && SidebarFold.open.divider == 0 && SidebarFold.open.sheetActions == 0)
         #expect(SidebarFold.folded.names == 0 && SidebarFold.folded.divider == 1 && SidebarFold.folded.sheetActions == 1)
         // The icon is in the middle of the strip, and so are the window buttons.
-        let middle = LibraryMetrics.sheetInset + LibraryMetrics.foldedSidebarWidth / 2
-        let icon = LibraryMetrics.sheetInset + SidebarFold.folded.rowInset + SomewhereRowSpacing.leading
-            + SidebarFold.folded.iconShift + SomewhereIconSize.regular / 2
+        let middle = LibraryMetrics.foldedSidebarWidth / 2
+        let icon = SidebarFold.folded.rowInset + SomewhereRowSpacing.libraryInset
+            + SidebarFold.folded.iconShift + SomewhereRowSpacing.libraryIcon / 2
         #expect(icon == middle)
         #expect(SidebarFold.folded.windowButtonsLeading + LibraryMetrics.windowButtonStep + 6 == middle)
     }

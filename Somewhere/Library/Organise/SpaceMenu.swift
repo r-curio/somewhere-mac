@@ -26,7 +26,7 @@ struct SpaceMenu: View {
         let siblings = SpaceTree.children(of: space.parentID, in: model.spaces).map(\.id)
         let index = siblings.firstIndex(of: space.id) ?? 0
         Button("Rename", action: rename)
-        Button("Choose Icon") { editing.pickingIcon = space.id }
+        Button("Choose Icon and Color…") { editing.pickingIcon = space.id }
         Divider()
         Button("Move Up") { model.moveSpace(space.id, into: space.parentID, at: index - 1) }.disabled(index == 0)
         Button("Move Down") { model.moveSpace(space.id, into: space.parentID, at: index + 1) }.disabled(index == siblings.count - 1)

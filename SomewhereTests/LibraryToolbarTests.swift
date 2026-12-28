@@ -57,23 +57,13 @@ struct LibraryViewOptionsTests {
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(LibraryViewOptions(defaults) == LibraryViewOptions())
 
+        defaults.set(251, forKey: "LibraryCardSize")
+        defaults.set("list", forKey: "LibraryLayout")
+        #expect(LibraryViewOptions(defaults) == LibraryViewOptions())
         var options = LibraryViewOptions()
-        options.cardSize = 300
-        options.order = .name
-        options.layout = .list
+        options.order = .oldest
         options.save(to: defaults)
         #expect(LibraryViewOptions(defaults) == options)
-
-        defaults.set(9_000, forKey: "LibraryCardSize")
-        #expect(LibraryViewOptions(defaults).cardSize == LibraryMetrics.cardSizes.upperBound)
-    }
-
-    @Test func theSliderCoversEverySize() {
-        #expect(LibraryViewOptions.cardSize(at: 0) == LibraryMetrics.cardSizes.lowerBound)
-        #expect(LibraryViewOptions.cardSize(at: 1) == LibraryMetrics.cardSizes.upperBound)
-        var options = LibraryViewOptions()
-        options.cardSize = LibraryViewOptions.cardSize(at: 0.25)
-        #expect(abs(options.sliderValue - 0.25) < 0.001)
     }
 
     @Test func sortsByNameAsFinderDoes() {
@@ -89,25 +79,22 @@ struct LibraryViewOptionsTests {
 
 @MainActor
 struct ToolbarFitTests {
-    @Test func everythingFitsInARoomyWindow() {
-        let fit = ToolbarFit(width: 960)
-        #expect(fit.showsSlider && fit.searchWidth == LibraryMetrics.searchWidth)
+    @Test func searchAndInspectorFitTheirColumns() {
+        #expect(ToolbarFit(width: 1095).searchWidth == 274)
+        #expect(ToolbarFit(width: 781).searchWidth == 195)
+        #expect(ToolbarFit(width: 500).searchWidth == 148)
+        #expect(ToolbarFit(width: 350).searchWidth == nil)
+        #expect(LibraryMetrics.inspectorWidth(in: 1300) == 314)
+        #expect(LibraryMetrics.inspectorWidth(in: 1440) == 331)
+        #expect(LibraryMetrics.inspectorWidth(in: 1920) == 352)
     }
 
-    /// Adds up every control, the gaps and the least room for the title.
-    @Test func neverNeedsMoreThanThereIs() {
-        // The smallest sheet, with the sidebar open and then folded, with its buttons in the toolbar.
-        let beside = SomewhereContainer.sm - LibraryMetrics.contentPadding * 2
-        let hidden = SomewhereContainer.sm + LibraryMetrics.sidebarWidth - LibraryMetrics.foldedSidebarWidth
-            - LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding
-        for width in stride(from: min(beside, hidden), through: 1400, by: 1) {
-            let fit = ToolbarFit(width: width)
-            var parts: [CGFloat] = [78, 116, LibraryMetrics.minTitleWidth, fit.searchWidth ?? 40]
-            if fit.showsSlider { parts.append(SomewhereSliderSize.width + SomewhereSpacing.s2) }
-            let used = parts.reduce(0, +) + LibraryMetrics.toolbarGap * CGFloat(parts.count - 1)
-            #expect(used <= width, "\(width)")
-        }
-        #expect(ToolbarFit(width: beside).searchWidth == nil)
+    @Test func gridFitsTheLibraryAndReflowsBesideTheInspector() {
+        let available = 1300 - LibraryMetrics.sidebarWidth - 2 * LibraryMetrics.contentPadding
+        #expect(MasonryLayout.library(width: available, inspecting: false).columnCount == 5)
+        #expect(MasonryLayout.library(width: available - 314, inspecting: true).columnCount == 3)
+        #expect(MasonryLayout.library(width: 775, inspecting: true).columnCount == 4)
+        #expect(MasonryLayout.library(width: 310, inspecting: true).columnCount == 2)
     }
 }
 
@@ -224,7 +211,7 @@ final class LibraryToolbarModelTests {
         }
     }
 
-    @Test func aNewOrderOrLayoutGoesToTheSelectedSave() async throws {
+    @Test func aNewOrderGoesToTheSelectedSave() async throws {
         let model = try await makeModel(items: 20)
         model.view.order = .oldest
         #expect(model.revealedNext == nil)
@@ -233,13 +220,10 @@ final class LibraryToolbarModelTests {
         model.view.order = .newest
         #expect(model.revealedNext == items[3].id)
         model.revealedNext = nil
-        model.view.cardSize = 300
-        #expect(model.revealedNext == nil)
-
-        // A box leaves the keyboard elsewhere.
-        model.select(boxed: [items[1].id, items[2].id], keeping: [])
-        model.view.layout = .list
-        #expect(model.revealedNext == items[2].id && model.cursor == items[2].id, "The first of them, newest first")
+        #expect(!model.handle(.character("+"), modifiers: .command))
+        #expect(!model.handle(.character("-"), modifiers: .command))
+        #expect(model.handle(.character("k"), modifiers: .command))
+        #expect(model.searchFocusRequests > 0)
     }
 
     @Test func aSaveThatHasGoneIsNotSelectedAgainByABox() async throws {
@@ -263,58 +247,9 @@ final class LibraryToolbarModelTests {
         #expect(model.listedSpaces.contains { $0.id == nested.id })
     }
 
-    @Test func aDragOnTheSliderIsSavedWhenItEnds() throws {
-        let name = "SomewhereTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        var saved: LibraryViewOptions { LibraryViewOptions(defaults) }
-        let model = LibraryModel(defaults: defaults) { _, _ in .empty }
-        model.holdPlace()
-        model.setCardSize(300)
-        #expect(saved.cardSize == LibraryMetrics.defaultCardSize)
-        model.releasePlace()
-        #expect(saved.cardSize == 300)
-        // VoiceOver moves the slider without a drag.
-        model.setCardSize(320)
-        #expect(saved.cardSize == 320)
-        model.view.order = .name
-        #expect(saved.order == .name)
-    }
-
-    @Test func stepsChangeTheColumnsByOne() async throws {
-        let model = try await makeModel(items: 20)
-        func columns() -> Int { MasonryLayout.library(width: model.gridWidth, cardSize: model.view.cardSize).columnCount }
-        #expect(columns() == 4)
-        model.resizeCards(.bigger)
-        #expect(columns() == 3)
-        model.resizeCards(.smaller)
-        model.resizeCards(.smaller)
-        #expect(columns() == 5)
-        for _ in 0..<20 { model.resizeCards(.smaller) }
-        #expect(model.cardSize(.smaller) == nil)
-        for _ in 0..<20 { model.resizeCards(.bigger) }
-        #expect(model.cardSize(.bigger) == nil)
-    }
-
-    @Test func theListMovesUpAndDownOneRow() async throws {
-        let model = try await makeModel(items: 20)
-        model.section = .all
-        model.view.layout = .list
-        let items = model.visibleItems
-        model.moveSelection(.down, extending: false)
-        #expect(model.selection == [items[0].id], "Nothing was selected, so it starts at the first")
-        model.moveSelection(.down, extending: false)
-        #expect(model.selection == [items[1].id])
-        model.moveSelection(.right, extending: false)
-        #expect(model.selection == [items[1].id])
-    }
-
     @Test func anEmptyLibraryHasNothingToControl() async throws {
         let model = try await makeModel()
         #expect(model.hasNoCards)
-        let size = model.view.cardSize
-        model.resizeCards(.bigger)
-        #expect(model.view.cardSize == size)
     }
 
     @Test func theMiddleCardIsHeldWhileTheSizeChanges() throws {
@@ -350,23 +285,65 @@ final class LibraryToolbarModelTests {
         #expect(frames.frames[items[1].id] == first)
     }
 
-    @Test func theGridScrollsByAsMuchAsTheHeldCardMoves() async throws {
-        let model = try await makeModel(items: 120)
-        model.section = .all
-        func frame(of id: UUID) throws -> CGRect {
-            let items = model.visibleItems, layout = MasonryLayout.library(width: model.gridWidth, cardSize: model.view.cardSize)
-            model.cardFrames.place(items, model.placement(of: items, in: layout))
-            return try #require(model.cardFrames.frames[id])
+}
+
+extension LibraryToolbarModelTests {
+    @Test func multiSelectCombinesGroupsAndRanksByNearestColour() {
+        let a = UUID(), b = UUID()
+        let first = Item(type: .image, tags: ["Café"], spaceIDs: [a], palette: ["#FFFFFF", "#FF0000"])
+        let second = Item(type: .link, tags: ["DESIGN"], spaceIDs: [b], palette: ["#0000FF", "#FF0000"])
+        let wrongType = Item(type: .pdf, tags: ["design"], spaceIDs: [a], palette: ["#FF0000"])
+        let wrongSpace = Item(type: .image, tags: ["design"], palette: ["#FF0000"])
+        let wrongTag = Item(type: .image, tags: ["other"], spaceIDs: [a], palette: ["#FF0000"])
+        let wrongColour = Item(type: .image, tags: ["design"], spaceIDs: [a], palette: ["#00FF00"])
+        let items = [first, second, wrongType, wrongSpace, wrongTag, wrongColour]
+        var query = LibraryQuery()
+        for pick in [LibraryQuery.Pick.type(.image), .type(.link), .space(a), .space(b),
+                     .tag("cafe"), .tag("design"), .colour("#FF0000"), .colour("#0000FF")] {
+            query.toggle(pick)
         }
-        _ = try frame(of: model.visibleItems[0].id)
-        model.cardFrames.visible = CGRect(x: 0, y: 2000, width: 1184, height: 800)
-        model.holdPlace()
-        let held = try #require(model.heldCard)
-        let before = try frame(of: held.id)
-        model.setCardSize(300)
-        let after = try frame(of: held.id)
-        // The same share of the window above the card as before.
-        let top = 2000 + model.heldScroll
-        #expect(abs((before.minY - 2000) / (800 - before.height) - (after.minY - top) / (800 - after.height)) < 0.001)
+        #expect(query.matches(in: items, ranked: nil, pixelSizes: [:]) == [second, first])
+        query.toggle(.tag("design"))
+        #expect(query.matches(in: items, ranked: nil, pixelSizes: [:]) == [first])
+        query.clear(.tag)
+        #expect(query.matches(in: items, ranked: nil, pixelSizes: [:]).count == 3)
+        query.clearFilters()
+        #expect(!query.isActive)
+    }
+
+    @Test func countsIgnoreOnlyTheirOwnGroupAndPreviewDoesNotCommit() async throws {
+        let model = try await makeModel(items: 60)
+        model.section = .all
+        model.query.toggle(.type(.image))
+        let counts = model.filterCounts(.type)
+        #expect(counts[.type(.note)] == model.items.filter { $0.type == .note }.count)
+        let images = model.visibleItems
+        #expect(model.filterCounts(.status)[.status(.unstarred), default: 0] == images.filter { !$0.isFavorite }.count)
+        model.previewColour = "#FF00FF"
+        #expect(model.visibleItems.isEmpty)
+        model.previewColour = nil
+        #expect(model.visibleItems == images)
+        #expect(model.query.picks == [.type(.image)])
+        #expect(model.symbol(for: .status(.favorite)) == .starFill)
+        #expect(model.symbol(for: .status(.unstarred)) == .starLine)
+        #expect(model.symbol(for: .status(.filed)) == .folderLine)
+        #expect(model.symbol(for: .status(.unsorted)) == .inboxLine)
+    }
+
+    @Test func filtersUseSpaceAppearanceAndCountNestedSavesOnce() async throws {
+        let parent = try store.createSpace(named: "Design")
+        let child = try store.createSpace(named: "Type")
+        try store.editSpace(child.id) { $0.parentID = parent.id }
+        try store.editSpace(parent.id) { $0.icon = "heart-fill"; $0.colour = "blue" }
+        _ = try await store.create(Item(type: .note, text: "Both", spaceIDs: [parent.id, child.id], inInbox: false))
+        _ = try await store.create(Item(type: .note, text: "Child", spaceIDs: [child.id], inInbox: false))
+        let model = try await makeModel()
+        let counts = model.filterCounts(.space)
+        #expect(counts[.space(parent.id)] == 2)
+        #expect(counts[.space(child.id)] == 2)
+        model.query.toggle(.space(parent.id))
+        #expect(model.visibleItems.count == 2)
+        #expect(model.symbol(for: .space(parent.id)) == .hauntedHeart)
+        #expect(model.tint(for: .space(parent.id)) == SomewhereTheme.daylight.space(.blue).color)
     }
 }

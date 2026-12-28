@@ -5,6 +5,8 @@ import SwiftUI
 struct ItemInspector: View {
     let model: LibraryModel
     let item: Item
+    let width: CGFloat
+    @State private var panelHeight: CGFloat = 840
 
     var body: some View {
         VStack(spacing: .zero) {
@@ -12,9 +14,9 @@ struct ItemInspector: View {
             Group {
                 switch model.inspectorTab {
                 case .info:
-                    InspectorInfo(model: model, item: item)
+                    InspectorInfo(model: model, item: item, width: width - 41, panelHeight: panelHeight)
                 case .similar:
-                    SimilarSavesView(model: model, item: item)
+                    SimilarSavesView(model: model, item: item, contentWidth: width - 41)
                 }
             }
             // New save, new view: nothing half-typed or scrolled carries over.
@@ -22,10 +24,12 @@ struct ItemInspector: View {
             .transition(.identity)
             .fadesIn(with: Shown(item: item.id, tab: model.inspectorTab))
         }
-        .frame(width: LibraryMetrics.inspectorWidth)
+        .padding(.leading, 1)
+        .frame(width: width)
         .frame(maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
         .background(SomewhereColor.bg)
-        .clipShape(RoundedRectangle(cornerRadius: SomewhereRadius.lg, style: .continuous))
+        .overlay(alignment: .leading) { LibraryAccent.line.frame(width: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Inspector")
     }
@@ -41,9 +45,9 @@ struct ItemInspector: View {
             Spacer(minLength: SomewhereSpacing.s2)
             SomewhereIconButton(String(localized: "Close"), icon: .closeLine, isOutlined: false) { model.closeInspector() }
         }
-        .padding(.leading, SomewhereSpacing.s5)
+        .padding(.leading, 16)
         .padding(.trailing, SomewhereSpacing.s3)
-        .frame(height: LibraryMetrics.toolbarHeight)
+        .frame(height: panelHeight <= 710 ? 56 : 69)
     }
 }
 
@@ -62,18 +66,11 @@ private struct InspectorTabs: View {
     private func tab(_ title: LocalizedStringKey, _ tab: InspectorTab) -> some View {
         let isOn = selection == tab
         return Button { selection = tab } label: {
-            // Both weights take the wider one's room, so the tabs stay put when the choice changes.
             Text(title)
-                .somewhereText(.heading)
-                .hidden()
-                .overlay(alignment: .leading) {
-                    Text(title)
-                        .somewhereText(SomewhereTextStyle.heading.weight(isOn ? .semibold : .medium))
-                        .foregroundStyle(isOn ? SomewhereColor.brand : SomewhereColor.textMuted)
-                        .fixedSize()
-                        .animation(.somewhereQuick, value: isOn)
-                }
-                .frame(maxHeight: .infinity)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isOn ? LibraryAccent.ink : SomewhereColor.textMuted)
+                .padding(.horizontal, 13).frame(height: 32)
+                .background(isOn ? LibraryAccent.wash : .clear, in: RoundedRectangle(cornerRadius: 7))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.somewherePress)
@@ -86,12 +83,13 @@ private struct InspectorTabs: View {
 private struct SimilarSavesView: View {
     let model: LibraryModel
     let item: Item
+    let contentWidth: CGFloat
 
     var body: some View {
         let similar = model.similar(to: item)
         let kinds = similar.map(model.similarKind)
         let shown = zip(similar, kinds).filter { model.similarKinds.contains($0.1) }.map(\.0)
-        ScrollView {
+        LibraryScrollView {
             VStack(spacing: SomewhereSpacing.s4) {
                 if !similar.isEmpty {
                     HStack(spacing: LibraryMetrics.similarChipGap) {
@@ -112,15 +110,14 @@ private struct SimilarSavesView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, SomewhereSpacing.s6)
                 } else {
-                    SimilarColumns(model: model, items: shown)
+                    SimilarColumns(model: model, items: shown, contentWidth: contentWidth)
                 }
             }
             .animatesLayout(with: model.similarKinds)
-            .padding(.horizontal, SomewhereSpacing.s5)
+            .padding(.horizontal, 20)
             .padding(.top, SomewhereSpacing.s3)
             .padding(.bottom, SomewhereSpacing.s5)
         }
-        .scrollIndicators(.never)
     }
 }
 
@@ -161,10 +158,11 @@ private struct SimilarKindChip: View {
 private struct SimilarColumns: View {
     let model: LibraryModel
     let items: [Item]
+    let contentWidth: CGFloat
 
     var body: some View {
         let spacing = LibraryMetrics.gridSpacing
-        let width = (LibraryMetrics.inspectorContentWidth - spacing) / 2
+        let width = (contentWidth - spacing) / 2
         let columns = columns(width: width)
         HStack(alignment: .top, spacing: spacing) {
             ForEach(columns.indices, id: \.self) { column in
