@@ -286,3 +286,9 @@ final class AIConnectionTests {
         await #expect(throws: AIFailure.badKey) { try await connection.titleAndTags(for: .sample) }
     }
 }
+
+extension AIConnection {
+    fileprivate func titleAndTags(for save: ItemDescription) async throws -> TitlesAndTags.Draft {
+        try await ask { try await TitlesAndTags.write(save, with: $0, model: $1) }
+    }
+}

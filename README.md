@@ -86,9 +86,13 @@ Search finds saves with the words you type first, then saves about the same thin
 
 ### Your own AI
 
-Titles and tags need a language model, which the user chooses in Settings, under AI: Anthropic, Gemini, Mistral, OpenAI or OpenRouter with their own key, or Ollama on the same Mac without one. Nothing is chosen at first, and until then nothing is sent anywhere. A key is only kept once it works, and only in the Keychain. A model is only used once it has answered. When the service can't be reached, turns the key down or is out of credit, Settings says so and Somewhere waits five minutes before it asks again. A save that only the service won't take is tagged from its picture instead, so it doesn't hold up the others.
+Titles, tags and summaries need a language model, which the user chooses in Settings, under AI: Anthropic, Gemini, Mistral, OpenAI or OpenRouter with their own key, or Ollama on the same Mac without one. Nothing is chosen at first, and until then nothing is sent anywhere. A key is only kept once it works, and only in the Keychain. A model is only used once it has answered. When the service can't be reached, turns the key down or is out of credit, Settings says so and Somewhere waits five minutes before it asks again. A save that only the service won't take is tagged from its picture instead, so it doesn't hold up the others.
 
 With a model chosen, each new save without a title or tags gets some while the library window is open. Only saves made after that are sent, never the library from before, and only their words: the title, note and text, the address of the page without what comes after a `?`, the words in the picture and Vision's labels for it, at most 2,000 characters. Pictures and files stay on the Mac. Each save is done once, and a title or tags you wrote are never changed. Links keep their page's title, posts their author's name, and quotes and short notes go without one. It can be turned off with Write titles and tags. The code is in `Somewhere/AI/`.
+
+### Summaries
+
+With a model chosen, links, PDFs, posts, and quotes and notes of 300 characters or more get a summary of a sentence or two, shown beside the selected save. For a link, Somewhere reads the page again, as anyone not signed in would see it. At most 4,000 characters are sent, from the start of the text. With Ollama, saves from before get one too, newest first, as nothing leaves the Mac and it costs nothing. With a key, only new saves do, and an older one gets it with Write summary in the inspector. A summary can be edited, and one that is cleared isn't written again unless you ask. Search finds its words. It can be turned off with Write summaries. The code is in `Somewhere/AI/Summaries.swift`.
 
 ### Suggested Spaces
 

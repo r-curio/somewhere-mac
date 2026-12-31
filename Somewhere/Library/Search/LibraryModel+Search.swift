@@ -118,7 +118,7 @@ extension LibraryModel {
     nonisolated private static func plainSearch(_ text: String, in items: [Item]) -> [UUID] {
         let words = SearchMatch.words(in: text)
         let found = items.filter { item -> Bool in
-            var fields: [String?] = [item.title, item.text, item.note, item.ai.ocrText, item.source.appName, item.source.url?.absoluteString]
+            var fields: [String?] = [item.title, item.text, item.note, item.summary, item.ai.ocrText, item.source.appName, item.source.url?.absoluteString]
             fields += item.tags
             fields += item.ai.imageLabels
             let haystack: String = fields.compactMap { $0 }.joined(separator: "\n")

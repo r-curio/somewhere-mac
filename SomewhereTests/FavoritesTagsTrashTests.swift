@@ -85,7 +85,7 @@ struct FavoritesTagsTrashTests {
         await settle(model)
 
         let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: store.sidecarURL(for: id))) as? [String: Any])
-        #expect(json["schemaVersion"] as? Int == 3)
+        #expect(json["schemaVersion"] as? Int == 4)
         #expect(json["isFavorite"] as? Bool == true)
         #expect(json["deletedAt"] == nil)
         var after = try store.item(id: id)
@@ -96,10 +96,10 @@ struct FavoritesTagsTrashTests {
 
     @Test func aNewerVersionIsRefusedAndLeftAlone() throws {
         let (id, data) = try writeVersion1()
-        let newer = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 1", with: "\"schemaVersion\" : 4").utf8)
+        let newer = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schemaVersion\" : 1", with: "\"schemaVersion\" : 5").utf8)
         try newer.write(to: store.sidecarURL(for: id))
 
-        let refused = LibraryError.newerSchemaVersion(found: 4, supported: 3)
+        let refused = LibraryError.newerSchemaVersion(found: 5, supported: 4)
         #expect(throws: refused) { try store.item(id: id) }
         #expect(throws: refused) { try store.trash(itemID: id) }
         #expect(throws: refused) { try store.deleteForGood(itemID: id) }

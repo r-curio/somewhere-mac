@@ -46,8 +46,9 @@ struct InspectorInfo: View {
             .frame(width: width, alignment: .leading)
             // Another save is there at once.
             .transaction(value: item.id) { $0.animation = nil }
-            // A tag or Space added or taken away makes the rest move over.
+            // A tag, Space or summary added or taken away makes the rest move over.
             .animatesLayout(with: item.sorting)
+            .animatesLayout(with: item.summary)
             .padding(.horizontal, 20)
             .padding(.top, 4)
             .padding(.bottom, 20)
@@ -105,6 +106,7 @@ struct InspectorInfo: View {
                 }.help(page.absoluteString)
             }
         }
+        SummarySection(model: model, item: item)
         InspectorSection(title: "Spaces") {
             chips(.spaces)
         }
@@ -137,6 +139,12 @@ struct InspectorInfo: View {
         if !item.title.isEmpty {
             Text(item.title)
                 .somewhereText(.itemTitle)
+                .foregroundStyle(SomewhereColor.text)
+                .textSelection(.enabled)
+        }
+        if let summary = item.summary, !summary.isEmpty {
+            Text(summary)
+                .somewhereText(.sm)
                 .foregroundStyle(SomewhereColor.text)
                 .textSelection(.enabled)
         }

@@ -1,7 +1,5 @@
 import SwiftUI
 
-// Model (#26) and titles and tags (#23) get their rows when they are built.
-
 extension Setting {
     static let searchByMeaning = Setting(
         id: "searchByMeaning", page: .ai, title: String(localized: "Search by meaning"),
@@ -17,6 +15,11 @@ extension Setting {
         id: "titlesAndTags", page: .ai, title: String(localized: "Write titles and tags"),
         summary: String(localized: "Name and tag each new save, without changing what you wrote"),
         keywords: String(localized: "organise automatic name label")
+    )
+    static let summaries = Setting(
+        id: "summaries", page: .ai, title: String(localized: "Write summaries"),
+        summary: String(localized: "Say in a sentence or two what links, PDFs, posts and long texts are about"),
+        keywords: String(localized: "summarise automatic description")
     )
     static let suggestSpaces = Setting(
         id: "suggestSpaces", page: .ai, title: String(localized: "Suggest a Space"),
@@ -50,7 +53,7 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [ownAI, searchByMeaning, similarSaves, textInScreenshots, titlesAndTags, suggestSpaces, sortAutomatically, mcpServer, setupPrompt, setupText]
+    static let ai = [ownAI, searchByMeaning, similarSaves, textInScreenshots, titlesAndTags, summaries, suggestSpaces, sortAutomatically, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -68,6 +71,7 @@ struct AISettings: View {
     @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
     @AppStorage(SimilarSaves.settingKey) private var showsSimilar = true
     @AppStorage(TitlesAndTags.settingKey) private var writesTitles = true
+    @AppStorage(Summaries.settingKey) private var writesSummaries = true
     @AppStorage(SpaceSuggestions.settingKey) private var suggestsSpaces = true
     @AppStorage(AutomaticSorting.settingKey) private var sortsSince = 0.0
 
@@ -84,6 +88,7 @@ struct AISettings: View {
         }
         SettingsSection(String(localized: "Organising")) {
             SettingRow(.titlesAndTags.available(connection.model != nil)) { SomewhereSwitch(Setting.titlesAndTags.title, isOn: $writesTitles) }
+            SettingRow(.summaries.available(connection.model != nil)) { SomewhereSwitch(Setting.summaries.title, isOn: $writesSummaries) }
             SettingRow(.suggestSpaces) { SomewhereSwitch(Setting.suggestSpaces.title, isOn: $suggestsSpaces) }
             // It files what is suggested, so it goes off with the suggestions.
             SettingRow(.sortAutomatically.available(suggestsSpaces)) { SomewhereSwitch(Setting.sortAutomatically.title, isOn: sortsAutomatically) }

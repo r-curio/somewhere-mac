@@ -104,7 +104,7 @@ Library/
 Sidecars are UTF-8 JSON with sorted keys. Dates are ISO 8601 in UTC, to the second.
 Every file has a top-level `schemaVersion`.
 
-### `Items/<uuid>/item.json` (schema version 3)
+### `Items/<uuid>/item.json` (schema version 4)
 
 ```json
 {
@@ -121,7 +121,7 @@ Every file has a top-level `schemaVersion`.
   "note" : "For the summer cover",
   "originalFilename" : "original.png",
   "palette" : ["#F2A03D", "#1E1E1E"],
-  "schemaVersion" : 3,
+  "schemaVersion" : 4,
   "source" : {
     "appName" : "Safari",
     "bundleID" : "com.apple.Safari",
@@ -142,6 +142,7 @@ Every file has a top-level `schemaVersion`.
 | `title` | string | Written by AI when a picture, video, PDF or long note has none, editable by hand. Can be empty. |
 | `text` | string, optional | The words of a quote or note. For a `colour`, its hex code, such as `#A4502B`, which is also its only palette colour. |
 | `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
+| `summary` | string, optional | What a `link`, `pdf`, `post` or long `quote` or `note` says, in a sentence or two. Written by AI, editable by hand. Empty when there was too little to say or it was taken away, so it isn't written again. Missing means it hasn't been written. |
 | `tags` | array of strings | Added by AI when there are none, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
 | `inInbox` | boolean | `true` until the item is sorted. The app shows these as "Unsorted". |
@@ -167,7 +168,8 @@ deleted, and stay at version 1 on disk until the item is next edited. A version 
 version 2 skips files at version 2, so it doesn't show those items, and doesn't change them.
 
 Version 2 files have no `note`. The version was raised so that an older version of Somewhere, which would drop the
-note when rewriting a file, leaves files at version 3 alone.
+note when rewriting a file, leaves files at version 3 alone. Version 3 files have no `summary`, and the version was
+raised for the same reason.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
 they belong to the search index, which can be rebuilt from the library.
@@ -233,7 +235,7 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 
 `Somewhere/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
-full-text search over each item's title, tags, text, note, source, OCR text and image labels, the
+full-text search over each item's title, tags, text, note, summary, source, OCR text and image labels, the
 pixel size of each original, and two embeddings: what the item is about and how its picture looks.
 
 - **The item folders are the only source of truth.** The index is never synced and can be

@@ -86,11 +86,12 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
 ## AI (on your Mac, on by default)
 
 - **Titles and tags:** Apple Foundation Models for text, and Vision image labels for pictures.
+- **Summaries:** a sentence or two on what a link, PDF, post, or long quote or note says, shown beside the selected save, where it can be edited or removed.
 - **Suggested Space:** shown in Unsorted, confirmed with one key. It comes from the filed saves most like it and from the names of the Spaces, using the embeddings below. No suggestion when none is clearly ahead.
 - **Automatic sorting:** off by default. Files a new save by itself when the suggested Space is almost certain, and leaves the rest in Unsorted with their suggestion. Only into Spaces that exist, and never what was saved before it was turned on. Sparkles show what AI filed, a filter lists it, and one click puts it back.
 - **Search by meaning:** on-device text and image embeddings, made with the models in macOS and stored in the local index. English for now.
 - **Similar saves:** shown beside the selected save, using the same embeddings.
-- **Bring your own key:** optional. Choose any provider (OpenAI, Anthropic, Gemini, Mistral, OpenRouter) or local Ollama in the **AI** tab, for titles and tags. Keys stay in the Keychain, only the words of new saves are sent, and never pictures. Interface copy says "AI", never a provider name.
+- **Bring your own key:** optional. Choose any provider (OpenAI, Anthropic, Gemini, Mistral, OpenRouter) or local Ollama in the **AI** tab, for titles, tags and summaries. Keys stay in the Keychain, only the words of new saves are sent, and never pictures. Interface copy says "AI", never a provider name.
 - **MCP server:** off by default. Read-only `find` and `read`, with a generic setup snippet.
 - **Requirement:** Apple Foundation Models need macOS 26+ on Apple Silicon. On other Macs, AI features hide unless the user adds their own key.
 

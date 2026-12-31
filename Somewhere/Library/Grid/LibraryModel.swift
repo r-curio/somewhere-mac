@@ -202,6 +202,8 @@ final class LibraryModel {
     var inspectorTab = InspectorTab.info
     /// The kinds of save the inspector's similar saves show. Kept from one save to the next.
     var similarKinds = Set(SimilarKind.allCases)
+    /// The saves a summary was asked for that isn't there yet.
+    var summarising: Set<UUID> = []
     /// The tag the keyboard is on in the list of tags.
     var highlightedTag: String?
     /// Where a Shift-click's range starts.

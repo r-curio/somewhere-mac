@@ -3,7 +3,7 @@ import SwiftUI
 extension Setting {
     static let ownAI = Setting(
         id: "ownAI", page: .ai, title: String(localized: "Your own AI"),
-        summary: String(localized: "Choose one to write titles and tags, everything else runs on this Mac"),
+        summary: String(localized: "Choose one to write titles, tags and summaries, everything else runs on this Mac"),
         keywords: String(localized: "model provider API key") + " " + AIProvider.allCases.map(\.name).joined(separator: " ")
     )
     // These two come and go with the one above, so search finds that instead.

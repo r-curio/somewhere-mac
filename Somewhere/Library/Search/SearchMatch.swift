@@ -38,7 +38,7 @@ enum SearchMatch {
     /// What to show under the title: the first place the words match, or failing that (the title
     /// or a picture label matched) the first thing there is. The address only when it matches or is all there is.
     static func place(for words: [String], in item: Item, title: String) -> Place? {
-        let text = [item.text, item.note, item.ai.ocrText].compactMap { $0.map(singleLine) }.filter { !$0.isEmpty && $0 != title }
+        let text = [item.text, item.note, item.summary, item.ai.ocrText].compactMap { $0.map(singleLine) }.filter { !$0.isEmpty && $0 != title }
         var places = text.map(Place.words)
         if let url = item.source.url { places.append(.address(ItemDetailText.address(url))) }
         places += item.tags.map(Place.tag)

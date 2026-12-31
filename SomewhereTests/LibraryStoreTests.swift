@@ -300,7 +300,7 @@ final class LibraryStoreTests {
     @Test func sidecarFromANewerSomewhereIsRefused() async throws {
         let item = try await store.create(sampleItem())
         let olderStore = LibraryStore(rootURL: store.rootURL, itemMigrator: SchemaMigrator(currentVersion: 0))
-        #expect(throws: LibraryError.newerSchemaVersion(found: 3, supported: 0)) {
+        #expect(throws: LibraryError.newerSchemaVersion(found: 4, supported: 0)) {
             try olderStore.item(id: item.id)
         }
     }

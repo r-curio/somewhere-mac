@@ -102,7 +102,9 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         let model = LibraryModel(store: store, index: index, defaults: .standard)
         model.section = .all
         model.history = PlaceHistory(startingAt: .all)
-        var background: [any BackgroundWork] = [PaletteBackfill(store: store), TextBackfill.make(store: store), TitlesAndTags.make(store: store)]
+        var background: [any BackgroundWork] = [
+            PaletteBackfill(store: store), TextBackfill.make(store: store), TitlesAndTags.make(store: store), Summaries.make(store: store),
+        ]
         if let index { background.append(await LookBackfill.make(store: store, index: index, didSave: { [weak model] in model?.indexChanged() })) }
         let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak self, weak model] in
             Task { @MainActor in

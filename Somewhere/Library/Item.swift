@@ -74,6 +74,9 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var text: String?
     /// The user's own words about the item, on any type.
     var note: String?
+    /// What it says in a sentence or two, written by AI and editable by hand. Empty when there was too little
+    /// to say or it was taken away, `nil` when it hasn't been written. See `Summaries`.
+    var summary: String?
     var tags: [String]
     /// The Spaces this item is in. Membership lives here, not in the Space,
     /// so editing one item never writes a file another item shares.

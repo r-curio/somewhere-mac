@@ -25,6 +25,8 @@ final class AIConnection {
 
     @ObservationIgnored private var key: String? { didSet { hasKey = key != nil } }
     @ObservationIgnored private var check: Task<Void, Never>?
+    /// A key being read. Whoever else needs it waits for the same one, so the Keychain asks the user once.
+    @ObservationIgnored private var keyRead: (provider: AIProvider, task: Task<String?, any Error>)?
     @ObservationIgnored private var pausedUntil = Date.distantPast
     private let defaults: UserDefaults
     private let keys: AIKeys
@@ -100,13 +102,19 @@ final class AIConnection {
 
     // MARK: Asking
 
-    func titleAndTags(for save: ItemDescription) async throws -> TitlesAndTags.Draft {
+    /// What to ask a client, with the name of the model.
+    typealias Question<Answer> = @Sendable (AIClient, String) async throws -> Answer
+
+    func ask<Answer: Sendable>(_ question: Question<Answer>) async throws -> Answer {
         guard let provider, let model else { throw AIFailure.unusableModel }
         do {
             try await readKey()
-            let draft = try await Self.titleAndTags(for: save, from: client(), model: model)
-            if provider == self.provider { problem = nil }
-            return draft
+            let answer = try await Self.ask(question, of: client(), model: model)
+            if provider == self.provider {
+                problem = nil
+                pausedUntil = .distantPast
+            }
+            return answer
         } catch let failure as AIFailure where failure != .refused {
             // It may be another one by now.
             if provider == self.provider, model == self.model {
@@ -120,12 +128,12 @@ final class AIConnection {
 
     /// Tells a service that is down from a save it won't take: that one it turns down again right after
     /// answering something harmless.
-    private static func titleAndTags(for save: ItemDescription, from client: AIClient, model: String) async throws -> TitlesAndTags.Draft {
+    private static func ask<Answer: Sendable>(_ question: Question<Answer>, of client: AIClient, model: String) async throws -> Answer {
         do {
-            return try await TitlesAndTags.write(save, with: client, model: model)
+            return try await question(client, model)
         } catch let failure as AIFailure where failure != .refused && failure != .limit {
             _ = try await TitlesAndTags.write(.sample, with: client, model: model)
-            do { return try await TitlesAndTags.write(save, with: client, model: model) } catch is AIFailure { throw AIFailure.refused }
+            do { return try await question(client, model) } catch is AIFailure { throw AIFailure.refused }
         }
     }
 
@@ -149,7 +157,14 @@ final class AIConnection {
     /// The Keychain is only opened when the key is needed, as it may ask the user first.
     private func readKey() async throws {
         guard let provider, provider.needsKey, key == nil else { return }
-        let found = try await inKeychain { try $0.key(for: provider) }
+        if keyRead?.provider != provider {
+            keyRead = (provider, Task {
+                defer { if keyRead?.provider == provider { keyRead = nil } }
+                return try await inKeychain { try $0.key(for: provider) }
+            })
+        }
+        let found = try await keyRead?.task.value
+        try Task.checkCancellation()
         guard provider == self.provider else { throw CancellationError() }
         key = found
         // Without one there is nothing to ask yet, which is only a problem once a model is chosen.

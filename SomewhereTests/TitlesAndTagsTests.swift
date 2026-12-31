@@ -89,7 +89,7 @@ struct TitlesAndTagsRulesTests {
 
     @Test func tagsDontRepeatTheTypeOrTheSite() {
         let page = Item(type: .link, source: ItemSource(url: URL(string: "https://example.org/bread")))
-        #expect(TitlesAndTags.tidied(.init(title: "", tags: ["Link", "bread", "example.org", "image"]), for: page, spelledAs: []).tags == ["bread", "image"])
+        #expect(TitlesAndTags.tidied(.init(title: "", tags: ["Link", "bread", "example.org", "Example.org/bread", "image"]), for: page, spelledAs: []).tags == ["bread", "image"])
     }
 
     @Test func tagsFollowTheLibrarysSpelling() {
