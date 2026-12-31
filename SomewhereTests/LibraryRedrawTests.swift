@@ -83,19 +83,30 @@ final class LibraryRedrawTests {
         await wait("Back on the first") { title.stringValue == "Renamed" }
     }
 
-    @Test func aHalfTypedTagIsNotCarriedOver() async throws {
+    @Test func anOpenTagListIsNotCarriedOver() async throws {
         let items = model.visibleItems
         model.select(items[1].id)
-        func tagField() -> NSTextField? { views(NSTextField.self).first { $0.placeholderString == "Find or create a tag" || $0.placeholderAttributedString?.string == "Find or create a tag" } }
-        await wait("The inspector is open") { tagField() != nil }
-        let field = try #require(tagField())
-        try type("half", in: field)
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(field.stringValue == "half")
+        await wait("The inspector shows the title") { field("Save 1") != nil }
+        try await Task.sleep(for: .milliseconds(400))
+        func list() -> NSWindow? { window.childWindows?.first { $0.isVisible } }
+        // Up from the note until the plus under Tags is hit.
+        let pane = try #require(panes.last)
+        let frame = pane.convert(pane.bounds, to: nil)
+        var y = frame.minY + 80
+        while list() == nil, y < frame.maxY {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(try #require(NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: frame.minX + 34, y: y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+                )))
+            }
+            try await Task.sleep(for: .milliseconds(60))
+            y += 12
+        }
+        #expect(list() != nil, "The plus opens the list")
         model.select(items[2].id)
-        await wait("Empty for the next save") { field.stringValue.isEmpty }
-        await model.finishEdits()
-        #expect(model.items.allSatisfy { !$0.tags.contains("half") })
+        await wait("It closes with its save") { list() == nil }
+        #expect(field("Save 2") != nil)
     }
 
     @Test func theInspectorStartsAtItsTop() async throws {

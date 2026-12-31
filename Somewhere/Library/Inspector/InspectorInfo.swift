@@ -106,16 +106,11 @@ struct InspectorInfo: View {
             }
         }
         InspectorSection(title: "Spaces") {
-            SpaceAssignment(model: model, item: item).id(item.id).transition(.identity)
+            chips(.spaces)
         }
-        TagEditor(
-            tags: item.tags,
-            allTags: model.tagCounts.map(\.name),
-            add: { model.addTag($0, to: [item.id]) },
-            remove: { model.removeTag($0, from: [item.id]) },
-            isSection: true,
-            owner: item.id
-        )
+        InspectorSection(title: "Tags") {
+            chips(.tags)
+        }
         if item.type == .note || item.type == .quote {
             InspectorSection(title: "Text") {
                 EditableText(text: item.text ?? "", prompt: "Add text", style: .key, isBoxed: true, owner: item.id) { text in
@@ -130,6 +125,11 @@ struct InspectorInfo: View {
                 }
             }
         }
+    }
+
+    /// Another save's are there at once, and a list left open closes with its save.
+    private func chips(_ kind: OrganiseChooser.Kind) -> some View {
+        OrganiseChips(model: model, item: item, kind: kind).id(item.id).transition(.identity)
     }
 
     /// In the Trash it can be read but not changed.
@@ -257,33 +257,54 @@ extension Item {
     var sorting: [String] { spaceIDs.map(\.uuidString) + tags }
 }
 
-/// Keep the chooser open while assigning a save to several spaces.
-struct SpaceAssignment: View {
+/// The Spaces or tags a save is in, each with a cross to take it out, then a plus to find or create more.
+private struct OrganiseChips: View {
     let model: LibraryModel
     let item: Item
-    @State private var open = false
+    let kind: OrganiseChooser.Kind
+
+    @State private var isChoosing = false
+    @State private var plus = CGRect.zero
+    /// Where the plus was when it was clicked. Each choice moves the plus along, and the chooser must stay
+    /// put for the next one.
+    @State private var anchor = CGRect.zero
+
+    private var isEmpty: Bool {
+        switch kind {
+        case .spaces: model.spaces(of: item).isEmpty
+        case .tags: item.tags.isEmpty
+        }
+    }
 
     var body: some View {
-        let assigned = model.spaces(of: item)
-        Button {
-            open = true
-        } label: {
-            HStack(spacing: 7) {
-                SomewhereIcon(assigned.first?.libraryIcon ?? .folderLine, size: 17)
-                    .foregroundStyle(assigned.first?.libraryTint ?? LibraryAccent.ink)
-                Text(assigned.first?.name ?? String(localized: "Add to Space")).lineLimit(1)
-                if assigned.count > 1 { Text("+\(assigned.count - 1)").font(.caption) }
-                Spacer(minLength: 4)
-                SomewhereIcon(.downLine, size: 16)
+        FlowLayout(spacing: SomewhereChipSize.spacing) {
+            switch kind {
+            case .spaces:
+                ForEach(model.spaces(of: item)) { space in
+                    SomewhereTagChip(space.name, mark: .space(space), alwaysShowsRemove: true) {
+                        model.remove([item.id], fromSpace: space.id)
+                    }
+                    .transition(.somewhereGrow())
+                }
+            case .tags:
+                ForEach(item.tags, id: \.self) { tag in
+                    SomewhereTagChip(tag, alwaysShowsRemove: true) { model.removeTag(tag, from: [item.id]) }
+                        .transition(.somewhereGrow())
+                }
             }
-            .font(.system(size: 13, weight: .medium)).foregroundStyle(SomewhereColor.text)
-            .padding(.horizontal, 10).frame(height: 35)
-            .background(SomewhereColor.surface, in: RoundedRectangle(cornerRadius: 7))
+            SomewhereIconButton(
+                kind == .spaces ? String(localized: "Add to Space") : String(localized: "Add tag"),
+                // On its own it is outlined like a chip, so it lines up with the title above.
+                icon: .addLine, size: .small, isOutlined: isEmpty
+            ) {
+                anchor = plus
+                isChoosing = true
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(kind)) } action: { plus = $0 }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Assign spaces")
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            OrganiseChooser(model: model, kind: .spaces, ids: [item.id]) { open = false }
+        .coordinateSpace(.named(kind))
+        .popover(isPresented: $isChoosing, attachmentAnchor: .rect(.rect(anchor)), arrowEdge: .bottom) {
+            OrganiseChooser(model: model, kind: kind, ids: [item.id]) { isChoosing = false }
         }
     }
 }
