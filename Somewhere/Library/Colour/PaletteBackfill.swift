@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 /// Runs while the library window is open, one picture at a time at utility priority. Background
 /// priority is too low: on a busy Mac it can wait half a minute for its turn.
 @MainActor
-final class PaletteBackfill {
+final class PaletteBackfill: BackgroundWork {
     private let store: LibraryStore
     private var task: Task<Void, Never>?
     /// The newest items without a palette, until the worker picks them up.
@@ -39,7 +39,6 @@ final class PaletteBackfill {
         self.store = store
     }
 
-    /// Call with the library's items whenever they have been read again.
     func update(with items: [Item]) {
         guard !isStopped else { return }
         waiting = items.filter(\.palette.isEmpty)
