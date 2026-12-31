@@ -151,8 +151,9 @@ final class TextBackfillTests {
         let shot = try await store.create(Item(type: .image), original: picture)
         let isReady = OSAllocatedUnfairLock(initialState: false)
         let found = LibraryBackfill<String>(.init(
-            name: "test", settingKey: "Test", canRun: { isReady.withLock { $0 } }, isNeeded: { $0.title.isEmpty }, make: { _, _ in "Now" }, fill: { $1.title = $0 }
-        ), store: store, defaults: defaults, checkInterval: .milliseconds(20))
+            name: "test", settingKeys: ["Test"], canRun: { isReady.withLock { $0 } }, isNeeded: { $0.title.isEmpty }, make: { _, _ in "Now" },
+            save: { [store] title, id in try store.edit(itemID: id) { $0.title = title } }
+        ), defaults: defaults, checkInterval: .milliseconds(20))
         found.update(with: try store.allItems())
         #expect(found.task == nil)
         isReady.withLock { $0 = true }

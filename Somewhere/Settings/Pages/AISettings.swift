@@ -1,8 +1,18 @@
 import SwiftUI
 
-// Model (#26), Organising (#23, #24) and the rest of Finding (#25) each get their rows when they are built.
+// Model (#26) and Organising (#23, #24) each get their rows when they are built.
 
 extension Setting {
+    static let searchByMeaning = Setting(
+        id: "searchByMeaning", page: .ai, title: String(localized: "Search by meaning"),
+        summary: String(localized: "Find saves about what you type, and pictures that show it"),
+        keywords: String(localized: "semantic related AI find")
+    )
+    static let similarSaves = Setting(
+        id: "similarSaves", page: .ai, title: String(localized: "Similar saves"),
+        summary: String(localized: "Show saves like the selected one beside it"),
+        keywords: String(localized: "related alike look inspector")
+    )
     static let textInScreenshots = Setting(
         id: "textInScreenshots", page: .ai, title: String(localized: "Text in screenshots"),
         summary: String(localized: "Read the words in new screenshots and pictures, so search finds them"),
@@ -25,7 +35,7 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [textInScreenshots, mcpServer, setupPrompt, setupText]
+    static let ai = [searchByMeaning, similarSaves, textInScreenshots, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -39,9 +49,13 @@ struct AISettings: View {
     /// The read-only MCP server, off until turned on here.
     @AppStorage(MCPSetting.key) private var isServerOn = false
     @AppStorage(TextBackfill.settingKey) private var readsText = true
+    @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
+    @AppStorage(SimilarSaves.settingKey) private var showsSimilar = true
 
     var body: some View {
         SettingsSection(String(localized: "Finding")) {
+            SettingRow(.searchByMeaning) { SomewhereSwitch(Setting.searchByMeaning.title, isOn: $searchesByMeaning) }
+            SettingRow(.similarSaves) { SomewhereSwitch(Setting.similarSaves.title, isOn: $showsSimilar) }
             SettingRow(.textInScreenshots) { SomewhereSwitch(Setting.textInScreenshots.title, isOn: $readsText) }
         }
         SettingsSection(String(localized: "Connect your AI")) {

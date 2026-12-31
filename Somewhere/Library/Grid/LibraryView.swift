@@ -11,6 +11,7 @@ struct LibraryView: View {
     @State private var isSidebarHidden = false
     @State private var editing = SpaceEditing()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
 
     var body: some View {
         let isCovered = model.openItem != nil || model.settings.isOpen || model.welcome.isOpen
@@ -33,6 +34,8 @@ struct LibraryView: View {
         }
         .ignoresSafeArea(edges: .top)
         .onChange(of: isCovered) { peek.close() }
+        // Settings opens over the library, so a search can be waiting under it.
+        .onChange(of: searchesByMeaning) { model.updateTextMatches() }
         .onChange(of: editing.isBusy) { peek.isBusy = editing.isBusy }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in peek.menuOpened() }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in

@@ -7,12 +7,15 @@ struct ItemInspector: View {
     let item: Item
     let width: CGFloat
     @State private var panelHeight: CGFloat = 840
+    @AppStorage(SimilarSaves.settingKey) private var hasSimilar = true
+
+    private var tab: InspectorTab { hasSimilar ? model.inspectorTab : .info }
 
     var body: some View {
         VStack(spacing: .zero) {
             header
             Group {
-                switch model.inspectorTab {
+                switch tab {
                 case .info:
                     InspectorInfo(model: model, item: item, width: width - 41, panelHeight: panelHeight)
                 case .similar:
@@ -23,7 +26,7 @@ struct ItemInspector: View {
                 }
             }
             .transition(.identity)
-            .fadesIn(with: Shown(item: item.id, tab: model.inspectorTab))
+            .fadesIn(with: Shown(item: item.id, tab: tab))
         }
         .padding(.leading, 1)
         .frame(width: width)
@@ -42,7 +45,7 @@ struct ItemInspector: View {
 
     private var header: some View {
         HStack(spacing: SomewhereSpacing.s1) {
-            InspectorTabs(selection: Binding { model.inspectorTab } set: { model.inspectorTab = $0 })
+            InspectorTabs(selection: Binding { tab } set: { model.inspectorTab = $0 }, hasSimilar: hasSimilar)
             Spacer(minLength: SomewhereSpacing.s2)
             SomewhereIconButton(String(localized: "Close"), icon: .closeLine, isOutlined: false) { model.closeInspector() }
         }
@@ -55,11 +58,12 @@ struct ItemInspector: View {
 /// Info and Similar. The one showing is darker and heavier.
 private struct InspectorTabs: View {
     @Binding var selection: InspectorTab
+    let hasSimilar: Bool
 
     var body: some View {
         HStack(spacing: LibraryMetrics.inspectorTabGap) {
             tab("Info", .info)
-            tab("Similar", .similar)
+            if hasSimilar { tab("Similar", .similar) }
         }
         .frame(maxHeight: .infinity)
     }
@@ -85,40 +89,49 @@ private struct SimilarSavesView: View {
     let model: LibraryModel
     let item: Item
     let contentWidth: CGFloat
+    /// `nil` until they have been looked up.
+    @State private var similar: [Item]?
 
     var body: some View {
-        let similar = model.similar(to: item)
+        LibraryScrollView {
+            if let similar { saves(similar) }
+        }
+        .task(id: model.revision) {
+            let found = await model.similar(to: item)
+            if !Task.isCancelled { similar = found }
+        }
+    }
+
+    private func saves(_ similar: [Item]) -> some View {
         let kinds = similar.map(model.similarKind)
         let shown = zip(similar, kinds).filter { model.similarKinds.contains($0.1) }.map(\.0)
-        LibraryScrollView {
-            VStack(spacing: SomewhereSpacing.s4) {
-                if !similar.isEmpty {
-                    HStack(spacing: LibraryMetrics.similarChipGap) {
-                        ForEach(SimilarKind.allCases, id: \.self) { kind in
-                            SimilarKindChip(
-                                kind: kind,
-                                count: kinds.filter { $0 == kind }.count,
-                                isOn: model.similarKinds.contains(kind)
-                            ) { model.toggleSimilarKind(kind) }
-                        }
+        return VStack(spacing: SomewhereSpacing.s4) {
+            if !similar.isEmpty {
+                HStack(spacing: LibraryMetrics.similarChipGap) {
+                    ForEach(SimilarKind.allCases, id: \.self) { kind in
+                        SimilarKindChip(
+                            kind: kind,
+                            count: kinds.filter { $0 == kind }.count,
+                            isOn: model.similarKinds.contains(kind)
+                        ) { model.toggleSimilarKind(kind) }
                     }
-                    .frame(maxWidth: .infinity)
                 }
-                if shown.isEmpty {
-                    Text(similar.isEmpty ? "Nothing like this yet" : "None of these kinds")
-                        .somewhereText(.sm)
-                        .foregroundStyle(SomewhereColor.textMuted)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, SomewhereSpacing.s6)
-                } else {
-                    SimilarColumns(model: model, items: shown, contentWidth: contentWidth)
-                }
+                .frame(maxWidth: .infinity)
             }
-            .animatesLayout(with: model.similarKinds)
-            .padding(.horizontal, 20)
-            .padding(.top, SomewhereSpacing.s3)
-            .padding(.bottom, SomewhereSpacing.s5)
+            if shown.isEmpty {
+                Text(similar.isEmpty ? "Nothing like this yet" : "None of these kinds")
+                    .somewhereText(.sm)
+                    .foregroundStyle(SomewhereColor.textMuted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, SomewhereSpacing.s6)
+            } else {
+                SimilarColumns(model: model, items: shown, contentWidth: contentWidth)
+            }
         }
+        .animatesLayout(with: model.similarKinds)
+        .padding(.horizontal, 20)
+        .padding(.top, SomewhereSpacing.s3)
+        .padding(.bottom, SomewhereSpacing.s5)
     }
 }
 

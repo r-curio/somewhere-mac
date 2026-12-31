@@ -17,11 +17,11 @@ enum TextBackfill {
         store: LibraryStore, defaults: UserDefaults = .standard, read: @escaping Reader = { try TextRecognizer.text(inImageAt: $0) }
     ) -> LibraryBackfill<String> {
         LibraryBackfill(.init(
-            name: "text", settingKey: settingKey,
+            name: "text", settingKeys: [settingKey],
             isNeeded: { $0.ai.ocrText == nil && isRead($0) },
             make: { item, _ in await text(of: item, in: store, read: read) },
-            fill: { text, item in if item.ai.ocrText == nil { item.ai.ocrText = text } }
-        ), store: store, defaults: defaults)
+            save: { text, id in try store.edit(itemID: id) { if $0.ai.ocrText == nil { $0.ai.ocrText = text } } }
+        ), defaults: defaults)
     }
 
     /// Saves that are pictures. A link's picture is only the page's cover, and says what its title does.

@@ -100,9 +100,13 @@ extension LibraryModel {
         let index = index
         let inTrash = section == .trash
         let items = searchedItems
+        // Only in the place that is open: the best match elsewhere says nothing about those here.
+        let place = defaults?.isOnByDefault(WordMeaning.settingKey) ?? true ? Set(self.items(in: section).map(\.id)) : []
         textSearch = Task {
             let found = await Task.detached(priority: .userInitiated) {
-                (try? index?.search(text, inTrash: inTrash)) ?? Self.plainSearch(text, in: items)
+                let exact = (try? index?.search(text, inTrash: inTrash)) ?? Self.plainSearch(text, in: items)
+                // The words themselves first, then what is only about them.
+                return exact + ((try? index?.searchByMeaning(text, among: place.subtracting(exact))) ?? [])
             }.value
             guard !Task.isCancelled else { return }
             textMatches = found

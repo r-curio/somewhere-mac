@@ -10,24 +10,24 @@ protocol BackgroundWork: AnyObject {
 }
 
 /// Gives saves something they lack, new ones and any saved before, such as the words in their pictures.
-/// One save at a time and newest first. What it finds goes in the save itself, so nothing is done twice.
+/// One save at a time and newest first. What it finds is kept, so nothing is done twice.
 @MainActor
 final class LibraryBackfill<Value: Sendable>: BackgroundWork {
     struct Work: Sendable {
         /// For the log.
         var name: String
-        /// The switch in Settings. On until it is turned off. What was already found is kept.
-        var settingKey: String
+        /// The switches in Settings that need it, each on until it is turned off. It runs while any is on.
+        /// What was already found is kept.
+        var settingKeys: [String]
         /// Whether this Mac can do it now. Asked before each save, and again every so often.
         var canRun: @Sendable () -> Bool = { true }
         var isNeeded: @MainActor (Item) -> Bool
         /// Given the save and the whole library. `nil` leaves the save for the next time the window opens.
         var make: @Sendable (Item, [Item]) async -> Value?
-        /// Runs on the save as it is on disk by then, so it must leave alone what the user has changed.
-        var fill: @Sendable (Value, inout Item) -> Void
+        /// The save may have changed since, so this must leave alone what the user has written.
+        var save: @Sendable (Value, UUID) throws -> Void
     }
 
-    private let store: LibraryStore
     private let defaults: UserDefaults
     private let work: Work
     private var items: [Item] = []
@@ -45,16 +45,18 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
     private let logger = Logger(subsystem: "com.rcurio.Nen", category: "Backfill")
 
     /// `checkInterval` is how often to look for saves that were not ready before, or a Mac that wasn't.
-    init(_ work: Work, store: LibraryStore, defaults: UserDefaults = .standard, checkInterval: Duration = .seconds(60)) {
+    init(_ work: Work, defaults: UserDefaults = .standard, checkInterval: Duration = .seconds(60)) {
         self.work = work
-        self.store = store
         self.defaults = defaults
-        wasOn = defaults.isOnByDefault(work.settingKey)
+        wasOn = work.settingKeys.contains(where: defaults.isOnByDefault)
         observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingMayHaveChanged() }
         }
         checks = Task { [weak self] in
-            while (try? await Task.sleep(for: checkInterval, tolerance: checkInterval / 4)) != nil { self?.start() }
+            while (try? await Task.sleep(for: checkInterval, tolerance: checkInterval / 4)) != nil {
+                guard let self else { return }
+                start()
+            }
         }
     }
 
@@ -71,8 +73,10 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
         observer = nil
     }
 
+    private var isOn: Bool { work.settingKeys.contains(where: defaults.isOnByDefault) }
+
     private func settingMayHaveChanged() {
-        let isOn = defaults.isOnByDefault(work.settingKey)
+        let isOn = isOn
         guard isOn != wasOn else { return }
         wasOn = isOn
         // Turning it off is noticed between two saves.
@@ -104,8 +108,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
 
     /// `nil` too while it is turned off, or can't run.
     private func next() -> Item? {
-        guard defaults.isOnByDefault(work.settingKey) else { return nil }
-        guard let item = items.first(where: { !done.contains($0.id) && work.isNeeded($0) }), work.canRun() else { return nil }
+        guard isOn, let item = items.first(where: { !done.contains($0.id) && work.isNeeded($0) }), work.canRun() else { return nil }
         return item
     }
 
@@ -113,7 +116,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
         guard !values.isEmpty else { return }
         for (id, value) in values {
             do {
-                try store.edit(itemID: id) { work.fill(value, &$0) }
+                try work.save(value, id)
             } catch {
                 logger.error("Could not save the \(self.work.name, privacy: .public) of \(id): \(error)")
             }

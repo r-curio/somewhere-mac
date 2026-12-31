@@ -27,11 +27,15 @@ struct IndexedItem {
     var rowID: Int64
     var sidecar: FileStamp
     var picture: IndexedPicture
+    /// False when it was indexed while macOS had no embedding to offer.
+    var hasMeaning: Bool
 
     static func fetchAllByID(_ db: Database) throws -> [UUID: IndexedItem] {
         var items: [UUID: IndexedItem] = [:]
         let rows = try Row.fetchCursor(db, sql: """
-            SELECT rowid, id, modified, size, type, original, width, height, pictureStamp FROM item
+            SELECT rowid, id, modified, size, type, original, width, height, pictureStamp,
+                EXISTS (SELECT 1 FROM meaning WHERE item = item.rowid)
+            FROM item
             """)
         while let row = try rows.next() {
             guard let id = UUID(uuidString: row[1]) else { continue }
@@ -44,14 +48,14 @@ struct IndexedItem {
             }
             picture.stamp = row[8]
             items[id] = IndexedItem(
-                rowID: row[0], sidecar: FileStamp(modified: row[2], size: row[3]), picture: picture
+                rowID: row[0], sidecar: FileStamp(modified: row[2], size: row[3]), picture: picture, hasMeaning: row[9]
             )
         }
         return items
     }
 
     static func save(
-        _ item: Item, sidecar: FileStamp, picture: IndexedPicture, replacing oldRowID: Int64?, in db: Database
+        _ item: Item, sidecar: FileStamp, picture: IndexedPicture, meaning: Embedding?, replacing oldRowID: Int64?, in db: Database
     ) throws {
         if let oldRowID { try delete(rowID: oldRowID, in: db) }
         // Kept prepared: a first sync saves every item in the library.
@@ -62,10 +66,15 @@ struct IndexedItem {
                 item.id.uuidString, sidecar.modified, sidecar.size, item.createdAt.timeIntervalSince1970,
                 item.isTrashed, item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
             ])
+        let rowID = db.lastInsertedRowID
+        if WordMeaning.isAvailable {
+            try db.cachedStatement(sql: "INSERT INTO meaning (item, embedding) VALUES (?, ?)")
+                .execute(arguments: [rowID, meaning?.data ?? Data()])
+        }
         try db.cachedStatement(sql: """
             INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
             """).execute(arguments: [
-                db.lastInsertedRowID, item.title, item.tags.joined(separator: "\n"),
+                rowID, item.title, item.tags.joined(separator: "\n"),
                 [item.text, item.note].compactMap { $0 }.joined(separator: "\n"),
                 item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),
             ])
@@ -84,7 +93,16 @@ struct IndexedItem {
 
     private static func delete(rowID: Int64, in db: Database) throws {
         try db.execute(sql: "DELETE FROM itemText WHERE rowid = ?", arguments: [rowID])
+        try db.execute(sql: "DELETE FROM meaning WHERE item = ?", arguments: [rowID])
         try db.execute(sql: "DELETE FROM item WHERE rowid = ?", arguments: [rowID])
+    }
+}
+
+extension Item {
+    /// What it is about: its own words and what its picture shows. Not where it came from, which
+    /// says little about it.
+    var subject: String {
+        ([title] + tags + [text, note].compactMap { $0 } + ai.imageLabels + [ai.ocrText].compactMap { $0 }).joined(separator: "\n")
     }
 }
 
