@@ -9,11 +9,6 @@ struct TagEditor: View {
     let add: (String) -> Void
     let remove: (String) -> Void
     var startsFocused = false
-    /// Always show the search and creation field in the inspector.
-    var isSection = false
-    /// What the tags belong to, for an editor that stays while what it shows changes. It starts
-    /// again with the next one: a half-typed tag isn't carried over.
-    var owner: UUID?
 
     @State private var text = ""
     @State private var highlighted: Int?
@@ -21,57 +16,18 @@ struct TagEditor: View {
     @FocusState private var isFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View {
-        if isSection {
-            InspectorSection(title: "Tags") { editor }
-        } else {
-            editor
-        }
-    }
-
     private var isInUse: Bool { isFocused || !text.isEmpty }
 
-    private var editor: some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: SomewhereSpacing.s2) {
-            if !tags.isEmpty || !isSection {
-                FlowLayout(spacing: isSection ? 5 : SomewhereChipSize.spacing) {
-                    ForEach(tags, id: \.self) { tag in
-                        if isSection {
-                            HStack(spacing: 4) {
-                                Text(tag).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                Button { remove(tag) } label: {
-                                    SomewhereIcon(.closeLine, size: 13)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(tag)")
-                            }
-                            .foregroundStyle(LibraryAccent.ink)
-                            .padding(.leading, 9).padding(.trailing, 7).frame(height: 26)
-                            .background(LibraryAccent.wash, in: RoundedRectangle(cornerRadius: 7))
-                            .transition(.somewhereGrow())
-                        } else {
-                            SomewhereTagChip(tag) { remove(tag) }
-                                .transition(.somewhereGrow())
-                        }
-                    }
-                    if !isSection { field }
+            FlowLayout(spacing: SomewhereChipSize.spacing) {
+                ForEach(tags, id: \.self) { tag in
+                    SomewhereTagChip(tag) { remove(tag) }
+                        .transition(.somewhereGrow())
                 }
-                .animatesLayout(with: tags)
-                // Another save's tags are there at once. Only a tag added or taken away moves.
-                .id(owner)
-                .transition(.identity)
+                field
             }
-            if isSection {
-                HStack(spacing: 7) {
-                    SomewhereIcon(.hashtagLine, size: 16).foregroundStyle(SomewhereColor.textMuted)
-                    input
-                    Button { commit(text) } label: { SomewhereIcon(.addLine, size: 17) }
-                        .buttonStyle(.plain).foregroundStyle(LibraryAccent.ink)
-                        .disabled(Tags.normalised(text) == nil).accessibilityLabel("Create tag")
-                }
-                .padding(.horizontal, 10).frame(height: 35)
-                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isFocused ? LibraryAccent.ink : SomewhereColor.ring))
-            }
+            .animatesLayout(with: tags)
             if showsSuggestions {
                 VStack(spacing: .zero) {
                     ForEach(Array(suggestions.enumerated()), id: \.element) { index, tag in
@@ -88,10 +44,6 @@ struct TagEditor: View {
                 }
                 .transition(.somewhereRise(from: .top))
             }
-        }
-        .onChange(of: owner) {
-            withoutAnimation { showsSuggestions = false }
-            close()
         }
         // From here rather than with the values, so what is below the editor moves too.
         .onChange(of: isInUse && !suggestions.isEmpty, initial: true) { _, shows in
@@ -120,13 +72,13 @@ struct TagEditor: View {
     }
 
     private var input: some View {
-        TextField(text: $text, prompt: Text(isSection ? "Find or create a tag" : "Tag").foregroundStyle(SomewhereColor.textMuted)) { Text("Tag") }
+        TextField(text: $text, prompt: Text("Tag").foregroundStyle(SomewhereColor.textMuted)) { Text("Tag") }
             .textFieldStyle(.plain)
-            .somewhereText(isSection ? .key : .sm)
+            .somewhereText(.sm)
             .foregroundStyle(SomewhereColor.text)
             .focused($isFocused)
             // Only as wide as its prompt until it's used, so it sits beside the last tag.
-            .frame(width: isSection ? nil : isInUse ? SomewhereSpacing.s9 * 1.5 : SomewhereSpacing.s7)
+            .frame(width: isInUse ? SomewhereSpacing.s9 * 1.5 : SomewhereSpacing.s7)
             .accessibilityLabel("Add tag")
             .onAppear {
                 // A turn later, when the field is in the window.

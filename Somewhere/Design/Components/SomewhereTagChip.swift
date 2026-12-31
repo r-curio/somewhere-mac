@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A tag or Space: white with an outline, a small grey mark, then the name. While the pointer is over
-/// one that can be removed, a cross fades in over the end of the name, so nothing moves.
+/// one that can be removed, a cross fades in over the end of the name, so nothing moves. In the inspector
+/// the cross is always there, after the name.
 struct SomewhereTagChip: View {
     enum Mark {
         case hash, folder, space(Space)
@@ -10,19 +11,22 @@ struct SomewhereTagChip: View {
     let name: String
     var mark: Mark = .hash
     var size: SomewhereControlSize = .small
+    var alwaysShowsRemove = false
     var onRemove: (() -> Void)?
 
     @State private var isHovered = false
 
-    init(_ name: String, mark: Mark = .hash, size: SomewhereControlSize = .small, onRemove: (() -> Void)? = nil) {
+    init(_ name: String, mark: Mark = .hash, size: SomewhereControlSize = .small, alwaysShowsRemove: Bool = false, onRemove: (() -> Void)? = nil) {
         self.name = name
         self.mark = mark
         self.size = size
+        self.alwaysShowsRemove = alwaysShowsRemove
         self.onRemove = onRemove
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous)
+        let hasRemoveInRow = alwaysShowsRemove && onRemove != nil
         let showsRemove = isHovered && onRemove != nil
         HStack(spacing: SomewhereChipSize.gap) {
             Group {
@@ -39,12 +43,24 @@ struct SomewhereTagChip: View {
                 .somewhereText(SomewhereTextStyle.key.weight(.medium))
                 .foregroundStyle(SomewhereColor.text)
                 .lineLimit(1)
+            if hasRemoveInRow, let onRemove {
+                Button(action: onRemove) {
+                    SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
+                        .foregroundStyle(isHovered ? SomewhereColor.text : SomewhereColor.textMuted)
+                        .padding(.leading, SomewhereSpacing.s1)
+                        .padding(.trailing, SomewhereSpacing.s2)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.somewhereIconPress)
+            }
         }
-        .padding(.horizontal, SomewhereChipSize.padding)
+        .padding(.leading, SomewhereChipSize.padding)
+        .padding(.trailing, hasRemoveInRow ? .zero : SomewhereChipSize.padding)
         .frame(height: size.height)
         .background(SomewhereColor.bg)
         .overlay(alignment: .trailing) {
-            if let onRemove {
+            if let onRemove, !hasRemoveInRow {
                 removeButton(onRemove)
                     .opacity(showsRemove ? 1 : 0)
                     .allowsHitTesting(showsRemove)
@@ -56,7 +72,7 @@ struct SomewhereTagChip: View {
         .onHover { isHovered = $0 }
         .animation(.somewhereQuick, value: showsRemove)
         .help(name)
-        // The cross is only drawn under the pointer, so VoiceOver gets removing as an action.
+        // The cross may only be drawn under the pointer, so VoiceOver gets removing as an action.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityActions {
