@@ -90,7 +90,7 @@ In Unsorted, a selected save, or one under the pointer, shows the Space it could
 
 ### Automatic sorting
 
-Off by default. Turn on Sort automatically in Settings, under AI, and new saves go into their suggested Space by themselves when it is almost certain. It asks for more than a suggestion does: on a real library it filed about a third of the saves, all where they belonged. The rest stay in Unsorted with their suggestion. It never makes a Space, never touches what was saved before it was turned on, leaves alone what you have selected or open, and looks at each save once, after its picture has been looked at and read.
+Off by default. Turn on Sort automatically in Settings, under AI, and new saves go into their suggested Space by themselves when it is almost certain. It asks for more than a suggestion does: on a real library it filed about a third of the saves, all where they belonged. The rest stay in Unsorted with their suggestion. It never makes a Space, never touches what was saved before it was turned on and leaves alone what you have selected or open. A new save it isn't sure of can still follow later, once you have filed more like it or its picture has been read.
 
 What AI filed has sparkles beside its Space, and the Sorted by AI status filter lists it. Take it out of the Space, or choose Put back in Unsorted from its menu, and it returns to Unsorted and isn't filed or suggested there again. Suggestions learn from what you filed, never from what AI did. It works while the window is open. The code is in `Somewhere/Library/Organise/AutomaticSorting.swift`.
 

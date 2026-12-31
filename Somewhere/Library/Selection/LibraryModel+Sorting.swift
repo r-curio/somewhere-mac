@@ -44,56 +44,43 @@ extension LibraryModel {
         defer { isSuggesting = false }
         while needsSuggestions {
             needsSuggestions = false
-            guard defaults?.isOnByDefault(SpaceSuggestions.settingKey) ?? true else {
-                suggestions = [:]
-                continue
-            }
-            let (found, looks) = await Self.suggestions(among: items, in: spaces, index: index)
-            suggestions = found
-            sortNewSaves(withLook: looks)
+            let isOn = defaults?.isOnByDefault(SpaceSuggestions.settingKey) ?? true
+            suggestions = isOn ? await Self.suggestions(among: items, in: spaces, index: index) : [:]
+            sortNewSaves()
         }
     }
 
-    /// Away from the main thread. Also says which saves have had their picture looked at.
+    /// Away from the main thread.
     nonisolated private static func suggestions(
         among items: [Item], in spaces: [Space], index: LibraryIndex?
-    ) async -> (found: [UUID: SpaceSuggestion], looks: Set<UUID>) {
-        guard items.contains(where: \.isUnsorted) else { return ([:], []) }
-        // What a picture shows is written before how it looks, so with a look the subject must be up to date too.
-        try? index?.sync()
-        let embeddings = (try? index?.embeddings()) ?? SaveEmbeddings()
-        return (SpaceSuggestions.find(among: items, in: spaces, embeddings: embeddings), Set(embeddings.looks.keys))
+    ) async -> [UUID: SpaceSuggestion] {
+        guard !spaces.isEmpty, items.contains(where: \.isUnsorted) else { return [:] }
+        return SpaceSuggestions.find(among: items, in: spaces, embeddings: (try? index?.embeddings()) ?? SaveEmbeddings())
     }
 
-    /// Files the new saves AI is sure about, when that is turned on. Each save gets one chance, so nothing
-    /// that has been waiting in Unsorted ever goes by itself.
-    private func sortNewSaves(withLook looks: Set<UUID>) {
-        guard let defaults, let start = AutomaticSorting.start(in: defaults) else { return }
-        // Dates are in whole seconds, and the last window got to the end of this one.
-        var judged = judged ?? Set(items.filter { $0.createdAt == start }.map(\.id))
-        defer { self.judged = judged }
-        let new = items.filter { $0.isUnsorted && $0.createdAt >= start && !judged.contains($0.id) }
-        let readsText = defaults.isOnByDefault(TextBackfill.settingKey)
-        let ready = new.filter { AutomaticSorting.isReady($0, hasLook: looks.contains($0.id), readsText: readsText) }
-        guard let newest = ready.map(\.createdAt).max() else { return }
-        judged.formUnion(ready.map(\.id))
-        // Once none is left waiting, the next window starts after these.
-        if ready.count == new.count { defaults.set(newest.timeIntervalSinceReferenceDate, forKey: AutomaticSorting.settingKey) }
-
+    /// Files the new saves AI is sure about, when that is turned on.
+    private func sortNewSaves() {
+        guard let start = defaults.flatMap(AutomaticSorting.start) else { return }
         // Not what the user is looking at: they are about to decide themselves.
         let busy = selection.union([openItemID, inspectedID].compactMap { $0 })
-        let sure = ready.filter { !busy.contains($0.id) && suggestions[$0.id].map { $0.confidence >= AutomaticSorting.threshold } == true }
-        for (space, items) in Dictionary(grouping: sure, by: { suggestedSpace(for: $0.id) }) {
-            guard let space else { continue }
-            let ids = Set(items.map(\.id))
-            edit(ids) {
-                // On disk it may have been sorted meanwhile.
-                guard $0.isUnsorted else { return }
-                $0.spaceIDs = [space.id]
-                $0.inInbox = false
-                $0.ai.sortedInto = space.id
-            }
-            cardNotes.show(isIn: true, space: space.name, on: ids)
+        var found: [UUID: Space] = [:]
+        for item in items where item.isUnsorted && item.createdAt >= start && !busy.contains(item.id) {
+            guard let suggestion = suggestions[item.id], suggestion.confidence >= AutomaticSorting.threshold else { continue }
+            found[item.id] = suggestedSpace(for: item.id)
+        }
+        guard let first = found.values.first else { return }
+        let ids = Set(found.keys)
+        edit(ids) { [found] in
+            // On disk it may have been sorted meanwhile.
+            guard $0.isUnsorted, let space = found[$0.id] else { return }
+            $0.spaceIDs = [space.id]
+            $0.inInbox = false
+            $0.ai.sortedInto = space.id
+        }
+        if found.values.allSatisfy({ $0.id == first.id }) {
+            cardNotes.show(isIn: true, space: first.name, on: ids)
+        } else {
+            cardNotes.show(String(localized: "Sorted by AI"), icon: .sparklesLine, on: ids)
         }
     }
 

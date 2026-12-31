@@ -73,25 +73,24 @@ final class AutomaticSortingTests {
         #expect(try store.item(id: new.id).isUnsorted, "Not without suggestions")
     }
 
-    /// More filed since can make AI sure of a save it wasn't sure of, but by then it isn't new.
-    @Test func eachSaveGetsOneChance() async throws {
+    @Test func aNewSaveFollowsOnceMoreLikeItIsFiled() async throws {
         turnOn()
-        let table = try await save("Oak table and chair")
+        let table = try await save("Oak table and chair"), bread = try await save("Baking bread")
         let model = open()
         await look(model)
+        #expect(try store.item(id: table.id).isUnsorted)
+        #expect(try store.item(id: bread.id).isSortedByAI)
+
         let furniture = try store.createSpace(named: "Furniture")
         for text in ["Oak chair", "Oak table", "Oak bench and table"] {
             _ = try await store.create(Item(type: .note, text: text, spaceIDs: [furniture.id], inInbox: false, createdAt: past))
         }
-        for model in [model, open()] {
-            await look(model)
-            #expect((model.suggestions[table.id]?.confidence ?? 0) >= AutomaticSorting.threshold)
-            #expect(try store.item(id: table.id).isUnsorted, "Also in the next window")
-        }
-        // Saved within the same second, but only seen now.
-        let late = try await save("Oak table and chair", at: table.createdAt)
+        let loaf = try await save("Baking bread")
         await look(model)
-        #expect(try store.item(id: late.id).isSortedByAI)
+        #expect(try store.item(id: table.id).spaceIDs == [furniture.id])
+        #expect(try store.item(id: loaf.id).spaceIDs == [baking.id])
+        // In two Spaces at once, one note speaks for both.
+        #expect([table.id, loaf.id].allSatisfy { model.cardNotes.note(on: $0)?.text == "Sorted by AI" })
     }
 
     @Test func undoingPutsItBackForGood() async throws {
@@ -128,8 +127,13 @@ final class AutomaticSortingTests {
         model.add([bread.id], toSpace: ideas.id)
         model.remove([bread.id], fromSpace: baking.id)
         await model.finishEdits()
-        let item = try store.item(id: bread.id)
+        var item = try store.item(id: bread.id)
         #expect(item.spaceIDs == [ideas.id] && !item.inInbox && !item.isSortedByAI)
+
+        item.ai.sortedInto = ideas.id
+        item.file(in: baking.id)
+        item.leave(baking.id)
+        #expect(item.spaceIDs == [ideas.id] && !item.isSortedByAI, "Also when the other one is taken away again")
     }
 
     @Test func whatTheUserIsLookingAtIsLeftToThem() async throws {
@@ -142,7 +146,7 @@ final class AutomaticSortingTests {
         #expect(model.inboxCount == 1 && model.suggestedSpace(for: bread.id)?.id == baking.id)
         model.clearSelection()
         await look(model)
-        #expect(model.inboxCount == 1)
+        #expect(model.inboxCount == 0, "Once they leave it, it goes")
     }
 
     /// What AI filed must not make it surer of the next one.
@@ -153,17 +157,5 @@ final class AutomaticSortingTests {
         #expect(!SpaceSuggestions.find(among: filed + [logo], in: [space], embeddings: SaveEmbeddings()).isEmpty)
         for index in filed.indices { filed[index].ai.sortedInto = space.id }
         #expect(SpaceSuggestions.find(among: filed + [logo], in: [space], embeddings: SaveEmbeddings()).isEmpty)
-    }
-
-    @Test func aPictureWaitsUntilItHasBeenLookedAtAndRead() {
-        var shot = Item(type: .screenshot)
-        shot.originalFilename = "original.png"
-        #expect(!AutomaticSorting.isReady(shot, hasLook: false, readsText: false))
-        #expect(!AutomaticSorting.isReady(shot, hasLook: true, readsText: true))
-        #expect(AutomaticSorting.isReady(shot, hasLook: true, readsText: false))
-        #expect(AutomaticSorting.isReady(shot, hasLook: false, readsText: true, now: .now.addingTimeInterval(25 * 60 * 60)), "But not for ever")
-        shot.ai.ocrText = ""
-        #expect(AutomaticSorting.isReady(shot, hasLook: true, readsText: true))
-        #expect(AutomaticSorting.isReady(Item(type: .note), hasLook: false, readsText: true))
     }
 }

@@ -74,12 +74,7 @@ extension LibraryModel {
 
     /// Puts items in a Space as well as any they're already in. That sorts them, so they leave the Inbox.
     func add(_ ids: Set<UUID>, toSpace space: UUID) {
-        edit(ids) {
-            if !$0.spaceIDs.contains(space) { $0.spaceIDs.append(space) }
-            // Put back where AI once had it, it is the user's own choice.
-            if $0.ai.sortedInto == space { $0.ai.sortedInto = nil }
-            $0.inInbox = false
-        }
+        edit(ids) { $0.file(in: space) }
     }
 
     /// From the menus. In the Inbox this sorts the items, so the next one is selected.
@@ -106,10 +101,7 @@ extension LibraryModel {
         perform { _ in } write: { store in
             let space = try store.createSpace(named: name)
             try Self.forEach(ids) { id in
-                try store.edit(itemID: id) {
-                    $0.spaceIDs.append(space.id)
-                    $0.inInbox = false
-                }
+                try store.edit(itemID: id) { $0.file(in: space.id) }
             }
         }
     }
