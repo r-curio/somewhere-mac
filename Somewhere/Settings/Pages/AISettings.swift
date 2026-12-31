@@ -18,6 +18,11 @@ extension Setting {
         summary: String(localized: "Show where a save in Unsorted could go, from what you filed before"),
         keywords: String(localized: "organise sort file unsorted suggestion")
     )
+    static let sortAutomatically = Setting(
+        id: "sortAutomatically", page: .ai, title: String(localized: "Sort automatically"),
+        summary: String(localized: "File new saves when AI is very sure of the Space, and leave the rest in Unsorted"),
+        keywords: String(localized: "organise file unsorted by itself auto")
+    )
     static let textInScreenshots = Setting(
         id: "textInScreenshots", page: .ai, title: String(localized: "Text in screenshots"),
         summary: String(localized: "Read the words in new screenshots and pictures, so search finds them"),
@@ -40,7 +45,7 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [searchByMeaning, similarSaves, textInScreenshots, suggestSpaces, mcpServer, setupPrompt, setupText]
+    static let ai = [searchByMeaning, similarSaves, textInScreenshots, suggestSpaces, sortAutomatically, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -57,6 +62,11 @@ struct AISettings: View {
     @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
     @AppStorage(SimilarSaves.settingKey) private var showsSimilar = true
     @AppStorage(SpaceSuggestions.settingKey) private var suggestsSpaces = true
+    @AppStorage(AutomaticSorting.settingKey) private var sortsSince = 0.0
+
+    private var sortsAutomatically: Binding<Bool> {
+        Binding { sortsSince > 0 } set: { sortsSince = $0 ? Date.now.timeIntervalSinceReferenceDate : 0 }
+    }
 
     var body: some View {
         SettingsSection(String(localized: "Finding")) {
@@ -66,6 +76,9 @@ struct AISettings: View {
         }
         SettingsSection(String(localized: "Organising")) {
             SettingRow(.suggestSpaces) { SomewhereSwitch(Setting.suggestSpaces.title, isOn: $suggestsSpaces) }
+            // It files what is suggested, so it goes off with the suggestions.
+            SettingRow(.sortAutomatically.available(suggestsSpaces)) { SomewhereSwitch(Setting.sortAutomatically.title, isOn: sortsAutomatically) }
+                .onChange(of: suggestsSpaces) { if !suggestsSpaces { sortsSince = 0 } }
         }
         SettingsSection(String(localized: "Connect your AI")) {
             SettingRow(.mcpServer) { SomewhereSwitch(Setting.mcpServer.title, isOn: $isServerOn) }

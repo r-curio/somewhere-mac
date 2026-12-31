@@ -29,7 +29,7 @@ struct ItemPanel: View {
                     if item.isTrashed {
                         whereItWas
                     } else {
-                        PanelRow(icon: .folderLine) {
+                        PanelRow(icon: item.isSortedByAI ? .sparklesLine : .folderLine) {
                             FlowLayout(spacing: SomewhereChipSize.spacing) {
                                 spacePicker
                                 if item.isUnsorted, let space = model.suggestedSpace(for: item.id) {

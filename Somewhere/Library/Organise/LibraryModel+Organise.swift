@@ -76,6 +76,8 @@ extension LibraryModel {
     func add(_ ids: Set<UUID>, toSpace space: UUID) {
         edit(ids) {
             if !$0.spaceIDs.contains(space) { $0.spaceIDs.append(space) }
+            // Put back where AI once had it, it is the user's own choice.
+            if $0.ai.sortedInto == space { $0.ai.sortedInto = nil }
             $0.inInbox = false
         }
     }
@@ -86,7 +88,16 @@ extension LibraryModel {
     }
 
     func remove(_ ids: Set<UUID>, fromSpace space: UUID) {
-        edit(ids) { $0.spaceIDs.removeAll { $0 == space } }
+        edit(ids) { $0.leave(space) }
+    }
+
+    func areSortedByAI(_ ids: Set<UUID>) -> Bool {
+        snapshot.items.allSatisfy { !ids.contains($0.id) || $0.isSortedByAI }
+    }
+
+    /// Undoes what AI filed by itself, in whichever Spaces that was.
+    func putBackInUnsorted(_ ids: Set<UUID>) {
+        edit(ids) { if let space = $0.ai.sortedInto { $0.leave(space) } }
     }
 
     /// Makes a Space at the end of the list, with `ids` in it.

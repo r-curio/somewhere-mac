@@ -43,6 +43,12 @@ struct ItemMenu: ViewModifier {
                         )
                     }
                     Button("Spaces") { chooser = Chooser(kind: .spaces, ids: ids, place: pointer.place) }
+                    if model.areSortedByAI(ids) {
+                        Button("Put back in Unsorted") {
+                            model.putBackInUnsorted(ids)
+                            notes.show(String(localized: "Put back in Unsorted"), icon: .inboxLine, on: ids)
+                        }
+                    }
                     Button("Tags") { chooser = Chooser(kind: .tags, ids: ids, place: pointer.place) }
                 }
                 if ids.count == 1 {

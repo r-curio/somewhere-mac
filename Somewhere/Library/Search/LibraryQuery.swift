@@ -16,7 +16,7 @@ struct LibraryQuery: Hashable, Sendable {
     }
 
     enum Status: CaseIterable, Sendable {
-        case unstarred, filed, favorite, unsorted
+        case unstarred, filed, sortedByAI, favorite, unsorted
     }
 
     enum Attribute: CaseIterable, Sendable {
@@ -164,6 +164,7 @@ extension LibraryQuery.Filter {
         case .status:
             var status: [LibraryQuery.Pick] = [.status(item.isFavorite ? .favorite : .unstarred)]
             if !item.spaceIDs.isEmpty { status.append(.status(.filed)) }
+            if item.isSortedByAI { status.append(.status(.sortedByAI)) }
             if item.inInbox { status.append(.status(.unsorted)) }
             return status
         case .has:

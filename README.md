@@ -88,6 +88,12 @@ Search finds saves with the words you type first, then saves about the same thin
 
 In Unsorted, a selected save, or one under the pointer, shows the Space it could go in. Press A or click it to file the save there. With several selected, A files each in its own. The suggestion comes from what is already filed: the six saves most like this one by subject, look, tags and site vote for the Spaces they are in, and a Space's name counts too, so a new one can be suggested. When no Space is clearly ahead there is no suggestion, and A shakes the card. It uses the same numbers as search by meaning, runs on the Mac and can be turned off in Settings, under AI. Suggestions are worked out while the window is open and not saved in the library. The code is in `Somewhere/Library/Organise/SpaceSuggestions.swift`.
 
+### Automatic sorting
+
+Off by default. Turn on Sort automatically in Settings, under AI, and new saves go into their suggested Space by themselves when it is almost certain. It asks for more than a suggestion does: on a real library it filed about a third of the saves, all where they belonged. The rest stay in Unsorted with their suggestion. It never makes a Space, never touches what was saved before it was turned on, leaves alone what you have selected or open, and looks at each save once, after its picture has been looked at and read.
+
+What AI filed has sparkles beside its Space, and the Sorted by AI status filter lists it. Take it out of the Space, or choose Put back in Unsorted from its menu, and it returns to Unsorted and isn't filed or suggested there again. Suggestions learn from what you filed, never from what AI did. It works while the window is open. The code is in `Somewhere/Library/Organise/AutomaticSorting.swift`.
+
 ### MCP server
 
 Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.

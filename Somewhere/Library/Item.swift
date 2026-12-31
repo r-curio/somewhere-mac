@@ -45,13 +45,16 @@ struct ItemSource: Codable, Hashable, Sendable {
 /// What on-device (or bring-your-own-key) AI learned about an item.
 ///
 /// AI writes titles and tags straight into `Item.title` and `Item.tags`, where the
-/// user can edit them. This holds the rest, which search uses.
+/// user can edit them. This holds the rest: what search uses, and what AI did by itself.
 struct ItemAI: Codable, Hashable, Sendable {
     /// What the picture shows, used by search. See `LookBackfill`.
     var imageLabels: [String]
     /// Text found inside the picture (OCR), used by search. Empty when it was read and has none,
     /// `nil` when it hasn't been read. See `TextBackfill`.
     var ocrText: String?
+    /// The Space AI filed it in by itself. Stays when it goes back to Unsorted, so that Space isn't tried again.
+    /// See `AutomaticSorting`.
+    var sortedInto: UUID?
     /// When AI last processed the item. `nil` means it is still waiting to be processed.
     var processedAt: Date?
 

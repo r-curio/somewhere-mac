@@ -281,7 +281,7 @@ private struct OrganiseChips: View {
             switch kind {
             case .spaces:
                 ForEach(model.spaces(of: item)) { space in
-                    SomewhereTagChip(space.name, mark: .space(space), alwaysShowsRemove: true) {
+                    SomewhereTagChip(space.name, mark: .space(space, byAI: item.isSortedByAI), alwaysShowsRemove: true) {
                         model.remove([item.id], fromSpace: space.id)
                     }
                     .transition(.somewhereGrow())

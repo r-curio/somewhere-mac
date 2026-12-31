@@ -176,9 +176,11 @@ final class LibraryModel {
     /// Goes up each time the search field should take the keyboard.
     var searchFocusRequests = 0
     /// The Space suggested for each unsorted item that has one. See `updateSuggestions`.
-    var suggestions: [UUID: UUID] = [:]
+    var suggestions: [UUID: SpaceSuggestion] = [:]
     @ObservationIgnored var isSuggesting = false
     @ObservationIgnored var needsSuggestions = false
+    /// The new saves that automatic sorting has filed or left in Unsorted. `nil` until it first runs.
+    @ObservationIgnored var judged: Set<UUID>?
     /// The item the keyboard is on.
     var cursor: UUID?
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
