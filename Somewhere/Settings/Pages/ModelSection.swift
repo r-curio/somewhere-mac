@@ -2,7 +2,7 @@ import SwiftUI
 
 extension Setting {
     static let ownAI = Setting(
-        id: "ownAI", page: .ai, title: String(localized: "Your own AI"),
+        id: "ownAI", page: .ai, title: String(localized: "Write with"),
         summary: String(localized: "Choose one to write titles, tags and summaries, everything else runs on this Mac"),
         keywords: String(localized: "model provider API key") + " " + AIProvider.allCases.map(\.name).joined(separator: " ")
     )
@@ -21,10 +21,13 @@ struct ModelSection: View {
 
     var body: some View {
         SettingsSection(String(localized: "Model")) {
-            SettingRow(.ownAI, summary: problem(in: .provider) ?? privacy) {
+            SettingRow(
+                .ownAI, summary: problem(in: .provider) ?? privacy,
+                fix: [.turnedOff, .gettingReady].contains(connection.problem) ? .inSystemSettings(OnDeviceAI.openSystemSettings) : nil
+            ) {
                 SomewhereValueMenu(
                     name: Setting.ownAI.title,
-                    choices: [.init(value: nil, name: String(localized: "None"))] + AIProvider.allCases.map { .init(value: $0, name: $0.name) },
+                    choices: [.init(value: nil, name: String(localized: "None"))] + providers.map { .init(value: $0, name: $0.name) },
                     selection: Binding { connection.provider } set: { connection.choose($0) }, placeholder: ""
                 )
             }
@@ -52,13 +55,17 @@ struct ModelSection: View {
         .task { connection.refresh() }
     }
 
-    private var hasModels: Bool { connection.model != nil || !connection.models.isEmpty }
+    /// Without Apple's on a Mac that can't run it.
+    private var providers: [AIProvider] { OnDeviceAI.status == .unsupported ? AIProvider.services : AIProvider.allCases }
+
+    /// Apple's has only one, so there is nothing to choose.
+    private var hasModels: Bool { connection.provider != .apple && (connection.model != nil || !connection.models.isEmpty) }
 
     /// Before anything is chosen, the row's own line says it.
     private var privacy: String? {
         switch connection.provider {
         case nil: nil
-        case .ollama: String(localized: "Runs on this Mac, so nothing leaves it")
+        case .apple, .ollama: String(localized: "Runs on this Mac, so nothing leaves it")
         default: String(localized: "Gets the words of each new save, never its pictures")
         }
     }
@@ -79,9 +86,14 @@ struct ModelSection: View {
         case .keychain: String(localized: "Your Keychain didn’t allow it")
         case .limit: String(localized: "Out of credit, or asked too often")
         case .unusableModel, .refused: String(localized: "This model can’t do it, try another")
+        case .turnedOff: String(localized: "Turn on Apple Intelligence in System Settings")
+        case .gettingReady: String(localized: "Getting ready, needs Siri and your Mac in the same language")
         case .unreachable:
-            connection.provider == .ollama
-                ? String(localized: "Can’t reach it, check that it is running") : String(localized: "Can’t reach it, check your connection")
+            switch connection.provider {
+            case .apple: String(localized: "It didn’t answer, and is asked again later")
+            case .ollama: String(localized: "Can’t reach it, check that it is running")
+            default: String(localized: "Can’t reach it, check your connection")
+            }
         case nil: connection.isChecking && connection.provider != nil ? String(localized: "Checking") : nil
         }
     }

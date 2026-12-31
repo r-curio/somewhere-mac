@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Asks a provider's models for answers in a fixed shape.
 struct AIClient: Sendable {
@@ -20,6 +21,8 @@ struct AIClient: Sendable {
 
     /// The models that can write, by name. Asking for them also checks the key.
     func models() async throws -> [Model] {
+        // Apple's comes with the Mac.
+        if provider == .apple { return [] }
         var query: [URLQueryItem] = []
         switch provider {
         case .openRouter:
@@ -27,7 +30,7 @@ struct AIClient: Sendable {
             _ = try await data(for: request("key"))
             query = [URLQueryItem(name: "supported_parameters", value: "structured_outputs")]
         case .anthropic: query = [URLQueryItem(name: "limit", value: "1000")]
-        case .gemini, .mistral, .ollama, .openAI: break
+        case .apple, .gemini, .mistral, .ollama, .openAI: break
         }
         let list: ModelList
         do {
@@ -43,13 +46,20 @@ struct AIClient: Sendable {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    /// The others don't say, and most read any.
+    func reads(_ language: NLLanguage) -> Bool { provider != .apple || OnDeviceAI.reads(language) }
+
     /// `schema` is the JSON schema of `Answer`.
     func answer<Answer: Decodable>(_ text: String, instructions: String, schema: [String: Any], model: String) async throws -> Answer {
-        var request = request(provider == .anthropic ? "messages" : "chat/completions")
+        if provider == .apple { return try await decoded(OnDeviceAI.answer(text, instructions: instructions, schema: schema)) }
+        var request = try request(provider == .anthropic ? "messages" : "chat/completions")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body(text, instructions: instructions, schema: schema, model: model))
-        let words = try words(in: try await data(for: request))
+        return try await decoded(words(in: data(for: request)))
+    }
+
+    private func decoded<Answer: Decodable>(_ words: String) throws -> Answer {
         // Cut short, or a model that doesn't keep to the shape. Asking again gives the same.
         guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(words.utf8)) else { throw AIFailure.refused }
         return answer
@@ -73,8 +83,8 @@ struct AIClient: Sendable {
         return body
     }
 
-    private func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
-        var url = provider.baseURL.appending(path: path)
+    private func request(_ path: String, query: [URLQueryItem] = []) throws -> URLRequest {
+        guard var url = provider.baseURL?.appending(path: path) else { throw AIFailure.unreachable }
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         if provider == .anthropic {

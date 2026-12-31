@@ -93,7 +93,7 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
 - **Similar saves:** shown beside the selected save, using the same embeddings.
 - **Bring your own key:** optional. Choose any provider (OpenAI, Anthropic, Gemini, Mistral, OpenRouter) or local Ollama in the **AI** tab, for titles, tags and summaries. Keys stay in the Keychain, only the words of new saves are sent, and never pictures. Interface copy says "AI", never a provider name.
 - **MCP server:** off by default. Read-only `find` and `read`, with a generic setup snippet.
-- **Requirement:** Apple Foundation Models need macOS 26+ on Apple Silicon. On other Macs, AI features hide unless the user adds their own key.
+- **Requirement:** Apple Foundation Models need macOS 26+ on Apple Silicon. On other Macs, titles, tags and summaries need the user's own key or Ollama.
 
 ## Finding
 

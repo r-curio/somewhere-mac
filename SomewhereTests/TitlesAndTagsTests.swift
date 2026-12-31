@@ -81,7 +81,7 @@ struct TitlesAndTagsRulesTests {
 
     @Test(arguments: [
         ("\"Summer Sale\"", "Summer Sale"), ("A beach at dusk.", "A beach at dusk"), ("Dr. No.", "Dr. No."), ("Two\nlines  here", "Two lines here"), ("  ", ""),
-        ("\"Summer Sale\".", "Summer Sale"), ("“Summer Sale.”", "Summer Sale"), ("'90s poster", "'90s poster"), ("Stand for 27\"", "Stand for 27\""), ("\"", "\""),
+        ("\"Summer Sale\".", "Summer Sale"), ("“Summer Sale.”", "Summer Sale"), ("'90s poster", "'90s poster"), ("Stand for 27\"", "Stand for 27\""), ("\"", "\""), ("coral reef survey", "Coral reef survey"), ("iPhone case", "iPhone case"),
     ])
     func tidiesTitles(written: String, title: String) {
         #expect(TitlesAndTags.tidied(.init(title: written, tags: []), for: Item(type: .image), spelledAs: []).title == title)

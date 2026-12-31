@@ -1,25 +1,35 @@
 import Foundation
 import Observation
 
-/// The user's own AI: which one it is, whether it works, and the way to ask it. Nothing is chosen until
-/// the user does so in Settings, and until then nothing is sent anywhere.
+/// The AI that writes: which one it is, whether it works, and the way to ask it. Apple's on this Mac where there is
+/// one, until the user chooses another or none in Settings. Nothing is sent anywhere before that.
 @MainActor
 @Observable
 final class AIConnection {
-    static let shared = AIConnection()
+    static let shared = AIConnection(appleStatus: { OnDeviceAI.status })
 
     private enum Keys {
         static let provider = "AIProvider", model = "AIModel", start = "AISince"
     }
 
     private(set) var provider: AIProvider?
-    /// Set once it has answered.
-    private(set) var model: String?
+    /// Set once it has answered. Apple's comes with the Mac, so there it is set while that is ready.
+    var model: String? { provider == .apple ? (appleStatus() == .ready ? AIProvider.apple.rawValue : nil) : chosenModel }
+    private var chosenModel: String?
     private(set) var models: [AIClient.Model] = []
     private(set) var hasKey = false
     private(set) var isChecking = false
     /// Why it doesn't work now. Gone when it answers again.
-    private(set) var problem: AIFailure?
+    var problem: AIFailure? {
+        guard provider == .apple else { return failure }
+        return switch appleStatus() {
+        case .turnedOff: .turnedOff
+        case .gettingReady: .gettingReady
+        case .unsupported: .unusableModel
+        case .ready: failure
+        }
+    }
+    private var failure: AIFailure?
     /// How often a key or model was turned down here in Settings.
     private(set) var refusals = 0
 
@@ -31,16 +41,26 @@ final class AIConnection {
     private let defaults: UserDefaults
     private let keys: AIKeys
     private let session: URLSession
+    private let appleStatus: @MainActor () -> OnDeviceAI.Status
 
     /// Long enough to not keep asking a service that is down or out of credit.
     private static let pause: TimeInterval = 5 * 60
 
-    init(defaults: UserDefaults = .standard, keys: AIKeys = AIKeys(), session: URLSession = AIClient.defaultSession) {
+    init(
+        defaults: UserDefaults = .standard, keys: AIKeys = AIKeys(), session: URLSession = AIClient.defaultSession,
+        appleStatus: @escaping @MainActor () -> OnDeviceAI.Status = { .unsupported }
+    ) {
         self.defaults = defaults
         self.keys = keys
         self.session = session
-        provider = defaults.string(forKey: Keys.provider).flatMap(AIProvider.init)
-        model = defaults.string(forKey: Keys.model)
+        self.appleStatus = appleStatus
+        chosenModel = defaults.string(forKey: Keys.model)
+        if let chosen = defaults.string(forKey: Keys.provider) {
+            // Empty when none was chosen. Settings can come from a Mac that has Apple's to one that doesn't.
+            provider = chosen == AIProvider.apple.rawValue && appleStatus() == .unsupported ? nil : AIProvider(rawValue: chosen)
+        } else if appleStatus() != .unsupported {
+            choose(.apple)
+        }
     }
 
     /// Only what is saved from here on is sent, so connecting never sends a whole library.
@@ -58,7 +78,8 @@ final class AIConnection {
     func choose(_ provider: AIProvider?) {
         guard provider != self.provider else { return }
         self.provider = provider
-        defaults.set(provider?.rawValue, forKey: Keys.provider)
+        defaults.set(provider?.rawValue ?? "", forKey: Keys.provider)
+        if provider == .apple { startNow() }
         key = nil
         forgetModel()
         load()
@@ -91,11 +112,8 @@ final class AIConnection {
         run { [self] in
             _ = try await TitlesAndTags.write(.sample, with: client(), model: id)
             try Task.checkCancellation()
-            if model == nil {
-                // Saves have dates in whole seconds.
-                defaults.set(Date.now.timeIntervalSinceReferenceDate.rounded(.down), forKey: Keys.start)
-            }
-            model = id
+            if model == nil { startNow() }
+            chosenModel = id
             defaults.set(id, forKey: Keys.model)
         }
     }
@@ -111,18 +129,18 @@ final class AIConnection {
             try await readKey()
             let answer = try await Self.ask(question, of: client(), model: model)
             if provider == self.provider {
-                problem = nil
+                failure = nil
                 pausedUntil = .distantPast
             }
             return answer
-        } catch let failure as AIFailure where failure != .refused {
+        } catch let error as AIFailure where error != .refused {
             // It may be another one by now.
             if provider == self.provider, model == self.model {
-                problem = failure
+                failure = error
                 // The Keychain asks the user, which is not something to repeat.
-                pausedUntil = failure == .keychain ? .distantFuture : .now + Self.pause
+                pausedUntil = error == .keychain ? .distantFuture : .now + Self.pause
             }
-            throw failure
+            throw error
         }
     }
 
@@ -179,8 +197,13 @@ final class AIConnection {
         return value
     }
 
+    private func startNow() {
+        // Saves have dates in whole seconds.
+        defaults.set(Date.now.timeIntervalSinceReferenceDate.rounded(.down), forKey: Keys.start)
+    }
+
     private func forgetModel() {
-        model = nil
+        chosenModel = nil
         models = []
         defaults.removeObject(forKey: Keys.model)
     }
@@ -188,14 +211,14 @@ final class AIConnection {
     /// One check at a time: a newer one takes the place of the one before.
     private func run(_ work: @escaping @MainActor () async throws -> Void) {
         check?.cancel()
-        problem = nil
+        failure = nil
         pausedUntil = .distantPast
         isChecking = true
         check = Task {
             do {
                 try await work()
-            } catch let failure as AIFailure where !Task.isCancelled {
-                problem = failure
+            } catch let error as AIFailure where !Task.isCancelled {
+                failure = error
                 refusals += 1
             } catch {}
             if !Task.isCancelled { isChecking = false }

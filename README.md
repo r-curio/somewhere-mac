@@ -68,7 +68,7 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 ### Requirements at runtime
 
-Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
+Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.status`); on other Macs titles, tags and summaries need the user's own key or Ollama.
 
 ### First steps
 
@@ -84,15 +84,15 @@ While the library window is open, Somewhere reads the words in saved pictures, s
 
 Search finds saves with the words you type first, then saves about the same thing: "furniture" finds a note about an oak chair. It compares words with the English word embedding in macOS, so words in other languages are only found as they are written. While the library window is open, Somewhere also looks at saved pictures with Apple's Vision, newest first. Search then finds pictures by what they show, and Similar, beside a selected save, finds pictures that look like it. All of it runs on the Mac, on every Mac Somewhere runs on. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
 
-### Your own AI
+### The AI that writes
 
-Titles, tags and summaries need a language model, which the user chooses in Settings, under AI: Anthropic, Gemini, Mistral, OpenAI or OpenRouter with their own key, or Ollama on the same Mac without one. Nothing is chosen at first, and until then nothing is sent anywhere. A key is only kept once it works, and only in the Keychain. A model is only used once it has answered. When the service can't be reached, turns the key down or is out of credit, Settings says so and Somewhere waits five minutes before it asks again. A save that only the service won't take is tagged from its picture instead, so it doesn't hold up the others.
+Titles, tags and summaries need a language model. On a Mac that has Apple Intelligence that is Apple's, from the start and without anything leaving the Mac. If it is turned off or still downloading, Settings says so, and it starts by itself once it is ready. In Settings, under AI, the user can choose another: Anthropic, Gemini, Mistral, OpenAI or OpenRouter with their own key, Ollama on the same Mac without one, or none. Nothing is sent anywhere until they do. A key is only kept once it works, and only in the Keychain. A model is only used once it has answered. When the service can't be reached, turns the key down or is out of credit, Settings says so and Somewhere waits five minutes before it asks again. A save that only the service won't take is tagged from its picture instead, so it doesn't hold up the others.
 
-With a model chosen, each new save without a title or tags gets some while the library window is open. Only saves made after that are sent, never the library from before, and only their words: the title, note and text, the address of the page without what comes after a `?`, the words in the picture and Vision's labels for it, at most 2,000 characters. Pictures and files stay on the Mac. Each save is done once, and a title or tags you wrote are never changed. Links keep their page's title, posts their author's name, and quotes and short notes go without one. It can be turned off with Write titles and tags. The code is in `Somewhere/AI/`.
+Each new save without a title or tags gets some while the library window is open. Only saves made after a model was chosen are sent, never the library from before, and only their words: the title, note and text, the address of the page without what comes after a `?`, the words in the picture and Vision's labels for it, at most 2,000 characters. Pictures and files stay on the Mac. Each save is done once, and a title or tags you wrote are never changed. Links keep their page's title, posts their author's name, and quotes and short notes go without one. It can be turned off with Write titles and tags. The code is in `Somewhere/AI/`.
 
 ### Summaries
 
-With a model chosen, links, PDFs, posts, and quotes and notes of 300 characters or more get a summary of a sentence or two, shown beside the selected save. For a link, Somewhere reads the page again, as anyone not signed in would see it. At most 4,000 characters are sent, from the start of the text. With Ollama, saves from before get one too, newest first, as nothing leaves the Mac and it costs nothing. With a key, only new saves do, and an older one gets it with Write summary in the inspector. A summary can be edited, and one that is cleared isn't written again unless you ask. Search finds its words. It can be turned off with Write summaries. The code is in `Somewhere/AI/Summaries.swift`.
+Links, PDFs, posts, and quotes and notes of 300 characters or more get a summary of a sentence or two, shown beside the selected save. For a link, Somewhere reads the page again, as anyone not signed in would see it. At most 3,000 characters are sent, from the start of the text. With Ollama, saves from before get one too, newest first, as nothing leaves the Mac and it costs nothing. So they do with Apple's model, except links, whose pages it would have to read without anyone asking. With a key, only new saves do, and an older one gets it with Write summary in the inspector. Apple's model isn't asked about a text in a language it can't read, such as Tagalog. A summary can be edited, and one that is cleared isn't written again unless you ask. Search finds its words. It can be turned off with Write summaries. The code is in `Somewhere/AI/Summaries.swift`.
 
 ### Suggested Spaces
 
