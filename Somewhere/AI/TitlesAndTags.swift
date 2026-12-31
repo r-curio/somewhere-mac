@@ -123,7 +123,9 @@ enum TitlesAndTags {
 
     /// The answer as a title and tags should look, with the library's own spelling of tags it already has.
     static func tidied(_ draft: Draft, for item: Item, spelledAs library: [Item]) -> Draft {
-        let title = withoutFullStop(unquoted(withoutFullStop(SearchMatch.singleLine(draft.title))))
+        var title = withoutFullStop(unquoted(withoutFullStop(SearchMatch.singleLine(draft.title))))
+        // Small models forget the capital. One with any capital, as in "iPhone case", is meant that way.
+        if title == title.lowercased() { title = title.prefix(1).uppercased() + title.dropFirst() }
         let known = Tags.counts(in: library).map(\.name)
         // Models are told to leave these out, and small ones don't. The type and the site have filters of their own.
         let site = item.source.url?.host(percentEncoded: false)

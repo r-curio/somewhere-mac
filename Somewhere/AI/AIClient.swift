@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Asks a provider's models for answers in a fixed shape.
 struct AIClient: Sendable {
@@ -44,6 +45,9 @@ struct AIClient: Sendable {
         return Set(usable.map { Model(id: $0.id, name: $0.display_name ?? $0.id.replacing("models/", with: "")) })
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+
+    /// The others don't say, and most read any.
+    func reads(_ language: NLLanguage) -> Bool { provider != .apple || OnDeviceAI.reads(language) }
 
     /// `schema` is the JSON schema of `Answer`.
     func answer<Answer: Decodable>(_ text: String, instructions: String, schema: [String: Any], model: String) async throws -> Answer {

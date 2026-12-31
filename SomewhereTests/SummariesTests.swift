@@ -92,6 +92,18 @@ final class SummariesBackfillTests {
         #expect(try index.search("sourdough") == [note.id])
     }
 
+    /// macOS takes Tagalog for Indonesian, and a mix for anything.
+    @Test(arguments: [
+        ("La tarte est cuite sous la pâte puis retournée. ", "in French."),
+        ("Bukas ng umaga pupunta kami sa palengke para bumili ng gulay. ", "in the language it is written in."),
+        ("Grabe yung traffic kanina, I think work from home na lang bukas. ", "in the language it is written in."),
+    ])
+    func namesTheLanguageOnlyWhenItIsClear(text: String, ending: String) async throws {
+        let note = Item(type: .note, text: String(repeating: text, count: 8))
+        let connection = connection { $0.hasSuffix(ending) ? "Right" : "Wrong" }
+        #expect(try await Summaries.write(for: note, in: store, connection: connection) == "Right")
+    }
+
     @Test func oneTakenAwayDoesntComeBack() async throws {
         let note = try await store.create(Item(type: .note, text: long))
         try store.edit(itemID: note.id) { $0.summary = "" }

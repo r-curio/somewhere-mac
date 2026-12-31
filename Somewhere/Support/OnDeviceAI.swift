@@ -1,5 +1,6 @@
 import AppKit
 import FoundationModels
+import NaturalLanguage
 
 /// Apple's language model, which runs on this Mac and sends nothing away.
 ///
@@ -34,6 +35,11 @@ enum OnDeviceAI {
         case .unavailable(.modelNotReady): .gettingReady
         case .unavailable: .unsupported
         }
+    }
+
+    static func reads(_ language: NLLanguage) -> Bool {
+        guard #available(macOS 26, *) else { return false }
+        return SystemLanguageModel.default.supportsLocale(Locale(identifier: language.rawValue))
     }
 
     /// `schema` is the JSON schema of the answer, which comes back as JSON.
