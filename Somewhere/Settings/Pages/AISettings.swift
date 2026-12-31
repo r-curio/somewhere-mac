@@ -1,8 +1,13 @@
 import SwiftUI
 
-// Model (#26), Organising (#23, #24) and the rest of Finding (#25) each get their rows when they are built.
+// Model (#26), Suggest a Space (#24) and the rest of Finding (#25) each get their rows when they are built.
 
 extension Setting {
+    static let titlesAndTags = Setting(
+        id: "titlesAndTags", page: .ai, title: String(localized: "Write titles and tags"),
+        summary: String(localized: "Name and tag saves that have none, on this Mac"),
+        keywords: String(localized: "automatic name label organise")
+    )
     static let textInScreenshots = Setting(
         id: "textInScreenshots", page: .ai, title: String(localized: "Text in screenshots"),
         summary: String(localized: "Read the words in new screenshots and pictures, so search finds them"),
@@ -25,7 +30,9 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [textInScreenshots, mcpServer, setupPrompt, setupText]
+    /// Left out on a Mac that can't run it, where there is nothing to turn on.
+    static let organising = OnDeviceAI.status == .unsupported ? [] : [titlesAndTags]
+    static let ai = organising + [textInScreenshots, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -39,8 +46,16 @@ struct AISettings: View {
     /// The read-only MCP server, off until turned on here.
     @AppStorage(MCPSetting.key) private var isServerOn = false
     @AppStorage(TextBackfill.settingKey) private var readsText = true
+    @AppStorage(TitlesAndTags.settingKey) private var writesTitles = true
 
     var body: some View {
+        if !Setting.organising.isEmpty {
+            SettingsSection(String(localized: "Organising")) {
+                SettingRow(.titlesAndTags, summary: writesTitles ? waiting : nil, fix: writesTitles ? turnOn : nil) {
+                    SomewhereSwitch(Setting.titlesAndTags.title, isOn: $writesTitles)
+                }
+            }
+        }
         SettingsSection(String(localized: "Finding")) {
             SettingRow(.textInScreenshots) { SomewhereSwitch(Setting.textInScreenshots.title, isOn: $readsText) }
         }
@@ -60,6 +75,19 @@ struct AISettings: View {
             }
         }
         .animatesLayout(with: isServerOn)
+    }
+
+    /// Follows the model, which can be observed.
+    private var waiting: String? {
+        switch OnDeviceAI.status {
+        case .turnedOff: String(localized: "Turn on Apple Intelligence in System Settings to use this")
+        case .gettingReady: String(localized: "Starts once Apple Intelligence is ready on this Mac")
+        case .ready, .unsupported: nil
+        }
+    }
+
+    private var turnOn: SettingRow<SomewhereSwitch>.Fix? {
+        waiting == nil ? nil : .init(title: String(localized: "Open System Settings")) { NSWorkspace.shared.open(OnDeviceAI.settingsURL) }
     }
 }
 

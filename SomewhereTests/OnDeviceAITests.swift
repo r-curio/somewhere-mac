@@ -1,31 +1,25 @@
-import Foundation
+import FoundationModels
 import Testing
 @testable import Somewhere
 
 struct OnDeviceAITests {
-    private func capability(major: Int, appleSilicon: Bool) -> OnDeviceAI {
-        OnDeviceAI(
-            osVersion: OperatingSystemVersion(majorVersion: major, minorVersion: 0, patchVersion: 0),
-            isAppleSilicon: appleSilicon
-        )
+    @available(macOS 26, *)
+    @Test func saysWhatToDoAboutEachReasonItIsMissing() {
+        #expect(OnDeviceAI.status(for: .available) == .ready)
+        #expect(OnDeviceAI.status(for: .unavailable(.appleIntelligenceNotEnabled)) == .turnedOff)
+        #expect(OnDeviceAI.status(for: .unavailable(.modelNotReady)) == .gettingReady)
+        #expect(OnDeviceAI.status(for: .unavailable(.deviceNotEligible)) == .unsupported)
     }
 
-    @Test(arguments: [14, 15])
-    func unsupportedBeforeMacOS26(major: Int) {
-        #expect(!capability(major: major, appleSilicon: true).isSupported)
-    }
-
-    @Test(arguments: [26, 27])
-    func supportedOnMacOS26AndLaterWithAppleSilicon(major: Int) {
-        #expect(capability(major: major, appleSilicon: true).isSupported)
-    }
-
-    @Test func unsupportedOnIntel() {
-        #expect(!capability(major: 26, appleSilicon: false).isSupported)
-    }
-
-    @Test func currentMacReportsItsOSVersion() {
-        let current = OnDeviceAI.current
-        #expect(current.osVersion.majorVersion == ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+    @available(macOS 26, *)
+    @Test func tellsARefusalFromSomethingThatPasses() {
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "")
+        for error in [LanguageModelSession.GenerationError.guardrailViolation(context), .unsupportedLanguageOrLocale(context), .exceededContextWindowSize(context)] {
+            #expect(OnDeviceAI.isRefusal(error))
+        }
+        for error in [LanguageModelSession.GenerationError.rateLimited(context), .assetsUnavailable(context), .concurrentRequests(context)] {
+            #expect(!OnDeviceAI.isRefusal(error))
+        }
+        #expect(!OnDeviceAI.isRefusal(CancellationError()))
     }
 }

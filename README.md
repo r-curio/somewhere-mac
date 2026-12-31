@@ -68,7 +68,7 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 ### Requirements at runtime
 
-Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
+Somewhere runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon, with Apple Intelligence turned on, and is checked at runtime (`OnDeviceAI.status`). On Macs that can never run it, its settings stay hidden.
 
 ### First steps
 
@@ -79,6 +79,12 @@ To see them again without touching your library, run a debug build with `-Somewh
 ### Text in screenshots
 
 While the library window is open, Somewhere reads the words in saved pictures, screenshots, GIFs (first frame) and posts' photos, newest first, and adds them to search. It uses Apple's Vision on the Mac, so it works on every Mac Somewhere runs on and nothing leaves it. It can be turned off in Settings, under AI. The code is in `Somewhere/Library/Text/`.
+
+### Titles and tags
+
+While the library window is open, Somewhere gives saves without a title or tags some, newest first. Vision names what a picture shows, and Apple's language model writes the title and tags from that, the words in the picture and what else is known about the save. All of it runs on the Mac. Each save is done once, and a title or tags you wrote are never changed. Links keep their page's title, posts their author's name, and quotes and short notes go without one. It can be turned off in Settings, under AI. The code is in `Somewhere/Library/AI/`.
+
+If Settings says it is waiting for Apple Intelligence, check that it is on and that Siri's language is the same as the Mac's. macOS doesn't download the model until they match.
 
 ### MCP server
 

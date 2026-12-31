@@ -49,12 +49,12 @@ struct ItemSource: Codable, Hashable, Sendable {
 struct ItemAI: Codable, Hashable, Sendable {
     /// The Space AI suggests in the Inbox. Confirmed by adding it to `Item.spaceIDs`.
     var suggestedSpaceID: UUID?
-    /// Labels found in the picture, used by search.
+    /// What the picture shows, used by search and similar saves. See `ImageLabeler`.
     var imageLabels: [String]
     /// Text found inside the picture (OCR), used by search. Empty when it was read and has none,
     /// `nil` when it hasn't been read. See `TextBackfill`.
     var ocrText: String?
-    /// When AI last processed the item. `nil` means it is still waiting to be processed.
+    /// When AI wrote the title and tags, or found the item needed none. `nil` means it is still waiting. See `TitlesAndTags`.
     var processedAt: Date?
 
     init(suggestedSpaceID: UUID? = nil, imageLabels: [String] = [], ocrText: String? = nil, processedAt: Date? = nil) {
