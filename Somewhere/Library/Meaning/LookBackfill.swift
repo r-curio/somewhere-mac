@@ -11,18 +11,19 @@ enum LookBackfill {
     @MainActor
     static func make(
         store: LibraryStore, index: LibraryIndex, defaults: UserDefaults = .standard,
-        look: @escaping Looker = { try PictureLook(imageAt: $0) }
+        look: @escaping Looker = { try PictureLook(imageAt: $0) }, didSave: @escaping @MainActor () -> Void = {}
     ) async -> LibraryBackfill<PictureLook> {
         let seen = await Task.detached { (try? index.idsWithLook()) ?? [] }.value
         return LibraryBackfill(.init(
-            name: "look", settingKeys: [WordMeaning.settingKey, SimilarSaves.settingKey],
+            name: "look", settingKeys: [WordMeaning.settingKey, SimilarSaves.settingKey, SpaceSuggestions.settingKey],
             isNeeded: { isPicture($0) && !seen.contains($0.id) },
             make: { item, _ in await self.look(at: item, in: store, look: look) },
             save: { look, id in
                 try store.edit(itemID: id) { if $0.ai.imageLabels.isEmpty { $0.ai.imageLabels = look.labels } }
                 // Last, because it is what says the picture is done.
                 try index.setLook(look.embedding, of: id)
-            }
+            },
+            didSave: didSave
         ), defaults: defaults)
     }
 

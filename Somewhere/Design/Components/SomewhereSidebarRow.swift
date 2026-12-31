@@ -160,13 +160,15 @@ struct SomewhereSidebarRowParts: PreferenceKey {
 }
 
 /// Frames a single key, so "2" on a Space reads as a key to press and not as a count.
-private struct KeyCap: ViewModifier {
+struct KeyCap: ViewModifier {
     @HotReload() private var hotReload
+    /// The theme's own for the sidebar when `nil`.
+    var fill: Color?
     @Environment(\.somewhereTheme) private var theme
 
     func body(content: Content) -> some View {
         content
             .frame(width: SomewhereIconSize.regular, height: SomewhereIconSize.regular)
-            .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(theme.group.color))
+            .background(RoundedRectangle(cornerRadius: SomewhereRadius.sm, style: .continuous).fill(fill ?? theme.group.color))
     }
 }

@@ -84,6 +84,10 @@ While the library window is open, Somewhere reads the words in saved pictures, s
 
 Search finds saves with the words you type first, then saves about the same thing: "furniture" finds a note about an oak chair. It compares words with the English word embedding in macOS, so words in other languages are only found as they are written. While the library window is open, Somewhere also looks at saved pictures with Apple's Vision, newest first. Search then finds pictures by what they show, and Similar, beside a selected save, finds pictures that look like it. All of it runs on the Mac, on every Mac Somewhere runs on. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
 
+### Suggested Spaces
+
+In Unsorted, a selected save, or one under the pointer, shows the Space it could go in. Press A or click it to file the save there. With several selected, A files each in its own. The suggestion comes from what is already filed: the six saves most like this one by subject, look, tags and site vote for the Spaces they are in, and a Space's name counts too, so a new one can be suggested. When no Space is clearly ahead there is no suggestion, and A shakes the card. It uses the same numbers as search by meaning, runs on the Mac and can be turned off in Settings, under AI. Suggestions are worked out while the window is open and not saved in the library. The code is in `Somewhere/Library/Organise/SpaceSuggestions.swift`.
+
 ### MCP server
 
 Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.

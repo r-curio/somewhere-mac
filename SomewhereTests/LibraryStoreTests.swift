@@ -35,7 +35,6 @@ final class LibraryStoreTests {
     @Test func itemSidecarRoundTripsThroughJSON() throws {
         var item = sampleItem()
         item.spaceIDs = [UUID(), UUID()]
-        item.ai.suggestedSpaceID = UUID()
         let data = try LibraryStore.encoder.encode(ItemSidecar(schemaVersion: 1, value: item))
         let decoded = try LibraryStore.decoder.decode(ItemSidecar.self, from: data)
         #expect(decoded.schemaVersion == 1)

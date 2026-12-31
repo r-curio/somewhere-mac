@@ -175,6 +175,10 @@ final class LibraryModel {
     }
     /// Goes up each time the search field should take the keyboard.
     var searchFocusRequests = 0
+    /// The Space suggested for each unsorted item that has one. See `updateSuggestions`.
+    var suggestions: [UUID: UUID] = [:]
+    @ObservationIgnored var isSuggesting = false
+    @ObservationIgnored var needsSuggestions = false
     /// The item the keyboard is on.
     var cursor: UUID?
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
@@ -306,7 +310,7 @@ final class LibraryModel {
                 }
                 // Also with nothing else new, when the index has just caught up.
                 if query.hasText, next != previous || isIndexBehind { updateTextMatches() }
-                if isIndexBehind { revision += 1 }
+                if isIndexBehind { indexChanged() }
                 isIndexBehind = isFirst
                 if isFirst { needsAnotherLoad = true }
                 // Only after a successful read, so an unreadable library never looks empty.
@@ -319,6 +323,9 @@ final class LibraryModel {
             }
         } while needsAnotherLoad
     }
+
+    /// The index knows more than it did, though the saves are the same.
+    func indexChanged() { revision += 1 }
 
     func saveView() {
         if let defaults { view.save(to: defaults) }

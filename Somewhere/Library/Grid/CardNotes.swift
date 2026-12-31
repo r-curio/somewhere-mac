@@ -12,6 +12,8 @@ final class CardNotes {
 
     private(set) var note: Note?
     private(set) var ids: Set<UUID> = []
+    /// How often each was asked for something that can't be done.
+    private(set) var refusals: [UUID: Int] = [:]
     @ObservationIgnored private var ending: Task<Void, Never>?
 
     /// The next note takes the place of the one before, wherever that was.
@@ -32,6 +34,11 @@ final class CardNotes {
     }
 
     func note(on id: UUID) -> Note? { ids.contains(id) ? note : nil }
+
+    /// What was asked of them can't be done, so they shake.
+    func refuse(on ids: Set<UUID>) {
+        for id in ids { refusals[id, default: 0] += 1 }
+    }
 }
 
 /// The note in the middle of its card, clear of the marks in the corners. On a card too narrow for the

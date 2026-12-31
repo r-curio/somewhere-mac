@@ -111,8 +111,7 @@ Every file has a top-level `schemaVersion`.
   "ai" : {
     "imageLabels" : ["poster", "orange"],
     "ocrText" : "SUMMER SALE",
-    "processedAt" : "2025-12-06T05:48:20Z",
-    "suggestedSpaceID" : "3C4D5E6F-1A2B-4C3D-8E9F-0A1B2C3D4E5F"
+    "processedAt" : "2025-12-06T05:48:20Z"
   },
   "createdAt" : "2025-12-06T05:46:40Z",
   "id" : "6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B",
@@ -158,7 +157,6 @@ Every file has a top-level `schemaVersion`.
 | `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |
-| `ai.suggestedSpaceID` | UUID string, optional | Space suggested in Unsorted. |
 | `ai.imageLabels` | array of strings | What the picture shows, such as `beach`, for search. Up to eight, the surest first. |
 | `ai.ocrText` | string, optional | Text found in the pictures of an `image`, `screenshot`, `gif` or `post`, for search. Empty when they were read and have none. Missing means they haven't been read yet. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |

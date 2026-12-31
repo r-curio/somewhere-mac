@@ -32,7 +32,7 @@ extension LibraryModel {
     func similar(to item: Item) async -> [Item] {
         let items = snapshot.items, index = index
         return await Task.detached(priority: .userInitiated) {
-            SimilarSaves.rank(item, among: items, likeness: (try? index?.likeness(to: item.id)) ?? [:])
+            SimilarSaves.rank(item, among: items, likeness: (try? index?.embeddings())?.likeness(to: item.id) ?? [:])
         }.value
     }
 

@@ -12,6 +12,7 @@ struct LibraryView: View {
     @State private var editing = SpaceEditing()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
+    @AppStorage(SpaceSuggestions.settingKey) private var suggestsSpaces = true
 
     var body: some View {
         let isCovered = model.openItem != nil || model.settings.isOpen || model.welcome.isOpen
@@ -36,6 +37,7 @@ struct LibraryView: View {
         .onChange(of: isCovered) { peek.close() }
         // Settings opens over the library, so a search can be waiting under it.
         .onChange(of: searchesByMeaning) { model.updateTextMatches() }
+        .task(id: suggestsSpaces ? model.revision : nil, priority: .utility) { await model.updateSuggestions() }
         .onChange(of: editing.isBusy) { peek.isBusy = editing.isBusy }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in peek.menuOpened() }
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
@@ -484,7 +486,9 @@ private struct GridCard: View {
                 isOnText: model.picture(for: item) == nil
             ))
             .modifier(CardNoteMark(note: model.cardNotes.note(on: item.id)))
+            .shakes(with: model.cardNotes.refusals[item.id] ?? 0)
             .modifier(ItemClicks(model: model, id: item.id))
+            .modifier(SuggestionMark(model: model, id: item.id))
             .modifier(ItemMenu(model: model, item: item, notes: model.cardNotes))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(item.id) }

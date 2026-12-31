@@ -154,10 +154,11 @@ final class MeaningTests {
         try index.sync()
         let calls = OSAllocatedUnfairLock(initialState: 0)
         let look = PictureLook(labels: ["beach", "sea"], embedding: try #require(Embedding([1, 0])))
+        var saves = 0
         for _ in 0..<2 {
-            try await run(await LookBackfill.make(store: store, index: index, defaults: defaults) { _ in calls.withLock { $0 += 1 }; return look })
+            try await run(await LookBackfill.make(store: store, index: index, defaults: defaults, look: { _ in calls.withLock { $0 += 1 }; return look }, didSave: { saves += 1 }))
         }
-        #expect(calls.withLock { $0 } == 2)
+        #expect(calls.withLock { $0 } == 2 && saves == 1)
         #expect(try store.item(id: shot.id).ai.imageLabels == ["beach", "sea"])
         #expect(try store.item(id: labelled.id).ai.imageLabels == ["poster"], "What is there already stays")
         #expect(try store.item(id: link.id).ai.imageLabels.isEmpty)
@@ -179,11 +180,10 @@ final class MeaningTests {
         #expect(try index.idsWithLook() == [shot.id])
     }
 
-    @Test func picturesAreLookedAtWhileEitherSwitchIsOn() async throws {
+    @Test func picturesAreLookedAtWhileAnySwitchThatNeedsItIsOn() async throws {
         let shot = try await picture(.image)
         try index.sync()
-        defaults.set(false, forKey: WordMeaning.settingKey)
-        defaults.set(false, forKey: SimilarSaves.settingKey)
+        for key in [WordMeaning.settingKey, SimilarSaves.settingKey, SpaceSuggestions.settingKey] { defaults.set(false, forKey: key) }
         try await run(await LookBackfill.make(store: store, index: index, defaults: defaults))
         #expect(try index.idsWithLook().isEmpty)
         defaults.set(true, forKey: SimilarSaves.settingKey)

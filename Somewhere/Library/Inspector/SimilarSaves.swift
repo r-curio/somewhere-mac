@@ -74,42 +74,55 @@ enum SimilarSaves {
         return scored.prefix(limit).map(\.item)
     }
 
+    /// What it is worth to be this close in what two saves are about.
+    static func worth(ofSubject closeness: Double) -> Double { max(closeness - unrelated.subject, 0) * likeness }
+    /// What it is worth to look this alike.
+    static func worth(ofLook closeness: Double) -> Double { max(closeness - unrelated.look, 0) * likeness }
+
     /// One save, read once into what is compared.
     private struct Features {
         let type: ItemType
-        let tags: Set<String>
-        let site: String?
+        let tagsAndSite: TagsAndSite
         let colours: [LabColour]
         let spaces: Set<UUID>
 
         init(_ item: Item) {
             type = item.type
-            tags = Set(item.tags.map(Self.key))
-            site = item.source.site
+            tagsAndSite = TagsAndSite(item)
             colours = item.palette.prefix(SimilarSaves.coloursCompared).compactMap(LabColour.init(hex:))
             spaces = Set(item.spaceIDs)
         }
 
         func score(against other: Features, likeness: Likeness) -> Double {
-            var score = Double(tags.intersection(other.tags).count) * SimilarSaves.sharedTag
-            if let site, site == other.site { score += SimilarSaves.sameSite }
+            var score = tagsAndSite.worth(of: other.tagsAndSite)
             if let look = likeness.look {
                 // Two pictures are compared by how they look, which says more than their colours. What they
                 // are about is often no more than "outdoor" and "sky", which most photos share.
-                score += max(look - SimilarSaves.unrelated.look, 0) * SimilarSaves.likeness
+                score += SimilarSaves.worth(ofLook: look)
             } else {
                 let close = colours.filter { colour in other.colours.contains { $0.distance(to: colour) < SimilarSaves.colourDistance } }
                 score += Double(min(close.count, 2)) * SimilarSaves.closeColour
-                score += max(likeness.subject - SimilarSaves.unrelated.subject, 0) * SimilarSaves.likeness
+                score += SimilarSaves.worth(ofSubject: likeness.subject)
             }
             score += Double(min(spaces.intersection(other.spaces).count, 1)) * SimilarSaves.sharedSpace
             if type == other.type { score += SimilarSaves.sameType }
             return score
         }
+    }
+}
 
-        /// Tags match whatever their case or accents, as tags do everywhere else.
-        private static func key(_ text: String) -> String {
-            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        }
+/// What a save says of itself, read once to compare with others.
+struct TagsAndSite: Sendable {
+    let tags: Set<String>
+    let site: String?
+
+    init(_ item: Item) {
+        tags = Set(item.tags.map(Tags.key))
+        site = item.source.site
+    }
+
+    /// What having these in common is worth.
+    func worth(of other: TagsAndSite) -> Double {
+        Double(tags.intersection(other.tags).count) * SimilarSaves.sharedTag + (site != nil && site == other.site ? SimilarSaves.sameSite : 0)
     }
 }

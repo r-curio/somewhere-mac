@@ -26,6 +26,8 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
         var make: @Sendable (Item, [Item]) async -> Value?
         /// The save may have changed since, so this must leave alone what the user has written.
         var save: @Sendable (Value, UUID) throws -> Void
+        /// Called each time some have been saved.
+        var didSave: @MainActor () -> Void = {}
     }
 
     private let defaults: UserDefaults
@@ -121,6 +123,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
                 logger.error("Could not save the \(self.work.name, privacy: .public) of \(id): \(error)")
             }
         }
+        await work.didSave()
         logger.info("Found the \(self.work.name, privacy: .public) of \(values.count) saves")
     }
 }

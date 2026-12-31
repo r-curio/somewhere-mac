@@ -29,7 +29,15 @@ struct ItemPanel: View {
                     if item.isTrashed {
                         whereItWas
                     } else {
-                        PanelRow(icon: .folderLine) { spacePicker }
+                        PanelRow(icon: .folderLine) {
+                            FlowLayout(spacing: SomewhereChipSize.spacing) {
+                                spacePicker
+                                if item.isUnsorted, let space = model.suggestedSpace(for: item.id) {
+                                    SuggestionButton(model: model, id: item.id, space: space, hasKey: model.section == .inbox)
+                                }
+                            }
+                            .shakes(with: model.cardNotes.refusals[item.id] ?? 0)
+                        }
                         PanelRow(icon: .hashtagLine) {
                             TagEditor(
                                 tags: item.tags,
