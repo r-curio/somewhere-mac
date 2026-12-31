@@ -56,7 +56,8 @@ final class LibraryIndex: Sendable {
     /// Those of `ids` about the same thing as `text`, closest first, whether or not they have its words.
     func searchByMeaning(_ text: String, among ids: Set<UUID>) throws -> [UUID] {
         guard let meaning = WordMeaning.of(text) else { return [] }
-        let ranked = try read { try Self.closeness(to: meaning, in: $0, sql: Self.allMeanings) }
+        let ranked = try read { try Self.meanings(in: $0) }
+            .mapValues(meaning.closeness)
             .filter { $0.value >= Self.sameSubject && ids.contains($0.key) }
             .sorted { ($1.value, $0.key.uuidString) < ($0.value, $1.key.uuidString) }
         // In a large library many are a little related, so what is well behind the best is left out.
@@ -66,33 +67,24 @@ final class LibraryIndex: Sendable {
     /// Below this, a few words and a save only seem related by chance.
     private static let sameSubject = 0.25
     private static let meaningLimit = 60
-    private static let allMeanings = "SELECT item.id, meaning.embedding FROM meaning JOIN item ON item.rowid = meaning.item"
 
-    /// How close every other item is to `id`, by what they are about and how their pictures look.
-    func likeness(to id: UUID) throws -> [UUID: Likeness] {
+    /// What every item is about and how its picture looks.
+    func embeddings() throws -> SaveEmbeddings {
         try read { db in
-            var likeness: [UUID: Likeness] = [:]
-            if let meaning = Embedding(data: try Data.fetchOne(
-                db, sql: "SELECT embedding FROM meaning JOIN item ON item.rowid = meaning.item WHERE item.id = ?", arguments: [id.uuidString]
-            )) {
-                likeness = try Self.closeness(to: meaning, in: db, sql: Self.allMeanings).mapValues { Likeness(subject: $0) }
-            }
-            if let look = Embedding(data: try Data.fetchOne(db, sql: "SELECT embedding FROM look WHERE id = ?", arguments: [id.uuidString])) {
-                for (id, closeness) in try Self.closeness(to: look, in: db, sql: "SELECT id, embedding FROM look") {
-                    likeness[id, default: Likeness()].look = closeness
-                }
-            }
-            return likeness
+            SaveEmbeddings(subjects: try Self.meanings(in: db), looks: try Self.embeddings(in: db, sql: "SELECT id, embedding FROM look"))
         }
     }
 
+    private static func meanings(in db: Database) throws -> [UUID: Embedding] {
+        try embeddings(in: db, sql: "SELECT item.id, meaning.embedding FROM meaning JOIN item ON item.rowid = meaning.item")
+    }
+
     /// `sql` gives an id and an embedding in each row.
-    private static func closeness(to embedding: Embedding, in db: Database, sql: String) throws -> [UUID: Double] {
-        var found: [UUID: Double] = [:]
+    private static func embeddings(in db: Database, sql: String) throws -> [UUID: Embedding] {
+        var found: [UUID: Embedding] = [:]
         let rows = try Row.fetchCursor(db, sql: sql)
         while let row = try rows.next() {
-            guard let id = UUID(uuidString: row[0]), let other = Embedding(data: row[1]) else { continue }
-            found[id] = embedding.closeness(to: other)
+            if let id = UUID(uuidString: row[0]) { found[id] = Embedding(data: row[1]) }
         }
         return found
     }

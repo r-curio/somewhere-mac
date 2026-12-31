@@ -11,15 +11,18 @@ struct SomewhereTagChip: View {
     let name: String
     var mark: Mark = .hash
     var size: SomewhereControlSize = .small
+    /// The key that does what clicking it does.
+    var keyHint: String?
     var alwaysShowsRemove = false
     var onRemove: (() -> Void)?
 
     @State private var isHovered = false
 
-    init(_ name: String, mark: Mark = .hash, size: SomewhereControlSize = .small, alwaysShowsRemove: Bool = false, onRemove: (() -> Void)? = nil) {
+    init(_ name: String, mark: Mark = .hash, size: SomewhereControlSize = .small, keyHint: String? = nil, alwaysShowsRemove: Bool = false, onRemove: (() -> Void)? = nil) {
         self.name = name
         self.mark = mark
         self.size = size
+        self.keyHint = keyHint
         self.alwaysShowsRemove = alwaysShowsRemove
         self.onRemove = onRemove
     }
@@ -43,6 +46,12 @@ struct SomewhereTagChip: View {
                 .somewhereText(SomewhereTextStyle.key.weight(.medium))
                 .foregroundStyle(SomewhereColor.text)
                 .lineLimit(1)
+            if let keyHint {
+                Text(keyHint)
+                    .somewhereText(.key)
+                    .foregroundStyle(SomewhereColor.textMuted)
+                    .modifier(KeyCap(fill: SomewhereColor.surface))
+            }
             if hasRemoveInRow, let onRemove {
                 Button(action: onRemove) {
                     SomewhereIcon(.closeLine, size: SomewhereIconSize.small)
@@ -56,7 +65,7 @@ struct SomewhereTagChip: View {
             }
         }
         .padding(.leading, SomewhereChipSize.padding)
-        .padding(.trailing, hasRemoveInRow ? .zero : SomewhereChipSize.padding)
+        .padding(.trailing, hasRemoveInRow ? .zero : keyHint == nil ? SomewhereChipSize.padding : SomewhereSpacing.s1)
         .frame(height: size.height)
         .background(SomewhereColor.bg)
         .overlay(alignment: .trailing) {

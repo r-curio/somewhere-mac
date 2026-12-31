@@ -45,10 +45,8 @@ struct ItemSource: Codable, Hashable, Sendable {
 /// What on-device (or bring-your-own-key) AI learned about an item.
 ///
 /// AI writes titles and tags straight into `Item.title` and `Item.tags`, where the
-/// user can edit them. This holds the rest: things shown as suggestions or used by search.
+/// user can edit them. This holds the rest, which search uses.
 struct ItemAI: Codable, Hashable, Sendable {
-    /// The Space AI suggests in the Inbox. Confirmed by adding it to `Item.spaceIDs`.
-    var suggestedSpaceID: UUID?
     /// What the picture shows, used by search. See `LookBackfill`.
     var imageLabels: [String]
     /// Text found inside the picture (OCR), used by search. Empty when it was read and has none,
@@ -57,8 +55,7 @@ struct ItemAI: Codable, Hashable, Sendable {
     /// When AI last processed the item. `nil` means it is still waiting to be processed.
     var processedAt: Date?
 
-    init(suggestedSpaceID: UUID? = nil, imageLabels: [String] = [], ocrText: String? = nil, processedAt: Date? = nil) {
-        self.suggestedSpaceID = suggestedSpaceID
+    init(imageLabels: [String] = [], ocrText: String? = nil, processedAt: Date? = nil) {
         self.imageLabels = imageLabels
         self.ocrText = ocrText
         self.processedAt = processedAt

@@ -29,3 +29,20 @@ struct Embedding: Equatable, Sendable {
         return Double(vDSP.dot(values, other.values))
     }
 }
+
+/// What the index knows of every save, by the save's id.
+struct SaveEmbeddings: Sendable {
+    /// What each is about.
+    var subjects: [UUID: Embedding] = [:]
+    /// How each picture looks.
+    var looks: [UUID: Embedding] = [:]
+
+    /// How close every save is to one of them.
+    func likeness(to id: UUID) -> [UUID: Likeness] {
+        var likeness = subjects[id].map { subject in subjects.mapValues { Likeness(subject: subject.closeness(to: $0)) } } ?? [:]
+        if let look = looks[id] {
+            for (id, other) in looks { likeness[id, default: Likeness()].look = look.closeness(to: other) }
+        }
+        return likeness
+    }
+}

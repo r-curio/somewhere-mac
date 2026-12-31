@@ -37,7 +37,7 @@ extension LibraryModel {
 
     /// Sorts the open Inbox item and opens the next one.
     func sortOpenItem(_ id: UUID, _ action: SortAction) {
-        if action == .accept, suggestedSpace(for: id) == nil { return }
+        if action == .accept, suggestedSpace(for: id) == nil { return cardNotes.refuse(on: [id]) }
         let next = neighbour(offset: 1) ?? neighbour(offset: -1)
         sort([id], action)
         if let next { openItemID = next } else { closeItem() }

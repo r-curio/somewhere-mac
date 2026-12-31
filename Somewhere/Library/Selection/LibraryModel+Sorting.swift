@@ -29,23 +29,53 @@ extension LibraryModel {
         section == .inbox && !selection.isEmpty && index < 9 ? String(index + 1) : nil
     }
 
-    /// The Space suggested for an item, if it still exists.
+    /// The Space suggested for an unsorted item, if it still exists.
     func suggestedSpace(for id: UUID) -> Space? {
-        let suggestion = snapshot.items.first { $0.id == id }?.ai.suggestedSpaceID
-        return suggestion.flatMap { id in spaces.first { $0.id == id } }
+        suggestions[id].flatMap { id in spaces.first { $0.id == id } }
+    }
+
+    /// Works out the suggestions again, after the library or the switch in Settings has changed. The ones
+    /// before stay until the new ones are in, so sorting with the keys never waits. Asked for while it is
+    /// at work, it goes over them once more, however often that was.
+    func updateSuggestions() async {
+        needsSuggestions = true
+        guard !isSuggesting else { return }
+        isSuggesting = true
+        defer { isSuggesting = false }
+        while needsSuggestions {
+            needsSuggestions = false
+            let isOn = defaults?.isOnByDefault(SpaceSuggestions.settingKey) ?? true
+            suggestions = isOn ? await Self.suggestions(among: items, in: spaces, index: index) : [:]
+        }
+    }
+
+    /// Away from the main thread.
+    nonisolated private static func suggestions(among items: [Item], in spaces: [Space], index: LibraryIndex?) async -> [UUID: UUID] {
+        guard !spaces.isEmpty, items.contains(where: \.isUnsorted) else { return [:] }
+        return SpaceSuggestions.find(among: items, in: spaces, embeddings: (try? index?.embeddings()) ?? SaveEmbeddings())
+    }
+
+    /// Files one save in its suggested Space, from a click. Others stay selected.
+    func acceptSuggestion(for id: UUID) {
+        if openItem?.id == id, section == .inbox {
+            sortOpenItem(id, .accept)
+        } else if selection == [id], section == .inbox {
+            sort([id], .accept)
+        } else if let space = suggestedSpace(for: id) {
+            add([id], toSpace: space.id)
+        }
     }
 
     func sort(_ ids: Set<UUID>, _ action: SortAction) {
-        var ids = ids
-        if action == .accept { ids = ids.filter { suggestedSpace(for: $0) != nil } }
         guard !ids.isEmpty else { return }
         let next = itemAfter(ids)
         switch action {
         case .accept:
             // One edit for each Space, as a suggestion belongs to its item.
-            for (space, items) in Dictionary(grouping: ids, by: { suggestedSpace(for: $0)?.id }) {
-                if let space { add(Set(items), toSpace: space) }
-            }
+            let bySpace = Dictionary(grouping: ids) { suggestedSpace(for: $0)?.id }
+            for case (let space?, let items) in bySpace { add(Set(items), toSpace: space) }
+            // Those with no suggestion shake, and stay selected for another key.
+            if let left = bySpace[nil] { return cardNotes.refuse(on: Set(left)) }
         case .space(let space): add(ids, toSpace: space)
         case .keep: edit(ids) { $0.inInbox = false }
         case .trash: trash(ids)
