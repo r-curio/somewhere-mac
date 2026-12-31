@@ -89,7 +89,7 @@ final class TextBackfillTests {
 
     deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
-    private func run(_ texts: TextBackfill) async throws {
+    private func run(_ texts: LibraryBackfill<String>) async throws {
         texts.update(with: try store.allItems())
         while let task = texts.task { await task.value }
     }
@@ -100,7 +100,7 @@ final class TextBackfillTests {
         let post = try await store.create(Item(type: .post, text: "Words"), original: picture, extras: [picture])
         let link = try await store.create(Item(type: .link), original: picture)
         let note = try await store.create(Item(type: .note, text: "Words"))
-        let texts = TextBackfill(store: store, defaults: defaults) { _ in calls.withLock { $0 += 1 }; return "Invoice" }
+        let texts = TextBackfill.make(store: store, defaults: defaults) { _ in calls.withLock { $0 += 1 }; return "Invoice" }
         try await run(texts)
         try await run(texts)
 
@@ -119,7 +119,7 @@ final class TextBackfillTests {
         let calls = OSAllocatedUnfairLock(initialState: 0)
         let shot = try await store.create(Item(type: .image), original: picture)
         for _ in 0..<2 {
-            try await run(TextBackfill(store: store, defaults: defaults) { _ in calls.withLock { $0 += 1 }; return "" })
+            try await run(TextBackfill.make(store: store, defaults: defaults) { _ in calls.withLock { $0 += 1 }; return "" })
         }
         #expect(try store.item(id: shot.id).ai.ocrText == "")
         #expect(calls.withLock { $0 } == 1)
@@ -127,16 +127,16 @@ final class TextBackfillTests {
 
     @Test func aPictureThatFailsIsLeftForNextTime() async throws {
         let shot = try await store.create(Item(type: .image), original: picture)
-        try await run(TextBackfill(store: store, defaults: defaults) { _ in throw TextRecognizer.Failure.unreadable })
+        try await run(TextBackfill.make(store: store, defaults: defaults) { _ in throw TextRecognizer.Failure.unreadable })
         #expect(try store.item(id: shot.id).ai.ocrText == nil)
-        try await run(TextBackfill(store: store, defaults: defaults) { _ in "Now" })
+        try await run(TextBackfill.make(store: store, defaults: defaults) { _ in "Now" })
         #expect(try store.item(id: shot.id).ai.ocrText == "Now")
     }
 
     @Test func offReadsNothingAndTurningItOnCarriesOn() async throws {
         let shot = try await store.create(Item(type: .image), original: picture)
         defaults.set(false, forKey: TextBackfill.settingKey)
-        let texts = TextBackfill(store: store, defaults: defaults) { _ in "Words" }
+        let texts = TextBackfill.make(store: store, defaults: defaults) { _ in "Words" }
         try await run(texts)
         #expect(try store.item(id: shot.id).ai.ocrText == nil)
 
@@ -144,5 +144,21 @@ final class TextBackfillTests {
         for _ in 0..<200 where try store.item(id: shot.id).ai.ocrText == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(try store.item(id: shot.id).ai.ocrText == "Words")
         texts.stop()
+    }
+
+    /// As when a model finishes downloading.
+    @Test func looksAgainForWhatWasNotReady() async throws {
+        let shot = try await store.create(Item(type: .image), original: picture)
+        let isReady = OSAllocatedUnfairLock(initialState: false)
+        let found = LibraryBackfill<String>(.init(
+            name: "test", settingKeys: ["Test"], canRun: { isReady.withLock { $0 } }, isNeeded: { $0.title.isEmpty }, make: { _, _ in "Now" },
+            save: { [store] title, id in try store.edit(itemID: id) { $0.title = title } }
+        ), defaults: defaults, checkInterval: .milliseconds(20))
+        found.update(with: try store.allItems())
+        #expect(found.task == nil)
+        isReady.withLock { $0 = true }
+        for _ in 0..<500 where try store.item(id: shot.id).title.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(try store.item(id: shot.id).title == "Now")
+        found.stop()
     }
 }

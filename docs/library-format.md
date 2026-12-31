@@ -159,7 +159,7 @@ Every file has a top-level `schemaVersion`.
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |
 | `ai.suggestedSpaceID` | UUID string, optional | Space suggested in Unsorted. |
-| `ai.imageLabels` | array of strings | Labels found in the picture, for search. |
+| `ai.imageLabels` | array of strings | What the picture shows, such as `beach`, for search. Up to eight, the surest first. |
 | `ai.ocrText` | string, optional | Text found in the pictures of an `image`, `screenshot`, `gif` or `post`, for search. Empty when they were read and have none. Missing means they haven't been read yet. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
 
@@ -171,7 +171,7 @@ Version 2 files have no `note`. The version was raised so that an older version 
 note when rewriting a file, leaves files at version 3 alone.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
-they belong to the search index (#4), which can be rebuilt from the library.
+they belong to the search index, which can be rebuilt from the library.
 
 #### Palettes
 
@@ -234,8 +234,8 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 
 `Somewhere/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
-full-text search over each item's title, tags, text, note, source, OCR text and image labels, and
-the pixel size of each original.
+full-text search over each item's title, tags, text, note, source, OCR text and image labels, the
+pixel size of each original, and two embeddings: what the item is about and how its picture looks.
 
 - **The item folders are the only source of truth.** The index is never synced and can be
   deleted at any time; it is rebuilt the next time the library is read.
@@ -244,6 +244,12 @@ the pixel size of each original.
   are new or changed. An item is indexed exactly when the grid can show it: not before its
   `item.json` exists, and not while that file can't be read. Items in the Trash are indexed with
   a mark, so searching the library never finds them and searching the Trash finds only them.
+- **Embeddings are made on each Mac.** What an item is about comes from its words, through the English
+  word embedding in macOS, and is updated with the rest of the index. How a picture looks comes
+  from Vision and takes longer, so it is filled in while the library window is open and kept for as long
+  as the item is there. Both are 32-bit numbers, about 4 KB an item: 57 MB for 10,000 items, where a
+  search by meaning takes 20 ms. Embeddings from different models can't be compared, so
+  a new revision of either means a new index.
 - **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
   goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
 - **More than one process can use it.** It uses write-ahead logging, and an index refresh reads the

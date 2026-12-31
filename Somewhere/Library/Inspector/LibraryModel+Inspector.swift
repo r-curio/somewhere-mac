@@ -28,12 +28,12 @@ extension LibraryModel {
         clearSelection()
     }
 
-    /// The saves most like `item`, worked out once per save until the library changes.
-    func similar(to item: Item) -> [Item] {
-        if let similar = known.similar, similar.id == item.id { return similar.items }
-        let items = SimilarSaves.rank(item, among: snapshot.items)
-        known.similar = (item.id, items)
-        return items
+    /// The saves most like `item`. Worked out away from the main thread, as it reads about every save.
+    func similar(to item: Item) async -> [Item] {
+        let items = snapshot.items, index = index
+        return await Task.detached(priority: .userInitiated) {
+            SimilarSaves.rank(item, among: items, likeness: (try? index?.likeness(to: item.id)) ?? [:])
+        }.value
     }
 
     func similarKind(of item: Item) -> SimilarKind {

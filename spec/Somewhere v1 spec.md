@@ -87,8 +87,8 @@ Chrome only for now. It sends saves straight to Somewhere on the same Mac, with 
 
 - **Titles and tags:** Apple Foundation Models for text, and Vision image labels for pictures.
 - **Suggested Space:** shown in Unsorted, confirmed with one key.
-- **Search by meaning:** on-device text and image embeddings (Core ML), stored in the local index.
-- **"Similar" images:** shown in the item detail view, using the same embeddings.
+- **Search by meaning:** on-device text and image embeddings, made with the models in macOS and stored in the local index. English for now.
+- **Similar saves:** shown beside the selected save, using the same embeddings.
 - **Bring your own key:** optional. Choose any provider (OpenAI, Anthropic, Gemini, Mistral, OpenRouter) or local Ollama in the **AI** tab, for better titles and tags. Interface copy says "AI", never a provider name.
 - **MCP server:** off by default. Read-only `find` and `read`, with a generic setup snippet.
 - **Requirement:** Apple Foundation Models need macOS 26+ on Apple Silicon. On other Macs, AI features hide unless the user adds their own key.

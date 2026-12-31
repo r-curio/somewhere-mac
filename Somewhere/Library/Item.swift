@@ -49,7 +49,7 @@ struct ItemSource: Codable, Hashable, Sendable {
 struct ItemAI: Codable, Hashable, Sendable {
     /// The Space AI suggests in the Inbox. Confirmed by adding it to `Item.spaceIDs`.
     var suggestedSpaceID: UUID?
-    /// Labels found in the picture, used by search.
+    /// What the picture shows, used by search. See `LookBackfill`.
     var imageLabels: [String]
     /// Text found inside the picture (OCR), used by search. Empty when it was read and has none,
     /// `nil` when it hasn't been read. See `TextBackfill`.

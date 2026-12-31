@@ -117,7 +117,14 @@ final class LibraryModel {
     /// `isFirst` asks for what can be shown at once, leaving out anything slow.
     typealias Loader = @Sendable (_ known: [UUID: CardPicture], _ isFirst: Bool) async throws -> LibrarySnapshot
 
-    private(set) var snapshot = LibrarySnapshot.empty { didSet { known = Known() } }
+    private(set) var snapshot = LibrarySnapshot.empty {
+        didSet {
+            known = Known()
+            revision += 1
+        }
+    }
+    /// Goes up whenever the saves change, and when the index has caught up with them.
+    private(set) var revision = 0
     /// Answers that take reading every item, kept until the items change. Several views ask
     /// for them on every key typed.
     struct Known {
@@ -128,7 +135,6 @@ final class LibraryModel {
         var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, order: LibraryViewOptions.Order, items: [Item])?
         var sorted: (section: LibrarySection, order: LibraryViewOptions.Order, items: [Item])?
         var placed: (layout: MasonryLayout, items: [Item], placement: MasonryLayout.Placement)?
-        var similar: (id: UUID, items: [Item])?
     }
     @ObservationIgnored var known = Known()
     private(set) var hasLoaded = false
@@ -154,7 +160,7 @@ final class LibraryModel {
             }
         }
     }
-    @ObservationIgnored private let defaults: UserDefaults?
+    @ObservationIgnored let defaults: UserDefaults?
 
     /// The words, colour and filters in the search field.
     var previewColour: String?
@@ -300,6 +306,7 @@ final class LibraryModel {
                 }
                 // Also with nothing else new, when the index has just caught up.
                 if query.hasText, next != previous || isIndexBehind { updateTextMatches() }
+                if isIndexBehind { revision += 1 }
                 isIndexBehind = isFirst
                 if isFirst { needsAnotherLoad = true }
                 // Only after a successful read, so an unreadable library never looks empty.
@@ -447,8 +454,8 @@ final class LibraryModel {
         if (section == .trash) != (old == .trash) {
             known = Known()
             textMatches = nil
-            updateTextMatches()
             keepFiltersValid()
         }
+        if query.hasText { updateTextMatches() }
     }
 }

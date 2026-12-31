@@ -5,9 +5,9 @@ import SQLite3
 
 /// The open SQLite file behind `LibraryIndex`.
 struct IndexDatabase: Sendable {
-    /// Bump whenever the tables, or what is put in them, change. Older files are thrown away
-    /// and rebuilt, so there are no migrations.
-    static let schemaVersion = 3
+    /// Bump the first number whenever the tables, or what is put in them, change. Older files are
+    /// thrown away and rebuilt, so there are no migrations.
+    static let schemaVersion = 4 * 1_000 + WordMeaning.revision
 
     let pool: DatabasePool
     private let url: URL
@@ -88,6 +88,10 @@ struct IndexDatabase: Sendable {
                 height INTEGER,
                 pictureStamp TEXT
             );
+            -- What each item is about. Empty when that can't be told from its words.
+            CREATE TABLE meaning (item INTEGER PRIMARY KEY, embedding BLOB NOT NULL);
+            -- How each picture looks. By id, as looking is slow and a picture outlives edits to its item.
+            CREATE TABLE look (id TEXT PRIMARY KEY, embedding BLOB NOT NULL);
             CREATE VIRTUAL TABLE itemText USING fts5(
                 title, tags, text, source, ocr, labels,
                 tokenize = 'unicode61 remove_diacritics 2'

@@ -80,6 +80,10 @@ To see them again without touching your library, run a debug build with `-Somewh
 
 While the library window is open, Somewhere reads the words in saved pictures, screenshots, GIFs (first frame) and posts' photos, newest first, and adds them to search. It uses Apple's Vision on the Mac, so it works on every Mac Somewhere runs on and nothing leaves it. It can be turned off in Settings, under AI. The code is in `Somewhere/Library/Text/`.
 
+### Search by meaning and similar saves
+
+Search finds saves with the words you type first, then saves about the same thing: "furniture" finds a note about an oak chair. It compares words with the English word embedding in macOS, so words in other languages are only found as they are written. While the library window is open, Somewhere also looks at saved pictures with Apple's Vision, newest first. Search then finds pictures by what they show, and Similar, beside a selected save, finds pictures that look like it. All of it runs on the Mac, on every Mac Somewhere runs on. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
+
 ### MCP server
 
 Somewhere can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also has a prompt that asks an AI app to set up the connection and the configuration to paste by hand. The AI app starts it as `Somewhere.app/Contents/MacOS/Somewhere mcp` and talks to it over stdin and stdout. The code is in `Somewhere/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.

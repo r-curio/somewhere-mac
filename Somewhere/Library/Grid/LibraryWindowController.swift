@@ -11,8 +11,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var model: LibraryModel?
     private var watcher: LibraryWatcher?
-    private var palettes: PaletteBackfill?
-    private var texts: TextBackfill?
+    private var background: [any BackgroundWork] = []
     private var keys: LibraryKeyMonitor?
     private var buttons: WindowButtonPlacement?
     /// Kept here too, as the library can ask for it before the buttons are placed.
@@ -99,17 +98,17 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() async throws {
         let store = LibraryStore(rootURL: try await rootURL())
-        let model = LibraryModel(store: store, index: await Self.makeIndex(for: store), defaults: .standard)
+        let index = await Self.makeIndex(for: store)
+        let model = LibraryModel(store: store, index: index, defaults: .standard)
         model.section = .all
         model.history = PlaceHistory(startingAt: .all)
-        let palettes = PaletteBackfill(store: store)
-        let texts = TextBackfill(store: store)
-        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes, weak texts] in
+        var background: [any BackgroundWork] = [PaletteBackfill(store: store), TextBackfill.make(store: store)]
+        if let index { background.append(await LookBackfill.make(store: store, index: index)) }
+        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak self, weak model] in
             Task { @MainActor in
                 guard let model else { return }
                 await model.reload()
-                palettes?.update(with: model.items)
-                texts?.update(with: model.items)
+                self?.background.forEach { $0.update(with: model.items) }
             }
         }
         try watcher.start()
@@ -141,12 +140,10 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         Self.dress(window, in: .daylight)
         buttons = WindowButtonPlacement(window: window, leading: buttonsLeading)
         self.watcher = watcher
-        self.palettes = palettes
-        self.texts = texts
+        self.background = background
         keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }
         await model.reload()
-        palettes.update(with: model.items)
-        texts.update(with: model.items)
+        background.forEach { $0.update(with: model.items) }
     }
 
     /// Colours a window for a theme. Its appearance follows, so macOS draws its buttons, menus
@@ -181,10 +178,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         // Nothing to keep current while the window is closed; the next open reads afresh.
         watcher?.stop()
         watcher = nil
-        palettes?.stop()
-        palettes = nil
-        texts?.stop()
-        texts = nil
+        background.forEach { $0.stop() }
+        background = []
         buttons = nil
         keys?.stop()
         keys = nil
