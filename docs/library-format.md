@@ -159,6 +159,7 @@ Every file has a top-level `schemaVersion`.
 | `modifiedAt` | date | When the sidecar was last saved. |
 | `ai.imageLabels` | array of strings | What the picture shows, such as `beach`, for search. Up to eight, the surest first. |
 | `ai.ocrText` | string, optional | Text found in the pictures of an `image`, `screenshot`, `gif` or `post`, for search. Empty when they were read and have none. Missing means they haven't been read yet. |
+| `ai.sortedInto` | UUID string, optional | The Space AI filed it in by itself. While that is its only Space, it counts as filed by AI. Kept when it goes back to Unsorted, so AI doesn't try that Space again. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
 
 Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor

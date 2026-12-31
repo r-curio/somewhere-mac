@@ -29,7 +29,8 @@ struct ItemPanel: View {
                     if item.isTrashed {
                         whereItWas
                     } else {
-                        PanelRow(icon: .folderLine) {
+                        let isByAI = item.isSortedByAI && !model.spaces(of: item).isEmpty
+                        PanelRow(icon: isByAI ? .sparklesLine : .folderLine, meaning: isByAI ? "Sorted by AI" : nil) {
                             FlowLayout(spacing: SomewhereChipSize.spacing) {
                                 spacePicker
                                 if item.isUnsorted, let space = model.suggestedSpace(for: item.id) {
@@ -236,6 +237,8 @@ struct ItemPanel: View {
 /// An icon in a fixed lane, then the value.
 private struct PanelRow<Content: View>: View {
     let icon: SomewhereIconName
+    /// For an icon that says more than what kind of row it is.
+    var meaning: LocalizedStringKey?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -243,7 +246,9 @@ private struct PanelRow<Content: View>: View {
             SomewhereIcon(icon)
                 .foregroundStyle(SomewhereColor.textMuted)
                 .frame(height: SomewhereControlSize.small.height)
-                .accessibilityHidden(true)
+                .help(meaning ?? "")
+                .accessibilityLabel(meaning ?? "")
+                .accessibilityHidden(meaning == nil)
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

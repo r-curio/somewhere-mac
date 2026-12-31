@@ -31,7 +31,7 @@ extension LibraryModel {
 
     /// The Space suggested for an unsorted item, if it still exists.
     func suggestedSpace(for id: UUID) -> Space? {
-        suggestions[id].flatMap { id in spaces.first { $0.id == id } }
+        suggestions[id].flatMap { suggestion in spaces.first { $0.id == suggestion.space } }
     }
 
     /// Works out the suggestions again, after the library or the switch in Settings has changed. The ones
@@ -46,13 +46,42 @@ extension LibraryModel {
             needsSuggestions = false
             let isOn = defaults?.isOnByDefault(SpaceSuggestions.settingKey) ?? true
             suggestions = isOn ? await Self.suggestions(among: items, in: spaces, index: index) : [:]
+            sortNewSaves()
         }
     }
 
     /// Away from the main thread.
-    nonisolated private static func suggestions(among items: [Item], in spaces: [Space], index: LibraryIndex?) async -> [UUID: UUID] {
+    nonisolated private static func suggestions(
+        among items: [Item], in spaces: [Space], index: LibraryIndex?
+    ) async -> [UUID: SpaceSuggestion] {
         guard !spaces.isEmpty, items.contains(where: \.isUnsorted) else { return [:] }
         return SpaceSuggestions.find(among: items, in: spaces, embeddings: (try? index?.embeddings()) ?? SaveEmbeddings())
+    }
+
+    /// Files the new saves AI is sure about, when that is turned on.
+    private func sortNewSaves() {
+        guard let start = defaults.flatMap(AutomaticSorting.start) else { return }
+        // Not what the user is looking at: they are about to decide themselves.
+        let busy = selection.union([openItemID, inspectedID].compactMap { $0 })
+        var found: [UUID: Space] = [:]
+        for item in items where item.isUnsorted && item.createdAt >= start && !busy.contains(item.id) {
+            guard let suggestion = suggestions[item.id], suggestion.confidence >= AutomaticSorting.threshold else { continue }
+            found[item.id] = suggestedSpace(for: item.id)
+        }
+        guard let first = found.values.first else { return }
+        let ids = Set(found.keys)
+        edit(ids) { [found] in
+            // On disk it may have been sorted meanwhile.
+            guard $0.isUnsorted, let space = found[$0.id] else { return }
+            $0.spaceIDs = [space.id]
+            $0.inInbox = false
+            $0.ai.sortedInto = space.id
+        }
+        if found.values.allSatisfy({ $0.id == first.id }) {
+            cardNotes.show(isIn: true, space: first.name, on: ids)
+        } else {
+            cardNotes.show(String(localized: "Sorted by AI"), icon: .sparklesLine, on: ids)
+        }
     }
 
     /// Files one save in its suggested Space, from a click. Others stay selected.

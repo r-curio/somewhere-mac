@@ -74,10 +74,7 @@ extension LibraryModel {
 
     /// Puts items in a Space as well as any they're already in. That sorts them, so they leave the Inbox.
     func add(_ ids: Set<UUID>, toSpace space: UUID) {
-        edit(ids) {
-            if !$0.spaceIDs.contains(space) { $0.spaceIDs.append(space) }
-            $0.inInbox = false
-        }
+        edit(ids) { $0.file(in: space) }
     }
 
     /// From the menus. In the Inbox this sorts the items, so the next one is selected.
@@ -86,7 +83,16 @@ extension LibraryModel {
     }
 
     func remove(_ ids: Set<UUID>, fromSpace space: UUID) {
-        edit(ids) { $0.spaceIDs.removeAll { $0 == space } }
+        edit(ids) { $0.leave(space) }
+    }
+
+    func areSortedByAI(_ ids: Set<UUID>) -> Bool {
+        snapshot.items.allSatisfy { !ids.contains($0.id) || $0.isSortedByAI }
+    }
+
+    /// Undoes what AI filed by itself, in whichever Spaces that was.
+    func putBackInUnsorted(_ ids: Set<UUID>) {
+        edit(ids) { if let space = $0.ai.sortedInto { $0.leave(space) } }
     }
 
     /// Makes a Space at the end of the list, with `ids` in it.
@@ -95,10 +101,7 @@ extension LibraryModel {
         perform { _ in } write: { store in
             let space = try store.createSpace(named: name)
             try Self.forEach(ids) { id in
-                try store.edit(itemID: id) {
-                    $0.spaceIDs.append(space.id)
-                    $0.inInbox = false
-                }
+                try store.edit(itemID: id) { $0.file(in: space.id) }
             }
         }
     }

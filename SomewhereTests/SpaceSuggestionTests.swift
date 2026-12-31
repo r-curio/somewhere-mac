@@ -41,14 +41,14 @@ final class SpaceSuggestionTests {
         let loaf = try await note("Crusty bread rolls"), sofa = try await note("A small sofa and a footstool")
         let tax = try await note("Quarterly revenue and tax"), emoji = try await note("🌅")
         let model = await loaded()
-        #expect(model.suggestions == [loaf.id: baking.id, sofa.id: furniture.id], "Nothing for \(tax.id) and \(emoji.id)")
+        #expect(model.suggestions.mapValues(\.space) == [loaf.id: baking.id, sofa.id: furniture.id], "Nothing for \(tax.id) and \(emoji.id)")
     }
 
     @Test func aSpaceWithNothingInItIsSuggestedByItsName() async throws {
         let garden = try store.createSpace(named: "Gardening")
         let roses = try await note("Pruning roses and planting shrubs"), rent = try await note("Pay the rent on Friday")
         let model = await loaded()
-        #expect(model.suggestions == [roses.id: garden.id], "Nothing for \(rent.id)")
+        #expect(model.suggestions.mapValues(\.space) == [roses.id: garden.id], "Nothing for \(rent.id)")
     }
 
     @Test func aSaveTornBetweenTwoSpacesGetsNoSuggestion() async throws {
@@ -76,7 +76,7 @@ final class SpaceSuggestionTests {
         for item in filed.suffix(3) + [lookalike] { embeddings.looks[item.id] = Embedding([1, 0]) }
         embeddings.looks[other.id] = Embedding([0, 1])
         let found = SpaceSuggestions.find(among: filed + [tagged, lookalike, other], in: [one, two], embeddings: embeddings)
-        #expect(found == [tagged.id: one.id, lookalike.id: two.id])
+        #expect(found.mapValues(\.space) == [tagged.id: one.id, lookalike.id: two.id])
     }
 
     @Test func onlyUnsortedSavesAndSpacesThatExistCount() throws {
@@ -88,7 +88,7 @@ final class SpaceSuggestionTests {
         let homeless = Item(type: .image, spaceIDs: [UUID()], inInbox: true)
         let items = filed + [kept, already, homeless]
         let embeddings = SaveEmbeddings(looks: Dictionary(uniqueKeysWithValues: items.map { ($0.id, look) }))
-        #expect(SpaceSuggestions.find(among: items, in: [space], embeddings: embeddings) == [homeless.id: space.id])
+        #expect(SpaceSuggestions.find(among: items, in: [space], embeddings: embeddings).mapValues(\.space) == [homeless.id: space.id])
         #expect(SpaceSuggestions.find(among: items, in: [], embeddings: embeddings).isEmpty)
         #expect(SpaceSuggestions.find(among: [], in: [space], embeddings: embeddings).isEmpty)
     }
@@ -175,7 +175,7 @@ final class SpaceSuggestionTests {
         for isOn in [true, false, true] {
             defaults.set(isOn, forKey: SpaceSuggestions.settingKey)
             await model.updateSuggestions()
-            #expect(model.suggestions == (isOn ? [loaf.id: baking.id] : [:]))
+            #expect(model.suggestions.mapValues(\.space) == (isOn ? [loaf.id: baking.id] : [:]))
         }
     }
 

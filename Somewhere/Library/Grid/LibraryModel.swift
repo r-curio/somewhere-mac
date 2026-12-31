@@ -176,7 +176,7 @@ final class LibraryModel {
     /// Goes up each time the search field should take the keyboard.
     var searchFocusRequests = 0
     /// The Space suggested for each unsorted item that has one. See `updateSuggestions`.
-    var suggestions: [UUID: UUID] = [:]
+    var suggestions: [UUID: SpaceSuggestion] = [:]
     @ObservationIgnored var isSuggesting = false
     @ObservationIgnored var needsSuggestions = false
     /// The item the keyboard is on.

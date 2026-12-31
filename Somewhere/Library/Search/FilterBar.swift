@@ -283,6 +283,7 @@ extension LibraryQuery.Status {
         switch self {
         case .unstarred: String(localized: "Unstarred")
         case .filed: String(localized: "In a space")
+        case .sortedByAI: String(localized: "Sorted by AI")
         case .favorite: String(localized: "Favorite")
         case .unsorted: String(localized: "Unsorted")
         }
@@ -315,6 +316,7 @@ extension LibraryModel {
         case .source(.app): .computerLine
         case .status(.unstarred): .starLine
         case .status(.filed): .folderLine
+        case .status(.sortedByAI): .sparklesLine
         case .status(.favorite): .starFill
         case .status(.unsorted): .inboxLine
         case .has(.tags): .hashtagLine

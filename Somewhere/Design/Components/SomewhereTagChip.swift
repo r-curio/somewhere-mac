@@ -5,7 +5,9 @@ import SwiftUI
 /// the cross is always there, after the name.
 struct SomewhereTagChip: View {
     enum Mark {
-        case hash, folder, space(Space)
+        case hash, folder
+        /// Sparkles in place of its icon when AI put the save there.
+        case space(Space, byAI: Bool = false)
     }
 
     let name: String
@@ -35,8 +37,8 @@ struct SomewhereTagChip: View {
             Group {
                 switch mark {
                 case .hash: Text(verbatim: "#").somewhereText(SomewhereTextStyle.key.weight(.medium))
-                case .space(let space):
-                    SomewhereIcon(space.libraryIcon, size: SomewhereIconSize.small)
+                case .space(let space, let byAI):
+                    SomewhereIcon(byAI ? .sparklesLine : space.libraryIcon, size: SomewhereIconSize.small)
                         .foregroundStyle(space.libraryTint ?? SomewhereColor.chipMark)
                 case .folder: SomewhereIcon(.folderLine, size: SomewhereIconSize.small)
                 }
@@ -80,13 +82,17 @@ struct SomewhereTagChip: View {
         .contentShape(shape)
         .onHover { isHovered = $0 }
         .animation(.somewhereQuick, value: showsRemove)
-        .help(name)
+        .help(description)
         // The cross may only be drawn under the pointer, so VoiceOver gets removing as an action.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
+        .accessibilityLabel(description)
         .accessibilityActions {
             if let onRemove { Button("Remove \(name)", action: onRemove) }
         }
+    }
+
+    private var description: String {
+        if case .space(_, byAI: true) = mark { String(localized: "\(name), sorted by AI") } else { name }
     }
 
     private func removeButton(_ remove: @escaping () -> Void) -> some View {
