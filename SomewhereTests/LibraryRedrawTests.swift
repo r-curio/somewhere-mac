@@ -89,17 +89,21 @@ final class LibraryRedrawTests {
         await wait("The inspector shows the title") { field("Save 1") != nil }
         try await Task.sleep(for: .milliseconds(400))
         func list() -> NSWindow? { window.childWindows?.first { $0.isVisible } }
-        // Up from the note until the plus under Tags is hit.
-        let pane = try #require(panes.last)
-        let frame = pane.convert(pane.bounds, to: nil)
-        var y = frame.minY + 80
-        while list() == nil, y < frame.maxY {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                window.sendEvent(try #require(NSEvent.mouseEvent(
-                    with: type, location: NSPoint(x: frame.minX + 34, y: y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        // Up from above the note until the plus under Tags is hit.
+        func isNote(_ field: NSTextField) -> Bool { (field.placeholderAttributedString?.string ?? field.placeholderString) == "Add a note" }
+        let note = try #require(views(NSTextField.self).first(where: isNote))
+        let frame = note.convert(note.bounds, to: nil)
+        var y = frame.maxY + 16
+        while list() == nil, y < frame.maxY + 120 {
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(
+                    with: type, location: NSPoint(x: frame.minX, y: y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                     windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-                )))
+                ))
             }
+            // Queued first: what takes a press can hold the main thread until it sees the button come up.
+            NSApp.postEvent(try event(.leftMouseUp), atStart: false)
+            window.sendEvent(try event(.leftMouseDown))
             try await Task.sleep(for: .milliseconds(60))
             y += 12
         }
