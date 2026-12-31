@@ -20,7 +20,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
         /// What was already found is kept.
         var settingKeys: [String]
         /// Whether this Mac can do it now. Asked before each save, and again every so often.
-        var canRun: @Sendable () -> Bool = { true }
+        var canRun: @MainActor () -> Bool = { true }
         var isNeeded: @MainActor (Item) -> Bool
         /// Given the save and the whole library. `nil` leaves the save for the next time the window opens.
         var make: @Sendable (Item, [Item]) async -> Value?
@@ -93,7 +93,12 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
             // Looked up afresh each time, so something just saved goes before a long line of older ones.
             while !Task.isCancelled, let item = next() {
                 done.insert(item.id)
-                if let value = await work.make(item, items) { finished[item.id] = value }
+                if let value = await work.make(item, items) {
+                    finished[item.id] = value
+                } else if !isOn || !work.canRun() {
+                    // It wasn't about this save, so it gets another turn.
+                    done.remove(item.id)
+                }
                 if lastWrite.duration(to: .now) >= Self.writeInterval {
                     await write(finished)
                     finished = [:]

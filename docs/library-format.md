@@ -139,10 +139,10 @@ Every file has a top-level `schemaVersion`.
 | `schemaVersion` | integer | Version of this file's shape. See Migrations. |
 | `id` | UUID string | Same as the folder name. |
 | `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`, `colour`, `post`. |
-| `title` | string | Written by AI, editable by hand. Can be empty. |
+| `title` | string | Written by AI when a picture, video, PDF or long note has none, editable by hand. Can be empty. |
 | `text` | string, optional | The words of a quote or note. For a `colour`, its hex code, such as `#A4502B`, which is also its only palette colour. |
 | `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
-| `tags` | array of strings | Added by AI, editable by hand. |
+| `tags` | array of strings | Added by AI when there are none, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
 | `inInbox` | boolean | `true` until the item is sorted. The app shows these as "Unsorted". |
 | `isFavorite` | boolean | `true` for items in Favorites. |
@@ -160,7 +160,7 @@ Every file has a top-level `schemaVersion`.
 | `ai.imageLabels` | array of strings | What the picture shows, such as `beach`, for search. Up to eight, the surest first. |
 | `ai.ocrText` | string, optional | Text found in the pictures of an `image`, `screenshot`, `gif` or `post`, for search. Empty when they were read and have none. Missing means they haven't been read yet. |
 | `ai.sortedInto` | UUID string, optional | The Space AI filed it in by itself. While that is its only Space, it counts as filed by AI. Kept when it goes back to Unsorted, so AI doesn't try that Space again. |
-| `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
+| `ai.processedAt` | date, optional | When AI gave the save a title and tags, or found it needed none. Missing means it hasn't. It is done once, so a title or tags taken away don't come back. |
 
 Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor
 deleted, and stay at version 1 on disk until the item is next edited. A version of Somewhere from before

@@ -6,20 +6,29 @@ struct SomewhereTextField: View {
     let placeholder: String
     @Binding var text: String
     var size: SomewhereControlSize = .regular
+    /// Shows dots for what is typed.
+    var isSecret = false
 
-    init(_ placeholder: String, text: Binding<String>, size: SomewhereControlSize = .regular) {
+    init(_ placeholder: String, text: Binding<String>, size: SomewhereControlSize = .regular, isSecret: Bool = false) {
         self.placeholder = placeholder
         self._text = text
         self.size = size
+        self.isSecret = isSecret
     }
 
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField(text: $text, prompt: prompt) { Text(placeholder) }
-            .textFieldStyle(.plain)
-            .focused($isFocused)
-            .somewhereFieldChrome(size: size, isFocused: isFocused)
+        Group {
+            if isSecret {
+                SecureField(text: $text, prompt: prompt) { Text(placeholder) }
+            } else {
+                TextField(text: $text, prompt: prompt) { Text(placeholder) }
+            }
+        }
+        .textFieldStyle(.plain)
+        .focused($isFocused)
+        .somewhereFieldChrome(size: size, isFocused: isFocused)
     }
 
     private var prompt: Text {

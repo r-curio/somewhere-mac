@@ -55,7 +55,7 @@ struct ItemAI: Codable, Hashable, Sendable {
     /// The Space AI filed it in by itself. Stays when it goes back to Unsorted, so that Space isn't tried again.
     /// See `AutomaticSorting`.
     var sortedInto: UUID?
-    /// When AI last processed the item. `nil` means it is still waiting to be processed.
+    /// When AI wrote the title and tags, or found the item needed none. `nil` means it hasn't. See `TitlesAndTags`.
     var processedAt: Date?
 
     init(imageLabels: [String] = [], ocrText: String? = nil, processedAt: Date? = nil) {
