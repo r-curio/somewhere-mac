@@ -16,10 +16,10 @@ struct SummarySection: View {
                     model.edit([item.id]) { $0.summary = summary }
                 }
             }
-        } else if isOn, connection.model != nil, let store = model.store, Summaries.canHave(item) {
+        } else if isOn, connection.model != nil, Summaries.canHave(item) {
             InspectorSection(title: "Summary") {
                 // Another save's button isn't busy.
-                WriteSummaryButton(model: model, item: item, store: store).id(item.id).transition(.identity)
+                WriteSummaryButton(model: model, item: item).id(item.id).transition(.identity)
             }
         }
     }
@@ -28,9 +28,7 @@ struct SummarySection: View {
 private struct WriteSummaryButton: View {
     let model: LibraryModel
     let item: Item
-    let store: LibraryStore
 
-    @State private var isWriting = false
     /// How often it couldn't be done.
     @State private var refusals = 0
 
@@ -38,7 +36,7 @@ private struct WriteSummaryButton: View {
         Button(action: write) {
             SomewhereSwappingLabel(
                 title: String(localized: "Write summary"), icon: .sparklesLine, other: String(localized: "Writing"), otherIcon: .sparklesLine,
-                showsOther: isWriting
+                showsOther: model.summarising.contains(item.id)
             )
         }
         .buttonStyle(.somewhere(size: .small))
@@ -46,14 +44,6 @@ private struct WriteSummaryButton: View {
     }
 
     private func write() {
-        guard !isWriting else { return }
-        isWriting = true
-        Task {
-            let summary = (try? await Summaries.write(for: item, in: store, connection: .shared)) ?? ""
-            isWriting = false
-            guard !summary.isEmpty else { return refusals += 1 }
-            // One may have been written meanwhile.
-            model.edit([item.id]) { if ($0.summary ?? "").isEmpty { $0.summary = summary } }
-        }
+        Task { if await !model.writeSummary(for: item) { refusals += 1 } }
     }
 }

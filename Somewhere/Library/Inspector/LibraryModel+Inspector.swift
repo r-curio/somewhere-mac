@@ -36,6 +36,16 @@ extension LibraryModel {
         }.value
     }
 
+    /// Asks AI for a summary. False when there is none to give, or it can't be asked now.
+    func writeSummary(for item: Item, connection: AIConnection = .shared) async -> Bool {
+        guard let store, summarising.insert(item.id).inserted else { return true }
+        defer { summarising.remove(item.id) }
+        guard let summary = try? await Summaries.write(for: item, in: store, connection: connection), !summary.isEmpty else { return false }
+        // One may have been written meanwhile.
+        edit([item.id]) { if ($0.summary ?? "").isEmpty { $0.summary = summary } }
+        return true
+    }
+
     func similarKind(of item: Item) -> SimilarKind {
         SimilarKind(item, hasPicture: snapshot.pictures[item.id] != nil)
     }

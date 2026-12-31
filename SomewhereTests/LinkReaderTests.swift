@@ -61,6 +61,9 @@ struct LinkReaderTests {
             Knead the dough until it feels smooth & leave it somewhere warm
             """)
         #expect(PageDetails.paragraphs(in: "<div><p>\(long)</p></div>").count == 1, "A page that doesn't say which part is its text")
+        #expect(PageDetails.paragraphs(in: "<P>Two cups of flour<br>One lemon, and three eggs<p>\(long)<h2>Next</h2>") == [
+            "Two cups of flour One lemon, and three eggs", "Knead the dough until it feels smooth & leave it somewhere warm",
+        ], "Without closing tags")
     }
 
     /// A page that is gone will not come back, but a busy one may.

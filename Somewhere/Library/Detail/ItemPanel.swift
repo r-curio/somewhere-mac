@@ -96,13 +96,7 @@ struct ItemPanel: View {
                         PanelRow(icon: .palette2Line) { palette }
                     }
                     if let recognised {
-                        PanelRow(icon: .scanLine) {
-                            Text(recognised)
-                                .somewhereText(.sm)
-                                .foregroundStyle(SomewhereColor.text)
-                                .textSelection(.enabled)
-                                .padding(.vertical, SomewhereSpacing.s1)
-                        }
+                        PanelRow(icon: .scanLine) { words(recognised) }
                     }
                 }
             }
@@ -117,19 +111,14 @@ struct ItemPanel: View {
     @ViewBuilder private var summary: some View {
         if let summary = item.summary, !summary.isEmpty {
             PanelRow(icon: .sparklesLine, meaning: "Summary") {
-                Group {
-                    if item.isTrashed {
-                        Text(summary)
-                            .somewhereText(.sm)
-                            .foregroundStyle(SomewhereColor.text)
-                            .textSelection(.enabled)
-                    } else {
-                        EditableText(text: summary, prompt: "Summary", style: .sm) { summary in
-                            model.edit([item.id]) { $0.summary = summary }
-                        }
+                if item.isTrashed {
+                    words(summary)
+                } else {
+                    EditableText(text: summary, prompt: "Summary", style: .sm) { summary in
+                        model.edit([item.id]) { $0.summary = summary }
                     }
+                    .padding(.vertical, SomewhereSpacing.s1)
                 }
-                .padding(.vertical, SomewhereSpacing.s1)
             }
         }
     }
@@ -138,13 +127,7 @@ struct ItemPanel: View {
     @ViewBuilder private var note: some View {
         if item.isTrashed {
             if let note = item.note {
-                PanelRow(icon: .documentLine) {
-                    Text(note)
-                        .somewhereText(.sm)
-                        .foregroundStyle(SomewhereColor.text)
-                        .textSelection(.enabled)
-                        .padding(.vertical, SomewhereSpacing.s1)
-                }
+                PanelRow(icon: .documentLine) { words(note) }
             }
         } else if item.type != .note {
             PanelRow(icon: .documentLine) {
@@ -154,6 +137,15 @@ struct ItemPanel: View {
                 .padding(.vertical, SomewhereSpacing.s1)
             }
         }
+    }
+
+    /// To read and copy, not to change.
+    private func words(_ text: String) -> some View {
+        Text(text)
+            .somewhereText(.sm)
+            .foregroundStyle(SomewhereColor.text)
+            .textSelection(.enabled)
+            .padding(.vertical, SomewhereSpacing.s1)
     }
 
     /// Each colour finds everything else that has it.

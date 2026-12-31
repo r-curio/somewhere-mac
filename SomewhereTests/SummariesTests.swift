@@ -22,7 +22,9 @@ struct SummariesRulesTests {
         #expect(Summaries.tidied(" Two\nlines ") == "Two lines")
         let cut = Summaries.tidied(long + long)
         #expect(cut.count <= Summaries.maxLength && cut.hasSuffix("smooth."))
-        #expect(Summaries.tidied(String(repeating: "a", count: 1_000)).count == Summaries.maxLength + 1)
+        // The only full stop is inside a number.
+        let number = "Revenue grew to $4.2 billion " + String(repeating: "and on ", count: 80)
+        #expect(Summaries.tidied(number).count == Summaries.maxLength + 1)
     }
 
     /// Search shows it as the reason a save was found.
@@ -154,6 +156,47 @@ final class SummariesBackfillTests {
         try await run(connection { $0.contains("Knead the dough") ? "Bread" : "Made up" })
         #expect(try store.item(id: pdf.id).summary == "Bread")
         #expect(try store.item(id: pictures.id).summary == "")
+    }
+
+    /// In a synced library the file can come after the rest.
+    @Test func aPDFThatIsntThereYetIsReadNextTime() async throws {
+        let url = folder.url.appending(path: "a.pdf")
+        try Fixtures.writePDF(pages: 1, to: url)
+        let pdf = try await store.create(Item(type: .pdf), original: url), file = try #require(store.originalURL(for: pdf))
+        try FileManager.default.moveItem(at: file, to: url.appendingPathExtension("later"))
+        try await run(connection { _ in "Bread" })
+        #expect(try store.item(id: pdf.id).summary == nil)
+        try FileManager.default.moveItem(at: url.appendingPathExtension("later"), to: file)
+        try await run(connection { _ in "Bread" })
+        #expect(try store.item(id: pdf.id).summary == "")
+    }
+
+    @Test func oneIsWrittenWhenAskedFor() async throws {
+        let note = try await store.create(Item(type: .note, text: long)), model = LibraryModel(store: store)
+        await model.reload()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let working = connection { _ in
+            asked.withLock { $0 += 1 }
+            return "Bread"
+        }
+        async let first = model.writeSummary(for: note, connection: working), second = model.writeSummary(for: note, connection: working)
+        let both = await [first, second]
+        #expect(both == [true, true])
+        #expect(asked.withLock { $0 } == 1 && model.items.first?.summary == "Bread" && model.summarising.isEmpty)
+
+        model.edit([note.id]) { $0.summary = "" }
+        #expect(await !model.writeSummary(for: note, connection: connection { _ in nil }))
+        #expect(model.items.first?.summary == "" && model.summarising.isEmpty)
+    }
+
+    @Test func anAnswerEndsThePause() async throws {
+        let isDown = OSAllocatedUnfairLock(initialState: true), note = Item(type: .note, text: long)
+        let connection = connection { _ in isDown.withLock { $0 } ? nil : "Bread" }
+        await #expect(throws: AIFailure.unreachable) { try await Summaries.write(for: note, in: store, connection: connection) }
+        #expect(!connection.canAsk)
+        isDown.withLock { $0 = false }
+        #expect(try await Summaries.write(for: note, in: store, connection: connection) == "Bread")
+        #expect(connection.canAsk && connection.problem == nil)
     }
 
     @Test func oneTheModelRefusesIsntAskedAgain() async throws {

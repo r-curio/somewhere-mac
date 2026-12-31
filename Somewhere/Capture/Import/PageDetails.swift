@@ -60,10 +60,14 @@ struct PageDetails: Equatable, Sendable {
     /// The paragraphs of the page's text, without menus, buttons and other short lines around them.
     static func paragraphs(in html: String) -> [String] {
         let html = html.replacing(ignored, with: "")
-        let text = html.firstMatch(of: /<(?i:article|main)\b[\s\S]*<\/(?i:article|main)\s*>/)?.output ?? html[...]
-        return text.matches(of: /<(?i:p)\b[^>]*>([\s\S]*?)<\/(?i:p)\s*>/)
-            .map { SearchMatch.singleLine(decoded(String($0.output.1.replacing(/<[^>]*>/, with: "")))) }
-            .filter { $0.count >= shortestParagraph }
+        let text = html[(html.firstRange(of: /<(?i:article|main)\b/)?.lowerBound ?? html.startIndex)...]
+        // Pages may leave out where a paragraph ends, so it also ends where something else starts.
+        return text.split(separator: /<(?i:p)\b[^>]*>/, omittingEmptySubsequences: false).dropFirst().map { rest in
+            let end = rest.firstRange(of: /<\/?(?i:p|div|section|article|main|aside|footer|nav|form|h[1-6]|[uod]l|table|pre|blockquote)\b/)?.lowerBound
+            let words = rest[..<(end ?? rest.endIndex)].replacing(/<(?i:br)\b[^>]*>/, with: " ").replacing(/<[^>]*>/, with: "")
+            return SearchMatch.singleLine(decoded(String(words)))
+        }
+        .filter { $0.count >= shortestParagraph }
     }
 
     private static let shortestParagraph = 40

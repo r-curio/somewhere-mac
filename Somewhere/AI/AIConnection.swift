@@ -25,6 +25,8 @@ final class AIConnection {
 
     @ObservationIgnored private var key: String? { didSet { hasKey = key != nil } }
     @ObservationIgnored private var check: Task<Void, Never>?
+    /// A key being read. Whoever else needs it waits for the same one, so the Keychain asks the user once.
+    @ObservationIgnored private var keyRead: (provider: AIProvider, task: Task<String?, any Error>)?
     @ObservationIgnored private var pausedUntil = Date.distantPast
     private let defaults: UserDefaults
     private let keys: AIKeys
@@ -108,7 +110,10 @@ final class AIConnection {
         do {
             try await readKey()
             let answer = try await Self.ask(question, of: client(), model: model)
-            if provider == self.provider { problem = nil }
+            if provider == self.provider {
+                problem = nil
+                pausedUntil = .distantPast
+            }
             return answer
         } catch let failure as AIFailure where failure != .refused {
             // It may be another one by now.
@@ -152,7 +157,14 @@ final class AIConnection {
     /// The Keychain is only opened when the key is needed, as it may ask the user first.
     private func readKey() async throws {
         guard let provider, provider.needsKey, key == nil else { return }
-        let found = try await inKeychain { try $0.key(for: provider) }
+        if keyRead?.provider != provider {
+            keyRead = (provider, Task {
+                defer { if keyRead?.provider == provider { keyRead = nil } }
+                return try await inKeychain { try $0.key(for: provider) }
+            })
+        }
+        let found = try await keyRead?.task.value
+        try Task.checkCancellation()
         guard provider == self.provider else { throw CancellationError() }
         key = found
         // Without one there is nothing to ask yet, which is only a problem once a model is chosen.

@@ -16,13 +16,14 @@ enum Summaries {
 
     /// Reads what a page says. Throws when it can't be read now.
     typealias PageReader = @Sendable (URL) async throws -> String
+    static let readPage: PageReader = { try await LinkReader().words(at: $0) }
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "AI")
 
     @MainActor
     static func make(
         store: LibraryStore, defaults: UserDefaults = .standard, connection: AIConnection = .shared,
-        read: @escaping PageReader = { try await LinkReader().words(at: $0) }
+        read: @escaping PageReader = readPage
     ) -> LibraryBackfill<String> {
         // It can be read from any thread, but isn't marked as such.
         nonisolated(unsafe) let settings = defaults
@@ -61,8 +62,7 @@ enum Summaries {
 
     /// One the user asked for. Empty when there is too little to say.
     static func write(for item: Item, in store: LibraryStore, connection: AIConnection) async throws -> String {
-        let words = try await words(of: item, in: store) { try await LinkReader().words(at: $0) }
-        return try await summary(of: words, from: connection)
+        try await summary(of: words(of: item, in: store, read: readPage), from: connection)
     }
 
     private static func words(of item: Item, in store: LibraryStore, read: PageReader) async throws -> String {
@@ -70,7 +70,10 @@ enum Summaries {
         case .link:
             guard let page = ItemDetailText.page(item) else { return "" }
             return try await read(page)
-        case .pdf: return store.originalURL(for: item).flatMap { ItemDescription.words(inPDFAt: $0, length: maxWords) } ?? ""
+        case .pdf:
+            // In a synced library the file can come after the rest.
+            guard let file = store.originalURL(for: item), try file.checkResourceIsReachable() else { throw CocoaError(.fileReadNoSuchFile) }
+            return ItemDescription.words(inPDFAt: file, length: maxWords) ?? ""
         default: return item.text ?? ""
         }
     }
@@ -113,7 +116,10 @@ enum Summaries {
     static func tidied(_ summary: String) -> String {
         let summary = SearchMatch.singleLine(summary)
         guard summary.count > maxLength else { return summary }
-        let start = summary.prefix(maxLength)
-        return start.lastIndex(where: ".!?。".contains).map { String(start[...$0]) } ?? String(start) + "…"
+        let start = String(summary.prefix(maxLength)), sentences = NLTokenizer(unit: .sentence)
+        sentences.string = start
+        // The last one is cut short.
+        guard let last = sentences.tokens(for: start.startIndex..<start.endIndex).last, last.lowerBound > start.startIndex else { return start + "…" }
+        return start[..<last.lowerBound].trimmingCharacters(in: .whitespaces)
     }
 }
