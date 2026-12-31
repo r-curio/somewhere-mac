@@ -17,7 +17,8 @@ enum AIProvider: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var needsKey: Bool { self != .ollama }
+    var isOnThisMac: Bool { self == .ollama }
+    var needsKey: Bool { !isOnThisMac }
 
     /// All but Anthropic answer to OpenAI's requests below this address.
     var baseURL: URL {

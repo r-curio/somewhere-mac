@@ -42,7 +42,7 @@ struct LinkReader: Sendable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        let (data, response) = try await load(url, limit: Self.maxPageBytes, accept: "text/html,application/xhtml+xml,*/*;q=0.8", cutsShort: true)
+        let (data, response) = try await loadPage(url)
         guard response.mimeType?.contains("html") == true else {
             // A link straight to a picture is its own picture.
             let picture = response.mimeType?.hasPrefix("image/") == true ? await picture(at: [url], named: "picture", in: folder) : nil
@@ -53,6 +53,24 @@ struct LinkReader: Sendable {
         let picture = await picture(at: [page.image].compactMap { $0 }, named: "picture", in: folder)
         let icon = picture == nil ? await self.picture(at: page.icons, named: "icon", in: folder) : nil
         try await store.fillLink(itemID: item.id, title: String(page.title.prefix(200)), picture: picture, icon: icon, details: page.details)
+    }
+
+    /// What the page says, for AI to read. Empty for a page that is gone or has no words. Throws when it can't be
+    /// read now.
+    func words(at url: URL) async throws -> String {
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            let (data, response) = try await loadPage(url)
+            guard response.mimeType?.contains("html") == true else { return "" }
+            let html = Self.text(data, response: response), page = PageDetails(html: html, at: response.url ?? url)
+            return ([page.title, page.description] + PageDetails.paragraphs(in: html)).filter { !$0.isEmpty }.joined(separator: "\n")
+        } catch URLError.resourceUnavailable, URLError.appTransportSecurityRequiresSecureConnection {
+            return ""
+        }
+    }
+
+    private func loadPage(_ url: URL) async throws -> (Data, HTTPURLResponse) {
+        try await load(url, limit: Self.maxPageBytes, accept: "text/html,application/xhtml+xml,*/*;q=0.8", cutsShort: true)
     }
 
     /// The first of `urls` that is a picture Somewhere can read.
@@ -73,7 +91,14 @@ struct LinkReader: Sendable {
         var request = URLRequest(url: url)
         request.setValue(accept, forHTTPHeaderField: "Accept")
         let (bytes, response) = try await session.bytes(for: request)
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { throw URLError(.badServerResponse) }
+        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        switch response.statusCode {
+        case 200..<300: break
+        // Too slow, or asked too often.
+        case 408, 429: throw URLError(.badServerResponse)
+        case 400..<500: throw URLError(.resourceUnavailable)
+        default: throw URLError(.badServerResponse)
+        }
         if !cutsShort, response.expectedContentLength > Int64(limit) { throw URLError(.dataLengthExceedsMaximum) }
         var data = Data()
         for try await byte in bytes {

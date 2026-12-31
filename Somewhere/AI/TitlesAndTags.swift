@@ -50,13 +50,13 @@ enum TitlesAndTags {
                     found.words = await TextBackfill.text(of: item, in: store)
                     item.ai.ocrText = found.words
                 }
-                let document = item.type == .pdf ? store.originalURL(for: item).flatMap(ItemDescription.words) : nil
+                let document = item.type == .pdf ? store.originalURL(for: item).flatMap { ItemDescription.words(inPDFAt: $0) } : nil
                 let description = ItemDescription(item, document: document)
                 guard description.text != nil else { return found }
                 // Reading it took a while. By now this may be off, or another AI chosen that shouldn't get this save.
                 guard settings.isOnByDefault(settingKey), await connection.canAsk, await isNew(item) else { return nil }
                 do {
-                    found.draft = tidied(try await connection.titleAndTags(for: description), for: item, spelledAs: library)
+                    found.draft = tidied(try await connection.ask { try await write(description, with: $0, model: $1) }, for: item, spelledAs: library)
                 } catch AIFailure.refused {
                     // Asking again won't help. What the picture shows is better than nothing.
                     found.draft = tidied(Draft(title: "", tags: item.ai.imageLabels), for: item, spelledAs: library)
@@ -123,8 +123,10 @@ enum TitlesAndTags {
         let title = withoutFullStop(unquoted(withoutFullStop(SearchMatch.singleLine(draft.title))))
         let known = Tags.counts(in: library).map(\.name)
         // Models are told to leave these out, and small ones don't. The type and the site have filters of their own.
-        let given = [item.type.rawValue, item.source.url?.host(percentEncoded: false)].compactMap { $0 }
-        let written = draft.tags.compactMap(Tags.normalised).filter { tag in !given.contains { Tags.matches($0, tag) } }
+        let site = item.source.url?.host(percentEncoded: false)
+        let written = draft.tags.compactMap(Tags.normalised).filter { tag in
+            !Tags.matches(item.type.rawValue, tag) && !(site.map(tag.localizedCaseInsensitiveContains) ?? false)
+        }
         let tags = written.reduce(into: [String]()) { tags, tag in
             tags = Tags.adding(known.first { Tags.matches($0, tag) } ?? tag.lowercased(), to: tags)
         }

@@ -29,11 +29,12 @@ struct ItemDescription: Equatable, Sendable {
     /// Something to try a model with.
     static let sample = ItemDescription(Item(type: .note, text: "Lemon cake: three eggs, two lemons, flour and sugar"))
 
-    /// The words at the start of a PDF. `nil` for one that is locked, damaged or only pictures.
-    static func words(inPDFAt url: URL) -> String? {
+    /// The words at the start of a PDF, a little over `length` of them. `nil` for one that is locked, damaged or
+    /// only pictures.
+    static func words(inPDFAt url: URL, length: Int = maxLength) -> String? {
         guard let document = PDFDocument(url: url), !document.isLocked else { return nil }
         var words = ""
-        for index in 0..<document.pageCount where words.count < maxLength {
+        for index in 0..<document.pageCount where words.count < length {
             words += (document.page(at: index)?.string ?? "") + "\n"
         }
         return words.contains { !$0.isWhitespace } ? words : nil

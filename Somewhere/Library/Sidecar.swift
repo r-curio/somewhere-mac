@@ -53,8 +53,8 @@ struct SchemaMigrator: Sendable {
     }
 
     /// Version 2 added `isFavorite` and the optional `deletedAt`. Version 3 added the optional `note`,
-    /// which a version 2 Somewhere would drop when rewriting the file.
-    static let items = SchemaMigrator(currentVersion: 3, steps: [1: { $0["isFavorite"] = false }, 2: { _ in }])
+    /// and version 4 the optional `summary`. An older Somewhere would drop them when rewriting the file.
+    static let items = SchemaMigrator(currentVersion: 4, steps: [1: { $0["isFavorite"] = false }, 2: { _ in }, 3: { _ in }])
     /// Version 2 added `position`, and version 3 added `parentID`, `icon` and `colour`. All are
     /// optional, so older files need no rewriting.
     static let spaces = SchemaMigrator(currentVersion: 3, steps: [1: { _ in }, 2: { _ in }])

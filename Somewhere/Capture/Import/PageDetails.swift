@@ -3,6 +3,8 @@ import Foundation
 /// What a web page says about itself in its head, read without running or drawing the page.
 struct PageDetails: Equatable, Sendable {
     var title = ""
+    /// The page's own line or two about itself. Empty when it has none.
+    var description = ""
     var image: URL?
     /// Best first.
     var icons: [URL] = []
@@ -41,6 +43,7 @@ struct PageDetails: Equatable, Sendable {
         let ownTitle = html.firstMatch(of: Self.titleTag).map { Self.decoded(String($0.output.1)) }
         title = (properties["og:title"] ?? properties["twitter:title"] ?? ownTitle ?? "")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        description = properties["og:description"] ?? properties["description"] ?? ""
         image = ["og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src", "image"].lazy
             .compactMap { properties[$0].flatMap { Self.web($0, base: base) } }.first
         icons = found.sorted { $0.rank < $1.rank }.map(\.url)
@@ -53,6 +56,17 @@ struct PageDetails: Equatable, Sendable {
               ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { return nil }
         return url
     }
+
+    /// The paragraphs of the page's text, without menus, buttons and other short lines around them.
+    static func paragraphs(in html: String) -> [String] {
+        let html = html.replacing(ignored, with: "")
+        let text = html.firstMatch(of: /<(?i:article|main)\b[\s\S]*<\/(?i:article|main)\s*>/)?.output ?? html[...]
+        return text.matches(of: /<(?i:p)\b[^>]*>([\s\S]*?)<\/(?i:p)\s*>/)
+            .map { SearchMatch.singleLine(decoded(String($0.output.1.replacing(/<[^>]*>/, with: "")))) }
+            .filter { $0.count >= shortestParagraph }
+    }
+
+    private static let shortestParagraph = 40
 
     // MARK: - Reading HTML
 

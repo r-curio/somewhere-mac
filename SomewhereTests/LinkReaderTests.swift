@@ -37,11 +37,38 @@ struct LinkReaderTests {
         #expect(PageDetails.decoded("&#x41;&bogus;&#0;&#1114112;") == "A&bogus;\0&#1114112;")
     }
 
-    private func fill(_ item: Item, pages: [String: (String, Data)]) async throws {
+    private func reader(pages: [String: (String, Data)]) -> LinkReader {
         FakeWeb.pages = pages
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [FakeWeb.self]
-        try await LinkReader(configuration: configuration).fill(item, in: store)
+        return LinkReader(configuration: configuration)
+    }
+
+    private func fill(_ item: Item, pages: [String: (String, Data)]) async throws {
+        try await reader(pages: pages).fill(item, in: store)
+    }
+
+    @Test func readsAPagesWordsWithoutWhatIsAroundThem() async throws {
+        let long = "Knead the <em>dough</em> until it feels\n smooth &amp; leave it somewhere warm"
+        let html = """
+            <title>Bread</title><meta name="description" content="How to bake it">
+            <p>A line in the menu that is long enough to be a paragraph</p>
+            <main><p>Share</p><p class="a">\(long)</p><!-- <p>\(long) once more</p> --><script>"<p>\(long) in code</p>"</script></main>
+            """
+        #expect(try await reader(pages: ["/posts/1": ("text/html", Data(html.utf8))]).words(at: address) == """
+            Bread
+            How to bake it
+            Knead the dough until it feels smooth & leave it somewhere warm
+            """)
+        #expect(PageDetails.paragraphs(in: "<div><p>\(long)</p></div>").count == 1, "A page that doesn't say which part is its text")
+    }
+
+    /// A page that is gone will not come back, but a busy one may.
+    @Test func aPageThatIsGoneHasNoWords() async throws {
+        #expect(try await reader(pages: [:]).words(at: address).isEmpty)
+        #expect(try await reader(pages: ["/posts/1": ("image/png", try picture())]).words(at: address).isEmpty)
+        #expect(try await reader(pages: [:]).words(at: URL(string: "http://example.com/")!).isEmpty)
+        await #expect(throws: URLError(.badServerResponse)) { try await reader(pages: [:]).words(at: URL(string: "https://example.com/busy")!) }
     }
 
     private func picture() throws -> Data {
@@ -94,7 +121,7 @@ private final class FakeWeb: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url else { return }
         let page = Self.pages[url.path]
-        let response = HTTPURLResponse(url: url, statusCode: page == nil ? 404 : 200, httpVersion: nil, headerFields: ["Content-Type": page?.type ?? "text/plain"])!
+        let response = HTTPURLResponse(url: url, statusCode: url.path == "/busy" ? 503 : page == nil ? 404 : 200, httpVersion: nil, headerFields: ["Content-Type": page?.type ?? "text/plain"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if let page { client?.urlProtocol(self, didLoad: page.data) }
         client?.urlProtocolDidFinishLoading(self)

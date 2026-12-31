@@ -100,13 +100,16 @@ final class AIConnection {
 
     // MARK: Asking
 
-    func titleAndTags(for save: ItemDescription) async throws -> TitlesAndTags.Draft {
+    /// What to ask a client, with the name of the model.
+    typealias Question<Answer> = @Sendable (AIClient, String) async throws -> Answer
+
+    func ask<Answer: Sendable>(_ question: Question<Answer>) async throws -> Answer {
         guard let provider, let model else { throw AIFailure.unusableModel }
         do {
             try await readKey()
-            let draft = try await Self.titleAndTags(for: save, from: client(), model: model)
+            let answer = try await Self.ask(question, of: client(), model: model)
             if provider == self.provider { problem = nil }
-            return draft
+            return answer
         } catch let failure as AIFailure where failure != .refused {
             // It may be another one by now.
             if provider == self.provider, model == self.model {
@@ -120,12 +123,12 @@ final class AIConnection {
 
     /// Tells a service that is down from a save it won't take: that one it turns down again right after
     /// answering something harmless.
-    private static func titleAndTags(for save: ItemDescription, from client: AIClient, model: String) async throws -> TitlesAndTags.Draft {
+    private static func ask<Answer: Sendable>(_ question: Question<Answer>, of client: AIClient, model: String) async throws -> Answer {
         do {
-            return try await TitlesAndTags.write(save, with: client, model: model)
+            return try await question(client, model)
         } catch let failure as AIFailure where failure != .refused && failure != .limit {
             _ = try await TitlesAndTags.write(.sample, with: client, model: model)
-            do { return try await TitlesAndTags.write(save, with: client, model: model) } catch is AIFailure { throw AIFailure.refused }
+            do { return try await question(client, model) } catch is AIFailure { throw AIFailure.refused }
         }
     }
 

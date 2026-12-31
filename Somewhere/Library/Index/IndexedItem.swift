@@ -75,7 +75,7 @@ struct IndexedItem {
             INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
             """).execute(arguments: [
                 rowID, item.title, item.tags.joined(separator: "\n"),
-                [item.text, item.note].compactMap { $0 }.joined(separator: "\n"),
+                [item.text, item.note, item.summary].compactMap { $0 }.joined(separator: "\n"),
                 item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),
             ])
     }

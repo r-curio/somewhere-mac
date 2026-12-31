@@ -113,6 +113,7 @@ struct MCPTools {
         fields["palette"] = .strings(item.palette)
         if let text = item.text { fields["text"] = .string(text) }
         if let note = item.note { fields["note"] = .string(note) }
+        if let summary = item.summary, !summary.isEmpty { fields["summary"] = .string(summary) }
         if let text = item.ai.ocrText, !text.isEmpty { fields["recognisedText"] = .string(text) }
         if !item.ai.imageLabels.isEmpty { fields["imageLabels"] = .strings(item.ai.imageLabels) }
         if let size { fields["pixelSize"] = ["width": .int(size.width), "height": .int(size.height)] }
