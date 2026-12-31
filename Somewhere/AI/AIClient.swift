@@ -24,10 +24,10 @@ struct AIClient: Sendable {
         switch provider {
         case .openRouter:
             // Anyone may read its list, so the key is checked on its own.
-            _ = try await data(for: request("key"))
+            _ = try await data(for: try request("key"))
             query = [URLQueryItem(name: "supported_parameters", value: "structured_outputs")]
         case .anthropic: query = [URLQueryItem(name: "limit", value: "1000")]
-        case .gemini, .mistral, .ollama, .openAI: break
+        case .apple, .gemini, .mistral, .ollama, .openAI: break
         }
         let list: ModelList
         do {
@@ -45,11 +45,15 @@ struct AIClient: Sendable {
 
     /// `schema` is the JSON schema of `Answer`.
     func answer<Answer: Decodable>(_ text: String, instructions: String, schema: [String: Any], model: String) async throws -> Answer {
-        var request = request(provider == .anthropic ? "messages" : "chat/completions")
+        if provider == .apple { return try decoded(try await OnDeviceAI.answer(text, instructions: instructions, schema: schema)) }
+        var request = try request(provider == .anthropic ? "messages" : "chat/completions")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body(text, instructions: instructions, schema: schema, model: model))
-        let words = try words(in: try await data(for: request))
+        return try decoded(try words(in: try await data(for: request)))
+    }
+
+    private func decoded<Answer: Decodable>(_ words: String) throws -> Answer {
         // Cut short, or a model that doesn't keep to the shape. Asking again gives the same.
         guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(words.utf8)) else { throw AIFailure.refused }
         return answer
@@ -73,8 +77,8 @@ struct AIClient: Sendable {
         return body
     }
 
-    private func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
-        var url = provider.baseURL.appending(path: path)
+    private func request(_ path: String, query: [URLQueryItem] = []) throws -> URLRequest {
+        guard var url = provider.baseURL?.appending(path: path) else { throw AIFailure.unreachable }
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         if provider == .anthropic {

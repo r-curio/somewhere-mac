@@ -53,7 +53,7 @@ final class FakeAI: URLProtocol, @unchecked Sendable {
 struct AIClientTests {
     private let list = #"{"data":[{"id":"models/writer-2"},{"id":"text-embed-1"},{"id":"Writer-10","display_name":"Writer-10"}]}"#
 
-    @Test(arguments: AIProvider.allCases)
+    @Test(arguments: AIProvider.services)
     func listsModelsThatWrite(provider: AIProvider) async throws {
         let asked = OSAllocatedUnfairLock(initialState: [String]())
         let session = FakeAI.session { [list] request, _ in
@@ -65,7 +65,7 @@ struct AIClientTests {
         let models = try await AIClient(provider: provider, key: provider.needsKey ? "secret" : nil, session: session).models()
         #expect(models.map(\.name) == ["writer-2", "Writer-10"] && models.map(\.id) == ["models/writer-2", "Writer-10"])
         let urls = asked.withLock { $0 }
-        #expect(urls.allSatisfy { $0.hasPrefix(provider.baseURL.absoluteString) && !$0.contains("secret") })
+        #expect(urls.allSatisfy { $0.hasPrefix(provider.baseURL!.absoluteString) && !$0.contains("secret") })
         // Its list is open to anyone, so it says nothing about the key.
         #expect(urls.contains { $0.hasSuffix("/key") } == (provider == .openRouter))
     }
@@ -76,7 +76,7 @@ struct AIClientTests {
         #expect(try await AIClient(provider: .ollama, session: session).models().map(\.id) == ["small:4b"])
     }
 
-    @Test(arguments: AIProvider.allCases)
+    @Test(arguments: AIProvider.services)
     func asksInTheShapeEachProviderTakes(provider: AIProvider) async throws {
         let session = FakeAI.session { request, body in
             let isAnthropic = provider == .anthropic
@@ -144,7 +144,7 @@ final class AIConnectionTests {
     }
 
     deinit {
-        for provider in AIProvider.allCases { try? keys.set(nil, for: provider) }
+        for provider in AIProvider.services { try? keys.set(nil, for: provider) }
         UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
@@ -169,6 +169,30 @@ final class AIConnectionTests {
         await connection.finishChecking()
         #expect(connection.provider == nil && !connection.canAsk && connection.problem == nil && !connection.isChecking)
         await #expect(throws: (any Error).self) { try await connection.titleAndTags(for: .sample) }
+    }
+
+    /// On a Mac that has it, Apple's writes without anything being set up, and only for what is saved from then on.
+    @Test func applesIsUsedUntilAnotherIsChosen() async {
+        var status = OnDeviceAI.Status.gettingReady
+        func open() -> AIConnection { AIConnection(defaults: defaults, keys: keys, session: session, appleStatus: { status }) }
+        let connection = open()
+        #expect(connection.provider == .apple && !connection.canAsk && connection.problem == .gettingReady)
+        #expect(abs(connection.start.timeIntervalSinceNow) < 5)
+        status = .turnedOff
+        #expect(connection.problem == .turnedOff)
+        status = .ready
+        connection.refresh()
+        await connection.finishChecking()
+        #expect(connection.canAsk && connection.problem == nil && connection.models.isEmpty)
+
+        let start = connection.start
+        #expect(open().canAsk && open().start == start)
+        connection.choose(nil)
+        await connection.finishChecking()
+        #expect(!connection.canAsk && open().provider == nil, "None stays none")
+        status = .unsupported
+        defaults.removePersistentDomain(forName: suite)
+        #expect(open().provider == nil && open().problem == nil)
     }
 
     @Test func aKeyIsKeptOnceItWorks() async throws {
