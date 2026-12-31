@@ -72,14 +72,14 @@ struct GeneralSettings: View {
                 SettingRow(
                     .openAtLogin,
                     summary: loginItem.needsApproval ? String(localized: "Allow Somewhere in System Settings to finish") : nil,
-                    fix: loginItem.needsApproval ? .init(title: openSystemSettings) { LoginItem.openSystemSettings() } : nil
+                    fix: loginItem.needsApproval ? .inSystemSettings(LoginItem.openSystemSettings) : nil
                 ) {
                     SomewhereSwitch(Setting.openAtLogin.title, isOn: Binding { loginItem.isOn } set: { loginItem.set($0) })
                 }
                 SettingRow(
                     .notifyWhenSaved,
                     summary: isBlocked ? String(localized: "Notifications from Somewhere are off in System Settings") : nil,
-                    fix: isBlocked ? .init(title: openSystemSettings) { SaveNotifier.openSystemSettings() } : nil
+                    fix: isBlocked ? .inSystemSettings(SaveNotifier.openSystemSettings) : nil
                 ) {
                     SomewhereSwitch(Setting.notifyWhenSaved.title, isOn: $notifies)
                 }
@@ -91,7 +91,7 @@ struct GeneralSettings: View {
                         shortcut.setting,
                         summary: needsPermission
                             ? String(localized: "Turn on Somewhere in \(AccessibilityPermission.pageName) to include selected text") : nil,
-                        fix: needsPermission ? .init(title: openSystemSettings) { AccessibilityPermission.openSystemSettings() } : nil
+                        fix: needsPermission ? .inSystemSettings(AccessibilityPermission.openSystemSettings) : nil
                     ) {
                         ShortcutControl(shortcut: shortcut, recorder: recorder)
                     }
@@ -112,7 +112,6 @@ struct GeneralSettings: View {
         .alert("Couldn’t open the library folder", isPresented: $couldNotShowLibrary) {}
     }
 
-    private var openSystemSettings: String { String(localized: "Open System Settings") }
     private var isBlocked: Bool { notifies && areNotificationsBlocked }
 
     private func refresh() async {

@@ -56,8 +56,8 @@ final class AIConnection {
         self.appleStatus = appleStatus
         chosenModel = defaults.string(forKey: Keys.model)
         if let chosen = defaults.string(forKey: Keys.provider) {
-            // Empty when none was chosen.
-            provider = AIProvider(rawValue: chosen)
+            // Empty when none was chosen. Settings can come from a Mac that has Apple's to one that doesn't.
+            provider = chosen == AIProvider.apple.rawValue && appleStatus() == .unsupported ? nil : AIProvider(rawValue: chosen)
         } else if appleStatus() != .unsupported {
             choose(.apple)
         }
@@ -166,7 +166,6 @@ final class AIConnection {
     private func load() {
         run { [self] in
             try await readKey()
-            guard provider != .apple else { return }
             let found = try await client().models()
             try Task.checkCancellation()
             models = found

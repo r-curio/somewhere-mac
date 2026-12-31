@@ -15,6 +15,10 @@ struct SettingRow<Control: View>: View {
     struct Fix {
         let title: String
         let action: () -> Void
+
+        static func inSystemSettings(_ open: @escaping () -> Void) -> Fix {
+            Fix(title: String(localized: "Open System Settings"), action: open)
+        }
     }
 
     init(_ setting: Setting, summary: String? = nil, fix: Fix? = nil, @ViewBuilder control: () -> Control) {

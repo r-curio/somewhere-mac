@@ -190,7 +190,9 @@ final class AIConnectionTests {
         connection.choose(nil)
         await connection.finishChecking()
         #expect(!connection.canAsk && open().provider == nil, "None stays none")
+        connection.choose(.apple)
         status = .unsupported
+        #expect(open().provider == nil, "Settings from another Mac")
         defaults.removePersistentDomain(forName: suite)
         #expect(open().provider == nil && open().problem == nil)
     }

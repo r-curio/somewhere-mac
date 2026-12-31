@@ -27,8 +27,11 @@ enum Summaries {
     ) -> LibraryBackfill<String> {
         // It can be read from any thread, but isn't marked as such.
         nonisolated(unsafe) let settings = defaults
-        // Older saves too when it costs nothing and they stay on this Mac.
-        let isIncluded: @MainActor @Sendable (Item) -> Bool = { connection.provider?.isOnThisMac == true || $0.createdAt >= connection.start }
+        // Older saves too when it costs nothing and they stay on this Mac. Apple's model is there without being asked
+        // for, so it doesn't go out to read the page of every link saved before.
+        let isIncluded: @MainActor @Sendable (Item) -> Bool = {
+            $0.createdAt >= connection.start || connection.provider == .ollama || (connection.provider == .apple && $0.type != .link)
+        }
         return LibraryBackfill(.init(
             name: "summary", settingKeys: [settingKey], canRun: { connection.canAsk },
             isNeeded: { $0.summary == nil && canHave($0) && isIncluded($0) },
@@ -39,8 +42,8 @@ enum Summaries {
                     guard settings.isOnByDefault(settingKey), await connection.canAsk, await isIncluded(item) else { return nil }
                     return try await summary(of: words, from: connection)
                 } catch AIFailure.refused {
-                    // Asking again won't help.
-                    return ""
+                    // Asking again won't help, but another AI may read a language that Apple's can't.
+                    return await connection.provider == .apple ? nil : ""
                 } catch {
                     logger.error("Could not summarise \(item.id): \(error)")
                     return nil

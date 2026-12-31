@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import FoundationModels
 
 /// Apple's language model, which runs on this Mac and sends nothing away.
@@ -16,7 +16,9 @@ enum OnDeviceAI {
         case ready
     }
 
-    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!
+    static func openSystemSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!)
+    }
 
     /// A view that reads this is drawn again when it changes.
     static var status: Status {
@@ -47,6 +49,9 @@ enum OnDeviceAI {
         }
     }
 
+    /// Without an end to a list a small model can go on until it runs out of room.
+    private static let maxListed = 10
+
     /// The same shape in Apple's terms: an object of texts and lists of texts.
     @available(macOS 26, *)
     static func generationSchema(_ schema: [String: Any]) throws -> GenerationSchema {
@@ -58,7 +63,7 @@ enum OnDeviceAI {
             let property = properties[name] ?? [:]
             return .init(
                 name: name, description: property["description"] as? String,
-                schema: property["type"] as? String == "array" ? DynamicGenerationSchema(arrayOf: text) : text
+                schema: property["type"] as? String == "array" ? DynamicGenerationSchema(arrayOf: text, maximumElements: maxListed) : text
             )
         }), dependencies: [])
     }

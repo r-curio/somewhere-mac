@@ -20,11 +20,13 @@ struct AIClient: Sendable {
 
     /// The models that can write, by name. Asking for them also checks the key.
     func models() async throws -> [Model] {
+        // Apple's comes with the Mac.
+        if provider == .apple { return [] }
         var query: [URLQueryItem] = []
         switch provider {
         case .openRouter:
             // Anyone may read its list, so the key is checked on its own.
-            _ = try await data(for: try request("key"))
+            _ = try await data(for: request("key"))
             query = [URLQueryItem(name: "supported_parameters", value: "structured_outputs")]
         case .anthropic: query = [URLQueryItem(name: "limit", value: "1000")]
         case .apple, .gemini, .mistral, .ollama, .openAI: break
@@ -45,12 +47,12 @@ struct AIClient: Sendable {
 
     /// `schema` is the JSON schema of `Answer`.
     func answer<Answer: Decodable>(_ text: String, instructions: String, schema: [String: Any], model: String) async throws -> Answer {
-        if provider == .apple { return try decoded(try await OnDeviceAI.answer(text, instructions: instructions, schema: schema)) }
+        if provider == .apple { return try await decoded(OnDeviceAI.answer(text, instructions: instructions, schema: schema)) }
         var request = try request(provider == .anthropic ? "messages" : "chat/completions")
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body(text, instructions: instructions, schema: schema, model: model))
-        return try decoded(try words(in: try await data(for: request)))
+        return try await decoded(words(in: data(for: request)))
     }
 
     private func decoded<Answer: Decodable>(_ words: String) throws -> Answer {

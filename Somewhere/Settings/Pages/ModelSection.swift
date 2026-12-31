@@ -23,8 +23,7 @@ struct ModelSection: View {
         SettingsSection(String(localized: "Model")) {
             SettingRow(
                 .ownAI, summary: problem(in: .provider) ?? privacy,
-                fix: connection.problem == .turnedOff
-                    ? .init(title: String(localized: "Open System Settings")) { NSWorkspace.shared.open(OnDeviceAI.settingsURL) } : nil
+                fix: [.turnedOff, .gettingReady].contains(connection.problem) ? .inSystemSettings(OnDeviceAI.openSystemSettings) : nil
             ) {
                 SomewhereValueMenu(
                     name: Setting.ownAI.title,
@@ -88,7 +87,7 @@ struct ModelSection: View {
         case .limit: String(localized: "Out of credit, or asked too often")
         case .unusableModel, .refused: String(localized: "This model can’t do it, try another")
         case .turnedOff: String(localized: "Turn on Apple Intelligence in System Settings")
-        case .gettingReady: String(localized: "Getting ready, which can take a while")
+        case .gettingReady: String(localized: "Getting ready, needs Siri and your Mac in the same language")
         case .unreachable:
             switch connection.provider {
             case .apple: String(localized: "It didn’t answer, and is asked again later")

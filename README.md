@@ -92,7 +92,7 @@ Each new save without a title or tags gets some while the library window is open
 
 ### Summaries
 
-Links, PDFs, posts, and quotes and notes of 300 characters or more get a summary of a sentence or two, shown beside the selected save. For a link, Somewhere reads the page again, as anyone not signed in would see it. At most 3,000 characters are sent, from the start of the text. With Apple's model or Ollama, saves from before get one too, newest first, as nothing leaves the Mac and it costs nothing. With a key, only new saves do, and an older one gets it with Write summary in the inspector. A summary can be edited, and one that is cleared isn't written again unless you ask. Search finds its words. It can be turned off with Write summaries. The code is in `Somewhere/AI/Summaries.swift`.
+Links, PDFs, posts, and quotes and notes of 300 characters or more get a summary of a sentence or two, shown beside the selected save. For a link, Somewhere reads the page again, as anyone not signed in would see it. At most 3,000 characters are sent, from the start of the text. With Ollama, saves from before get one too, newest first, as nothing leaves the Mac and it costs nothing. So they do with Apple's model, except links, whose pages it would have to read without anyone asking. With a key, only new saves do, and an older one gets it with Write summary in the inspector. A summary can be edited, and one that is cleared isn't written again unless you ask. Search finds its words. It can be turned off with Write summaries. The code is in `Somewhere/AI/Summaries.swift`.
 
 ### Suggested Spaces
 
