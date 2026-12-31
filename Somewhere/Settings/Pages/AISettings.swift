@@ -13,6 +13,11 @@ extension Setting {
         summary: String(localized: "Show saves like the selected one beside it"),
         keywords: String(localized: "related alike look inspector")
     )
+    static let titlesAndTags = Setting(
+        id: "titlesAndTags", page: .ai, title: String(localized: "Write titles and tags"),
+        summary: String(localized: "Name and tag each new save, without changing what you wrote"),
+        keywords: String(localized: "organise automatic name label")
+    )
     static let suggestSpaces = Setting(
         id: "suggestSpaces", page: .ai, title: String(localized: "Suggest a Space"),
         summary: String(localized: "Show where a save in Unsorted could go, from what you filed before"),
@@ -45,7 +50,7 @@ extension Setting {
         keywords: String(localized: "copy connect configuration JSON")
     )
 
-    static let ai = [searchByMeaning, similarSaves, textInScreenshots, suggestSpaces, sortAutomatically, mcpServer, setupPrompt, setupText]
+    static let ai = [ownAI, searchByMeaning, similarSaves, textInScreenshots, titlesAndTags, suggestSpaces, sortAutomatically, mcpServer, setupPrompt, setupText]
 
     /// The same setting, greyed out while something else has to be turned on first.
     func available(_ isAvailable: Bool) -> Setting {
@@ -56,11 +61,13 @@ extension Setting {
 }
 
 struct AISettings: View {
+    private let connection = AIConnection.shared
     /// The read-only MCP server, off until turned on here.
     @AppStorage(MCPSetting.key) private var isServerOn = false
     @AppStorage(TextBackfill.settingKey) private var readsText = true
     @AppStorage(WordMeaning.settingKey) private var searchesByMeaning = true
     @AppStorage(SimilarSaves.settingKey) private var showsSimilar = true
+    @AppStorage(TitlesAndTags.settingKey) private var writesTitles = true
     @AppStorage(SpaceSuggestions.settingKey) private var suggestsSpaces = true
     @AppStorage(AutomaticSorting.settingKey) private var sortsSince = 0.0
 
@@ -69,12 +76,14 @@ struct AISettings: View {
     }
 
     var body: some View {
+        ModelSection(connection: connection)
         SettingsSection(String(localized: "Finding")) {
             SettingRow(.searchByMeaning) { SomewhereSwitch(Setting.searchByMeaning.title, isOn: $searchesByMeaning) }
             SettingRow(.similarSaves) { SomewhereSwitch(Setting.similarSaves.title, isOn: $showsSimilar) }
             SettingRow(.textInScreenshots) { SomewhereSwitch(Setting.textInScreenshots.title, isOn: $readsText) }
         }
         SettingsSection(String(localized: "Organising")) {
+            SettingRow(.titlesAndTags.available(connection.model != nil)) { SomewhereSwitch(Setting.titlesAndTags.title, isOn: $writesTitles) }
             SettingRow(.suggestSpaces) { SomewhereSwitch(Setting.suggestSpaces.title, isOn: $suggestsSpaces) }
             // It files what is suggested, so it goes off with the suggestions.
             SettingRow(.sortAutomatically.available(suggestsSpaces)) { SomewhereSwitch(Setting.sortAutomatically.title, isOn: sortsAutomatically) }
