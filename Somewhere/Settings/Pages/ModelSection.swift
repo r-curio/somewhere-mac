@@ -22,17 +22,11 @@ struct ModelSection: View {
     var body: some View {
         SettingsSection(String(localized: "Model")) {
             SettingRow(.ownAI, summary: problem(in: .provider) ?? privacy) {
-                Menu {
-                    Picker(Setting.ownAI.title, selection: Binding { connection.provider } set: { connection.choose($0) }) {
-                        Text("None").tag(AIProvider?.none)
-                        ForEach(AIProvider.allCases) { Text($0.name).tag(AIProvider?.some($0)) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } label: {
-                    SomewhereMenuValue(connection.provider?.name ?? String(localized: "None"))
-                }
-                .modifier(ValueMenu(name: Setting.ownAI.title))
+                SomewhereValueMenu(
+                    name: Setting.ownAI.title,
+                    choices: [.init(value: nil, name: String(localized: "None"))] + AIProvider.allCases.map { .init(value: $0, name: $0.name) },
+                    selection: Binding { connection.provider } set: { connection.choose($0) }, placeholder: ""
+                )
             }
             if connection.provider?.needsKey == true {
                 SettingRow(.ownAIKey, summary: problem(in: .key) ?? (connection.hasKey ? String(localized: "Kept in your Keychain") : nil)) {
@@ -44,30 +38,21 @@ struct ModelSection: View {
             }
             if hasModels {
                 SettingRow(.ownAIModel, summary: problem(in: .model)) {
-                    Menu {
-                        Picker(Setting.ownAIModel.title, selection: Binding { connection.model } set: { $0.map(connection.choose(model:)) }) {
-                            ForEach(connection.models) { Text($0.name).tag(String?.some($0.id)) }
-                        }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
-                    } label: {
-                        SomewhereMenuValue(modelName)
-                    }
-                    .modifier(ValueMenu(name: Setting.ownAIModel.title))
+                    SomewhereValueMenu(
+                        name: Setting.ownAIModel.title, choices: connection.models.map { .init(value: $0.id, name: $0.name) },
+                        selection: Binding { connection.model } set: { $0.map(connection.choose(model:)) },
+                        placeholder: connection.model ?? String(localized: "Choose")
+                    )
                     .shakes(with: connection.refusals)
                 }
                 .transition(.somewhereRise(from: .top))
             }
         }
         .animatesLayout(with: [connection.provider?.name, hasModels.description])
-        .task { connection.load() }
+        .task { connection.refresh() }
     }
 
     private var hasModels: Bool { connection.model != nil || !connection.models.isEmpty }
-
-    private var modelName: String {
-        connection.models.first { $0.id == connection.model }?.name ?? connection.model ?? String(localized: "Choose")
-    }
 
     /// Before anything is chosen, the row's own line says it.
     private var privacy: String? {
@@ -84,14 +69,14 @@ struct ModelSection: View {
     private func problem(in row: Row) -> String? {
         let needsKey = connection.provider?.needsKey == true
         let place: Row = switch connection.problem {
-        case .badKey, .notKept: needsKey ? .key : .provider
+        case .badKey, .keychain: needsKey ? .key : .provider
         case nil: hasModels ? .model : needsKey && !connection.hasKey ? .key : .provider
         default: hasModels ? .model : .provider
         }
         guard row == place else { return nil }
         return switch connection.problem {
         case .badKey: String(localized: "This key doesn’t work")
-        case .notKept: String(localized: "The Keychain didn’t take this key")
+        case .keychain: String(localized: "Your Keychain didn’t allow it")
         case .limit: String(localized: "Out of credit, or asked too often")
         case .unusableModel, .refused: String(localized: "This model can’t do it, try another")
         case .unreachable:
@@ -126,19 +111,5 @@ private struct KeyControl: View {
             }
         }
         .animation(.somewhereQuick, value: connection.hasKey)
-    }
-}
-
-/// A menu that looks like the value it sets.
-private struct ValueMenu: ViewModifier {
-    let name: String
-
-    func body(content: Content) -> some View {
-        content
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
-            .fixedSize()
-            .accessibilityLabel(name)
     }
 }

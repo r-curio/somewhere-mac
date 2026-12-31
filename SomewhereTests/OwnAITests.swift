@@ -105,6 +105,7 @@ struct AIClientTests {
         await #expect(throws: AIFailure.badKey) { try await AIClient(provider: .gemini, key: "x", session: FakeAI.session { _, _ in (400, "{}") }).models() }
         await #expect(throws: AIFailure.unreachable) { try await AIClient(provider: .ollama, session: FakeAI.session { _, _ in nil }).models() }
         await #expect(throws: AIFailure.unreachable) { try await AIClient(provider: .ollama, session: FakeAI.session { _, _ in (200, "<html>") }).models() }
+        await #expect(throws: AIFailure.unreachable) { try await AIClient(provider: .ollama, session: FakeAI.session { _, _ in (404, "") }).models() }
     }
 
     @Test(arguments: [
@@ -133,6 +134,8 @@ final class AIConnectionTests {
         keys = AIKeys(service: suite)
         session = FakeAI.session { [good, isDown] request, body in
             guard !isDown.withLock({ $0 }) else { return nil }
+            let words = (body["messages"] as? [[String: String]])?.last?["content"] ?? ""
+            if words.contains("Forbidden") { return (403, "{}") }
             let key = request.value(forHTTPHeaderField: "Authorization")?.replacing("Bearer ", with: "")
             guard request.url?.host() == "127.0.0.1" || good.withLock({ $0.contains(key ?? "") }) else { return (401, "{}") }
             if request.httpMethod == "GET" { return (200, #"{"data":[{"id":"small"},{"id":"broken"}]}"#) }
@@ -141,7 +144,7 @@ final class AIConnectionTests {
     }
 
     deinit {
-        for provider in AIProvider.allCases { keys.set(nil, for: provider) }
+        for provider in AIProvider.allCases { try? keys.set(nil, for: provider) }
         UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
@@ -162,13 +165,13 @@ final class AIConnectionTests {
 
     @Test func nothingIsChosenAtFirst() async {
         let connection = connection()
-        connection.load()
+        connection.refresh()
         await connection.finishChecking()
         #expect(connection.provider == nil && !connection.canAsk && connection.problem == nil && !connection.isChecking)
         await #expect(throws: (any Error).self) { try await connection.titleAndTags(for: .sample) }
     }
 
-    @Test func aKeyIsKeptOnceItWorks() async {
+    @Test func aKeyIsKeptOnceItWorks() async throws {
         let connection = connection()
         connection.choose(.openAI)
         await connection.finishChecking()
@@ -176,12 +179,13 @@ final class AIConnectionTests {
 
         connection.submit(key: "bad")
         await connection.finishChecking()
-        #expect(connection.problem == .badKey && !connection.hasKey && connection.refusals == 1 && keys.key(for: .openAI) == nil)
+        #expect(connection.problem == .badKey && !connection.hasKey && connection.refusals == 1)
+        #expect(try keys.key(for: .openAI) == nil)
 
         connection.submit(key: "  good\n")
         await connection.finishChecking()
         #expect(connection.problem == nil && connection.hasKey && connection.models.map(\.id) == ["broken", "small"])
-        #expect(keys.key(for: .openAI) == "good" && !connection.canAsk, "No model yet")
+        #expect(try keys.key(for: .openAI) == "good" && !connection.canAsk, "No model yet")
         #expect(!defaults.dictionaryRepresentation().values.contains { "\($0)".contains("good") })
     }
 
@@ -207,7 +211,7 @@ final class AIConnectionTests {
         #expect(!connection.canAsk && connection.models.isEmpty && self.connection().provider == nil)
     }
 
-    @Test func eachProviderKeepsItsOwnKey() async {
+    @Test func eachProviderKeepsItsOwnKey() async throws {
         let connection = await connected()
         connection.choose(.mistral)
         await connection.finishChecking()
@@ -217,7 +221,8 @@ final class AIConnectionTests {
         #expect(connection.hasKey && !connection.models.isEmpty && connection.model == nil)
         connection.removeKey()
         await connection.finishChecking()
-        #expect(!connection.hasKey && connection.models.isEmpty && keys.key(for: .openAI) == nil)
+        #expect(!connection.hasKey && connection.models.isEmpty)
+        #expect(try keys.key(for: .openAI) == nil)
     }
 
     /// Choosing quickly must not leave the first one's models under the second.
@@ -229,6 +234,44 @@ final class AIConnectionTests {
         #expect(connection.provider == .openAI && connection.models.isEmpty && !connection.isChecking)
     }
 
+    @Test func aKeyNeverGoesToAnotherProvider() async throws {
+        let connection = connection()
+        connection.choose(.openAI)
+        connection.submit(key: "good")
+        // Before the answer is in.
+        connection.choose(.mistral)
+        await connection.finishChecking()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(connection.provider == .mistral && !connection.hasKey && connection.models.isEmpty)
+        #expect(try keys.key(for: .mistral) == nil)
+    }
+
+    /// Settings looks again each time it opens, which must not end what is being tried.
+    @Test func lookingAgainLeavesACheckAlone() async {
+        let connection = connection()
+        connection.choose(.ollama)
+        await connection.finishChecking()
+        connection.choose(model: "small")
+        connection.refresh()
+        await connection.finishChecking()
+        #expect(connection.model == "small")
+    }
+
+    /// Or it would hold up all the others, and be sent over and over.
+    @Test func aSaveTheServiceWontTakeIsNotTheServicesFault() async {
+        let connection = await connected()
+        await #expect(throws: AIFailure.refused) { try await connection.titleAndTags(for: ItemDescription(Item(type: .note, text: "Forbidden"))) }
+        #expect(connection.canAsk && connection.problem == nil)
+    }
+
+    @Test func closingTheWindowIsNotAProblem() async {
+        let connection = await connected()
+        let asking = Task { try await connection.titleAndTags(for: .sample) }
+        asking.cancel()
+        _ = await asking.result
+        #expect(connection.canAsk && connection.problem == nil)
+    }
+
     @Test func itPausesWhenTheServiceIsDown() async throws {
         let connection = await connected()
         isDown.withLock { $0 = true }
@@ -236,7 +279,7 @@ final class AIConnectionTests {
         #expect(!connection.canAsk && connection.problem == .unreachable && connection.model == "small")
         isDown.withLock { $0 = false }
         // Opening Settings checks it, and it goes on.
-        connection.load()
+        connection.refresh()
         await connection.finishChecking()
         #expect(connection.canAsk && connection.problem == nil)
         good.withLock { $0 = [] }

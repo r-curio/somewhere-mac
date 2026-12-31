@@ -239,6 +239,18 @@ final class TitlesAndTagsBackfillTests {
         #expect(try store.item(id: new.id).tags == ["new"])
     }
 
+    @Test func turningItOffWhileAPictureIsReadSendsNothing() async throws {
+        let shot = try await shot(), suite = suite
+        try await run(make(label: { _ in
+            UserDefaults(suiteName: suite)?.set(false, forKey: TitlesAndTags.settingKey)
+            return ["beach"]
+        }) { _ in
+            Issue.record("Sent after it was turned off")
+            return .init(title: "AI", tags: ["ai"])
+        })
+        #expect(try store.item(id: shot.id) == shot)
+    }
+
     @Test func aSaveMadeWhileItWasDownGetsAnotherTurn() async throws {
         let isDown = OSAllocatedUnfairLock(initialState: true), shot = try await shot()
         let connection = connection { _ in
@@ -249,7 +261,7 @@ final class TitlesAndTagsBackfillTests {
         try await run(titles)
         #expect(try store.item(id: shot.id) == shot && !connection.canAsk)
         isDown.withLock { $0 = false }
-        connection.load()
+        connection.refresh()
         await connection.finishChecking()
         try await run(titles)
         #expect(try store.item(id: shot.id).title == "Back")

@@ -37,9 +37,10 @@ enum TitlesAndTags {
     ) -> LibraryBackfill<Found> {
         // It can be read from any thread, but isn't marked as such.
         nonisolated(unsafe) let settings = defaults
+        let isNew: @MainActor @Sendable (Item) -> Bool = { $0.createdAt >= connection.start }
         return LibraryBackfill(.init(
             name: "title and tags", settingKeys: [settingKey], canRun: { connection.canAsk },
-            isNeeded: { $0.createdAt >= connection.start && isNeeded($0) },
+            isNeeded: { isNew($0) && isNeeded($0) },
             make: { item, library in
                 var item = item
                 var found = Found(draft: Draft(title: "", tags: []))
@@ -52,6 +53,8 @@ enum TitlesAndTags {
                 let document = item.type == .pdf ? store.originalURL(for: item).flatMap(ItemDescription.words) : nil
                 let description = ItemDescription(item, document: document)
                 guard description.text != nil else { return found }
+                // Reading it took a while. By now this may be off, or another AI chosen that shouldn't get this save.
+                guard settings.isOnByDefault(settingKey), await connection.canAsk, await isNew(item) else { return nil }
                 do {
                     found.draft = tidied(try await connection.titleAndTags(for: description), for: item, spelledAs: library)
                 } catch AIFailure.refused {

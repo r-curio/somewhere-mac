@@ -48,12 +48,9 @@ final class AIConnection {
 
     // MARK: In Settings
 
-    /// Finds the models of the provider in use, which also shows whether it still works.
-    func load() {
-        run { [self] in
-            try await readKey()
-            models = try await client().models()
-        }
+    /// Looks again whether it works, unless something is being tried already.
+    func refresh() {
+        if !isChecking { load() }
     }
 
     func choose(_ provider: AIProvider?) {
@@ -70,19 +67,20 @@ final class AIConnection {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let provider, !text.isEmpty else { return }
         run { [self] in
-            models = try await AIClient(provider: provider, key: text, session: session).models()
-            let keys = keys
-            guard await Self.offMain({ keys.set(text, for: provider) }) else { throw AIFailure.notKept }
+            let found = try await AIClient(provider: provider, key: text, session: session).models()
+            try await inKeychain { try $0.set(text, for: provider) }
+            models = found
             key = text
         }
     }
 
     func removeKey() {
         guard let provider else { return }
-        key = nil
-        forgetModel()
-        let keys = keys
-        run { _ = await Self.offMain { keys.set(nil, for: provider) } }
+        run { [self] in
+            try await inKeychain { try $0.set(nil, for: provider) }
+            key = nil
+            forgetModel()
+        }
     }
 
     /// Tries it first, as a list doesn't say what its models can do.
@@ -90,6 +88,7 @@ final class AIConnection {
         guard id != model else { return }
         run { [self] in
             _ = try await TitlesAndTags.write(.sample, with: client(), model: id)
+            try Task.checkCancellation()
             if model == nil {
                 // Saves have dates in whole seconds.
                 defaults.set(Date.now.timeIntervalSinceReferenceDate.rounded(.down), forKey: Keys.start)
@@ -105,15 +104,28 @@ final class AIConnection {
         guard let provider, let model else { throw AIFailure.unusableModel }
         do {
             try await readKey()
-            let draft = try await TitlesAndTags.write(save, with: client(), model: model)
+            let draft = try await Self.titleAndTags(for: save, from: client(), model: model)
             if provider == self.provider { problem = nil }
             return draft
         } catch let failure as AIFailure where failure != .refused {
-            if provider == self.provider {
+            // It may be another one by now.
+            if provider == self.provider, model == self.model {
                 problem = failure
-                pausedUntil = .now + Self.pause
+                // The Keychain asks the user, which is not something to repeat.
+                pausedUntil = failure == .keychain ? .distantFuture : .now + Self.pause
             }
             throw failure
+        }
+    }
+
+    /// Tells a service that is down from a save it won't take: that one it turns down again right after
+    /// answering something harmless.
+    private static func titleAndTags(for save: ItemDescription, from client: AIClient, model: String) async throws -> TitlesAndTags.Draft {
+        do {
+            return try await TitlesAndTags.write(save, with: client, model: model)
+        } catch let failure as AIFailure where failure != .refused && failure != .limit {
+            _ = try await TitlesAndTags.write(.sample, with: client, model: model)
+            do { return try await TitlesAndTags.write(save, with: client, model: model) } catch is AIFailure { throw AIFailure.refused }
         }
     }
 
@@ -124,15 +136,32 @@ final class AIConnection {
         return AIClient(provider: provider, key: key, session: session)
     }
 
-    /// The Keychain is only opened when the key is needed, and may ask the user first.
+    /// Finds the models of the provider in use, which also shows whether it still works.
+    private func load() {
+        run { [self] in
+            try await readKey()
+            let found = try await client().models()
+            try Task.checkCancellation()
+            models = found
+        }
+    }
+
+    /// The Keychain is only opened when the key is needed, as it may ask the user first.
     private func readKey() async throws {
         guard let provider, provider.needsKey, key == nil else { return }
-        let keys = keys
-        let found = await Self.offMain { keys.key(for: provider) }
+        let found = try await inKeychain { try $0.key(for: provider) }
         guard provider == self.provider else { throw CancellationError() }
         key = found
         // Without one there is nothing to ask yet, which is only a problem once a model is chosen.
         if found == nil { if model == nil { throw CancellationError() } else { throw AIFailure.badKey } }
+    }
+
+    /// Off the main thread, as it waits for the user's answer.
+    private func inKeychain<Value: Sendable>(_ work: @escaping @Sendable (AIKeys) throws -> Value) async throws -> Value {
+        let keys = keys
+        let value = try await Task.detached { try work(keys) }.value
+        try Task.checkCancellation()
+        return value
     }
 
     private func forgetModel() {
@@ -160,8 +189,4 @@ final class AIConnection {
 
     /// For tests.
     func finishChecking() async { await check?.value }
-
-    nonisolated private static func offMain<Value: Sendable>(_ work: @escaping @Sendable () -> Value) async -> Value {
-        await Task.detached(operation: work).value
-    }
 }

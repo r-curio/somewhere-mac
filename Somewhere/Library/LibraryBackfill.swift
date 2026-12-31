@@ -95,7 +95,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
                 done.insert(item.id)
                 if let value = await work.make(item, items) {
                     finished[item.id] = value
-                } else if !work.canRun() {
+                } else if !isOn || !work.canRun() {
                     // It wasn't about this save, so it gets another turn.
                     done.remove(item.id)
                 }

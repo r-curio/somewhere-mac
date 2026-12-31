@@ -39,8 +39,8 @@ enum AIFailure: Error, Equatable {
     /// The model is gone, or can't answer in the shape asked for.
     case unusableModel
     case unreachable
-    /// The Keychain won't take the key.
-    case notKept
+    /// It is locked, or the user said no.
+    case keychain
     /// It won't answer this one save, however often it is asked.
     case refused
 }

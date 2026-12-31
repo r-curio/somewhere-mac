@@ -5,22 +5,26 @@ import Security
 struct AIKeys: Sendable {
     var service = "com.rcurio.Nen.AI"
 
-    func key(for provider: AIProvider) -> String? {
+    /// `nil` when there is none.
+    func key(for provider: AIProvider) throws -> String? {
         var query = query(for: provider)
         query[kSecReturnData] = true
         var found: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        switch SecItemCopyMatching(query as CFDictionary, &found) {
+        case errSecSuccess: return (found as? Data).flatMap { String(data: $0, encoding: .utf8) }
+        case errSecItemNotFound: return nil
+        default: throw AIFailure.keychain
+        }
     }
 
-    /// Takes the place of the key before. `nil` removes it. False if the Keychain won't.
-    @discardableResult
-    func set(_ key: String?, for provider: AIProvider) -> Bool {
+    /// Takes the place of the key before. `nil` removes it.
+    func set(_ key: String?, for provider: AIProvider) throws {
         let query = query(for: provider)
         let removed = SecItemDelete(query as CFDictionary)
-        guard let key else { return removed == errSecSuccess || removed == errSecItemNotFound }
+        guard removed == errSecSuccess || removed == errSecItemNotFound else { throw AIFailure.keychain }
+        guard let key else { return }
         let new = query.merging([kSecValueData: Data(key.utf8), kSecAttrLabel: "Somewhere"]) { $1 }
-        return SecItemAdd(new as CFDictionary, nil) == errSecSuccess
+        guard SecItemAdd(new as CFDictionary, nil) == errSecSuccess else { throw AIFailure.keychain }
     }
 
     private func query(for provider: AIProvider) -> [CFString: Any] {

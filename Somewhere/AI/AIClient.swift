@@ -33,8 +33,9 @@ struct AIClient: Sendable {
         do {
             list = try decode(try await data(for: request("models", query: query)))
         } catch AIFailure.unusableModel {
-            // Nothing else can be wrong with this request. Gemini answers a bad key like this.
-            throw AIFailure.badKey
+            // Nothing but the key can be wrong with this request. Gemini answers a bad one like this. Where there
+            // is no key, something else is answering.
+            throw provider.needsKey ? AIFailure.badKey : .unreachable
         }
         // Those Ollama runs on its own servers would break the promise that nothing leaves this Mac.
         let usable = list.data.filter { $0.canWrite && !(provider == .ollama && $0.id.hasSuffix("cloud")) }
@@ -90,6 +91,7 @@ struct AIClient: Sendable {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            try Task.checkCancellation()
             throw AIFailure.unreachable
         }
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
