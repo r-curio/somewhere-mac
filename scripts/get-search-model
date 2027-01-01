@@ -1,0 +1,64 @@
+#!/bin/zsh
+# Makes the model behind search by meaning, in Models/SearchModel, which is git-ignored. Run it once.
+# Builds copy it into the app. It needs uv (brew install uv), and downloads about 1.5 GB to a temporary folder.
+#
+# It is Google's EmbeddingGemma 2 (Apache 2.0) without the part that listens to sound, its weights rounded to
+# 4 or 6 bits. Changing anything here makes other numbers, so raise `SearchModel.revision` too.
+set -euo pipefail
+cd "${0:A:h}/.."
+temporary=$(mktemp -d)
+trap 'rm -rf "$temporary"' EXIT
+HF_HOME="$temporary/huggingface" uv run --no-project --python 3.12 --with 'mlx==0.33.0' --with 'huggingface_hub==2.9.0' python - "$temporary/model" <<'PYTHON'
+import json, pathlib, shutil, struct, sys
+import mlx.core as mx
+from huggingface_hub import snapshot_download
+
+REPOSITORY, REVISION = "google/embeddinggemma-2", "f9972ac22e696a105c482202646979e33e4b5a1e"
+BITS, GROUP = 4, 32
+# What reads and writes the meaning of words, which short notes need more exactly. It is a small part of the whole.
+FINER = ("language_model.layers.", "language_model.ple.", "language_model.embedding_projection")
+WHOLE = {"vision_tower.patch_embedder.input_proj", "embed_vision.embedding_projection"}
+files = ["config.json", "processor_config.json", "tokenizer.json", "model.safetensors"]
+source = pathlib.Path(snapshot_download(REPOSITORY, revision=REVISION, allow_patterns=files))
+target = pathlib.Path(sys.argv[1]); target.mkdir(parents=True)
+shutil.copyfile(source / "processor_config.json", target / "processor_config.json")
+
+# For `SearchModelWords`: every piece of a word in the order of its number, each as the place its merge has in
+# line (-1 for none), its length and its bytes.
+words = json.loads((source / "tokenizer.json").read_text())["model"]
+order = {}
+for place, pair in enumerate(words["merges"]): order.setdefault("".join(pair), place)
+pieces = sorted(words["vocab"], key=words["vocab"].get)
+assert [words["vocab"][piece] for piece in pieces] == list(range(len(pieces)))
+with open(target / "words.bin", "wb") as file:
+    for piece in pieces:
+        text = piece.encode()
+        file.write(struct.pack("<iH", order.get(piece, -1), len(text)) + text)
+
+config = json.loads((source / "config.json").read_text())
+config["audio_config"] = None
+config["quantization"] = {"group_size": GROUP, "bits": BITS}
+
+weights = {}
+for name, value in mx.load(str(source / "model.safetensors")).items():
+    if "audio" in name: continue
+    path = name.removesuffix(".weight")
+    # Only the large tables. Norms and the picture's positions are small and lose more. Pictures come in through
+    # WHOLE, and mean something else entirely when those are rounded.
+    if path in WHOLE:
+        weights[name] = value
+        config["quantization"][path] = False
+    elif name.endswith(".weight") and value.ndim == 2 and value.shape[1] % GROUP == 0:
+        bits = 6 if path.startswith(FINER) else BITS
+        if bits != BITS: config["quantization"][path] = {"group_size": GROUP, "bits": bits}
+        rounded, scales, biases = mx.quantize(value, group_size=GROUP, bits=bits)
+        weights |= {name: rounded, path + ".scales": scales, path + ".biases": biases}
+    else:
+        weights[name] = value
+mx.save_safetensors(str(target / "model.safetensors"), weights, metadata={"format": "mlx"})
+(target / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True))
+PYTHON
+mkdir -p Models
+rm -rf Models/SearchModel
+mv "$temporary/model" Models/SearchModel
+du -sh Models/SearchModel

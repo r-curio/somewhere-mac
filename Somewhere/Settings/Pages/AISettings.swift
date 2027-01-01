@@ -65,6 +65,7 @@ extension Setting {
 
 struct AISettings: View {
     private let connection = AIConnection.shared
+    private let reading = ReadingProgress.shared
     /// The read-only MCP server, off until turned on here.
     @AppStorage(MCPSetting.key) private var isServerOn = false
     @AppStorage(TextBackfill.settingKey) private var readsText = true
@@ -79,10 +80,16 @@ struct AISettings: View {
         Binding { sortsSince > 0 } set: { sortsSince = $0 ? Date.now.timeIntervalSinceReferenceDate : 0 }
     }
 
+    /// What it can find grows while it is reading.
+    private var readingSummary: String? {
+        guard searchesByMeaning, let left = reading.left else { return nil }
+        return String(localized: "Reading your library: \(left.total - left.count) of \(left.total) saves done")
+    }
+
     var body: some View {
         ModelSection(connection: connection)
         SettingsSection(String(localized: "Finding")) {
-            SettingRow(.searchByMeaning) { SomewhereSwitch(Setting.searchByMeaning.title, isOn: $searchesByMeaning) }
+            SettingRow(.searchByMeaning, summary: readingSummary) { SomewhereSwitch(Setting.searchByMeaning.title, isOn: $searchesByMeaning) }
             SettingRow(.similarSaves) { SomewhereSwitch(Setting.similarSaves.title, isOn: $showsSimilar) }
             SettingRow(.textInScreenshots) { SomewhereSwitch(Setting.textInScreenshots.title, isOn: $readsText) }
         }

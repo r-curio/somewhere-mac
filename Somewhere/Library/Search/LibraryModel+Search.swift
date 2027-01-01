@@ -102,16 +102,58 @@ extension LibraryModel {
         let items = searchedItems
         // Only in the place that is open: the best match elsewhere says nothing about those here.
         let place = defaults?.isOnByDefault(WordMeaning.settingKey) ?? true ? Set(self.items(in: section).map(\.id)) : []
+        let meaning = meaning
         textSearch = Task {
-            let found = await Task.detached(priority: .userInitiated) {
-                let exact = (try? index?.search(text, inTrash: inTrash)) ?? Self.plainSearch(text, in: items)
-                // The words themselves first, then what is only about them.
-                return exact + ((try? index?.searchByMeaning(text, among: place.subtracting(exact))) ?? [])
+            let words = await Task.detached(priority: .userInitiated) {
+                (try? index?.searchWords(text, inTrash: inTrash)) ?? (saves: Self.plainSearch(text, in: items), pages: [])
             }.value
             guard !Task.isCancelled else { return }
-            textMatches = found
-            keepSelectionValid()
+            // A word in only a few pages says which one it is. One in many says little, so those go last.
+            let isTelling = words.pages.count <= Self.tellingPages
+            let exact = isTelling ? words.saves + words.pages : words.saves
+            // The words themselves never wait long for the rest. With none to show, what was there stays meanwhile.
+            let hurry = Task {
+                guard !exact.isEmpty, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                show(exact)
+            }
+            let related = await withTaskCancellationHandler {
+                await Self.related(to: text, among: place.subtracting(exact), in: index, meaning: meaning)
+            } onCancel: {
+                hurry.cancel()
+            }
+            hurry.cancel()
+            guard !Task.isCancelled else { return }
+            let known = Set(related)
+            show(exact + related + (isTelling ? [] : words.pages.filter { !known.contains($0) }))
         }
+    }
+
+    private static let tellingPages = 5
+
+    private func show(_ found: [UUID]) {
+        guard textMatches != found else { return }
+        textMatches = found
+        keepSelectionValid()
+    }
+
+    /// What is about the words without having them. Saves the model hasn't read yet, or all when there is none, are
+    /// found with the word embedding in macOS.
+    nonisolated private static func related(
+        to text: String, among place: Set<UUID>, in index: LibraryIndex?, meaning: (any MeaningModel)?
+    ) async -> [UUID] {
+        guard let index, !place.isEmpty else { return [] }
+        let close = await closest(to: text, among: place, in: index, meaning: meaning)
+        guard !Task.isCancelled else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            close.found + ((try? index.searchByMeaning(text, among: place.subtracting(close.read))) ?? [])
+        }.value
+    }
+
+    nonisolated private static func closest(
+        to text: String, among place: Set<UUID>, in index: LibraryIndex, meaning: (any MeaningModel)?
+    ) async -> (found: [UUID], read: Set<UUID>) {
+        guard let meaning, text.contains(where: \.isLetter), let search = try? await meaning.meaning(ofSearch: text) else { return ([], []) }
+        return await Task.detached(priority: .userInitiated) { (try? index.search(for: search, among: place)) ?? ([], []) }.value
     }
 
     /// Used when the index can't be opened: the same words, without the ranking.

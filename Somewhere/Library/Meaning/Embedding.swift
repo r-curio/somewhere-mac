@@ -46,3 +46,35 @@ struct SaveEmbeddings: Sendable {
         return likeness
     }
 }
+
+/// Every part of every save, side by side so that all can be compared at once.
+struct SavedParts: Sendable {
+    private var values: [Float] = []
+    private var size = 0
+    /// Each save and how many parts it has, in the same order.
+    private var saves: [(id: UUID, count: Int)] = []
+
+    /// The parts of one save come one after another.
+    mutating func append(_ part: Embedding, of id: UUID) {
+        if size == 0 { size = part.values.count }
+        guard part.values.count == size else { return }
+        values += part.values
+        if saves.last?.id == id { saves[saves.count - 1].count += 1 } else { saves.append((id, 1)) }
+    }
+
+    /// How close the closest part of each save is.
+    func closeness(to other: Embedding) -> [UUID: Double] {
+        guard size > 0, other.values.count == size else { return [:] }
+        let count = values.count / size
+        var all = [Float](repeating: 0, count: count)
+        vDSP_mmul(values, 1, other.values, 1, &all, 1, vDSP_Length(count), 1, vDSP_Length(size))
+        var closeness: [UUID: Double] = [:]
+        closeness.reserveCapacity(saves.count)
+        var start = 0
+        for save in saves {
+            closeness[save.id] = Double(vDSP.maximum(all[start..<start + save.count]))
+            start += save.count
+        }
+        return closeness
+    }
+}

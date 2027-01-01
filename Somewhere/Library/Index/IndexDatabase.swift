@@ -7,7 +7,7 @@ import SQLite3
 struct IndexDatabase: Sendable {
     /// Bump the first number whenever the tables, or what is put in them, change. Older files are
     /// thrown away and rebuilt, so there are no migrations.
-    static let schemaVersion = 5 * 1_000 + WordMeaning.revision
+    static let schemaVersion = (6 * 100 + SearchModel.revision) * 1_000 + WordMeaning.revision
 
     let pool: DatabasePool
     private let url: URL
@@ -86,14 +86,26 @@ struct IndexDatabase: Sendable {
                 original TEXT,
                 width INTEGER,
                 height INTEGER,
-                pictureStamp TEXT
+                pictureStamp TEXT,
+                -- The file with its page's words, when it has one.
+                page TEXT
             );
             -- What each item is about. Empty when that can't be told from its words.
             CREATE TABLE meaning (item INTEGER PRIMARY KEY, embedding BLOB NOT NULL);
             -- How each picture looks. By id, as looking is slow and a picture outlives edits to its item.
             CREATE TABLE look (id TEXT PRIMARY KEY, embedding BLOB NOT NULL);
+            -- What the search model has read of each save. By id, as reading is slow and most edits change no words.
+            CREATE TABLE reading (
+                id TEXT PRIMARY KEY,
+                -- The files its words came from, and the words themselves.
+                source TEXT,
+                stamp TEXT,
+                picture INTEGER NOT NULL DEFAULT 0
+            );
+            -- What each part of a save's words, and its picture, mean to that model. The picture is part -1.
+            CREATE TABLE part (id TEXT, number INTEGER, embedding BLOB NOT NULL, PRIMARY KEY (id, number)) WITHOUT ROWID;
             CREATE VIRTUAL TABLE itemText USING fts5(
-                title, tags, text, source, ocr, labels,
+                title, tags, text, source, ocr, labels, page,
                 tokenize = 'unicode61 remove_diacritics 2'
             );
             PRAGMA user_version = \(schemaVersion);

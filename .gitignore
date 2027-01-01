@@ -11,3 +11,5 @@ Nen.xcodeproj/
 Config/Local.xcconfig
 # Written by test runs with coverage
 *.profraw
+# Made by scripts/get-search-model
+Models/

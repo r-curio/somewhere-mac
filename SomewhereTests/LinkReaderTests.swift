@@ -60,10 +60,22 @@ struct LinkReaderTests {
             How to bake it
             Knead the dough until it feels smooth & leave it somewhere warm
             """)
-        #expect(PageDetails.paragraphs(in: "<div><p>\(long)</p></div>").count == 1, "A page that doesn't say which part is its text")
-        #expect(PageDetails.paragraphs(in: "<P>Two cups of flour<br>One lemon, and three eggs<p>\(long)<h2>Next</h2>") == [
+        #expect(PageText.lines(in: "<div><p>\(long)</p></div>").count == 1, "A page that doesn't say which part is its text")
+        #expect(PageText.lines(in: "<P>Two cups of flour<br>One lemon, and three eggs<p>\(long)<h2>Next</h2>") == [
             "Two cups of flour One lemon, and three eggs", "Knead the dough until it feels smooth & leave it somewhere warm",
         ], "Without closing tags")
+    }
+
+    @Test func readsTextThatIsNotInParagraphs() {
+        let one = "Good design is simple. You hear this from math to painting.", two = "Good design is timeless, and it solves the right problem."
+        #expect(PageText.lines(in: "<table><tr><td><font size=2>\(one)<br /><br />\(two)</font></table>") == [one, two], "An old page")
+        #expect(PageText.lines(in: "<DIV data-a='1 > 2'><span>\(one)</span></DIV><div>\(two)</div>") == [one, two])
+        let menu = "<nav><div>\(one)</div><nav></nav></nav><footer>\(one)</footer><button>\(one)</button><SCRIPT>if (a<b) '\(one)'</SCRIPT>"
+        #expect(PageText.lines(in: menu + "<section>\(two)</section>") == [two])
+        #expect(PageText.lines(in: "<nav><div>\(one)</div>") == [one], "Never closed")
+        #expect(PageText.lines(in: "<div>\(two) \(two) \(two) \(two)</div><article>\(one)</article>").count == 2, "A card at the side")
+        #expect(PageText.lines(in: "<p>Where 3 < 4 and a quote=\"that never ends is still text").count == 1)
+        for broken in ["", "<", "</", "<!--", "<a href=\"", "<script>", "&"] { #expect(PageText.lines(in: broken).isEmpty) }
     }
 
     /// A page that is gone will not come back, but a busy one may.
