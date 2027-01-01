@@ -27,7 +27,7 @@ final class PageCapture {
         isSaving = true
         Task {
             defer { isSaving = false }
-            let store = try? LibraryStore(rootURL: LibraryStore.currentRootURL())
+            let store = try? LibraryStore.current()
             guard let store else {
                 Self.show(.failed, in: nil)
                 return

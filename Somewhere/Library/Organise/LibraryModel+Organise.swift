@@ -9,15 +9,21 @@ extension LibraryModel {
         // What is in the Trash counts too: a title field can close just after its item went there.
         let ids = ids.intersection((snapshot.items + snapshot.trashed).map(\.id))
         guard !ids.isEmpty else { return }
+        let now = Date.now.wholeSeconds
+        func edit(_ item: inout Item) {
+            let before = item
+            change(&item)
+            if item != before { item.modifiedAt = now }
+        }
         perform { snapshot in
             for index in snapshot.items.indices where ids.contains(snapshot.items[index].id) {
-                change(&snapshot.items[index])
+                edit(&snapshot.items[index])
             }
             for index in snapshot.trashed.indices where ids.contains(snapshot.trashed[index].id) {
-                change(&snapshot.trashed[index])
+                edit(&snapshot.trashed[index])
             }
         } write: { store in
-            try Self.forEach(ids) { try store.edit(itemID: $0, change) }
+            try Self.forEach(ids) { try store.edit(itemID: $0, now: now, change) }
         }
     }
 
@@ -108,11 +114,7 @@ extension LibraryModel {
 
     func renameSpace(_ id: UUID, to text: String) {
         guard let name = Self.spaceName(text), spaces.first(where: { $0.id == id })?.name != name else { return }
-        perform { snapshot in
-            if let index = snapshot.spaces.firstIndex(where: { $0.id == id }) { snapshot.spaces[index].name = name }
-        } write: { store in
-            try store.editSpace(id) { $0.name = name }
-        }
+        change(id) { $0.name = name }
     }
 
     /// Moves a Space to `index` among those inside `parent`, or at the top level.
@@ -128,18 +130,21 @@ extension LibraryModel {
 
     /// `nil` for the folder it starts with.
     func setIcon(_ icon: SpaceIcon?, ofSpace id: UUID) {
-        changeLook(of: id) { $0.icon = icon?.icon == SpaceIcon.standard ? nil : icon?.savedName }
+        change(id) { $0.icon = icon?.icon == SpaceIcon.standard ? nil : icon?.savedName }
     }
 
     func setColour(_ colour: SpaceColour?, ofSpace id: UUID) {
-        changeLook(of: id) { $0.colour = colour?.rawValue }
+        change(id) { $0.colour = colour?.rawValue }
     }
 
-    private func changeLook(of id: UUID, _ change: @escaping @Sendable (inout Space) -> Void) {
+    private func change(_ id: UUID, _ change: @escaping @Sendable (inout Space) -> Void) {
+        let now = Date.now.wholeSeconds
         perform { snapshot in
-            if let index = snapshot.spaces.firstIndex(where: { $0.id == id }) { change(&snapshot.spaces[index]) }
+            guard let index = snapshot.spaces.firstIndex(where: { $0.id == id }) else { return }
+            change(&snapshot.spaces[index])
+            snapshot.spaces[index].modifiedAt = now
         } write: { store in
-            try store.editSpace(id, change)
+            try store.editSpace(id, now: now, change)
         }
     }
 

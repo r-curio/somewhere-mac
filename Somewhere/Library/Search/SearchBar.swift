@@ -90,7 +90,12 @@ struct SearchField: View {
 
     private func submit() {
         if takeHexCode(digits: 3...6) { return }
-        if model.hasTextResults, let id = model.currentResult(in: model.visibleItems) { model.open(id) }
+        guard model.query.hasText else { return }
+        Task {
+            // What is on screen can still be for the letter before.
+            await model.textSearch?.value
+            if model.hasTextResults, let id = model.currentResult(in: model.visibleItems) { model.open(id) }
+        }
     }
 
     /// A pasted or typed colour such as "#F2A03D" becomes a colour filter. Three digits could be

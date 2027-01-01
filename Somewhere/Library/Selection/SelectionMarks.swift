@@ -6,12 +6,10 @@ struct SelectionMarks: ViewModifier {
     let showsCheck: Bool
     /// On words the check sits over the corner, so it doesn't hide the first one.
     let isOnText: Bool
-
-    @State private var isHovered = false
+    let isHovered: Bool
 
     func body(content: Content) -> some View {
         content
-            .onHover { isHovered = $0 }
             .overlay {
                 if isSelected || isHovered {
                     // Just outside the card, so a hairline of white keeps it off dark pictures.

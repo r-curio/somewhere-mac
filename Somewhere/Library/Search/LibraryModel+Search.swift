@@ -81,7 +81,7 @@ extension LibraryModel {
         }
         if query.text != old.text {
             cursor = nil
-            updateTextMatches()
+            updateTextMatches(isTyping: old.hasText)
         }
         keepSelectionValid()
         // The results start at the top, not at the card that was in view before.
@@ -89,8 +89,9 @@ extension LibraryModel {
     }
 
     /// Looks the words up again, after typing or when the library has changed.
-    /// The previous results stay until the new ones are in.
-    func updateTextMatches() {
+    /// The previous results stay until the new ones are in. While `isTyping` it waits for a short pause, as
+    /// putting results on screen takes longer than finding them. The first letter is answered at once.
+    func updateTextMatches(isTyping: Bool = false) {
         textSearch?.cancel()
         guard query.hasText else {
             textMatches = nil
@@ -103,10 +104,10 @@ extension LibraryModel {
         // Only in the place that is open: the best match elsewhere says nothing about those here.
         let place = defaults?.isOnByDefault(WordMeaning.settingKey) ?? true ? Set(self.items(in: section).map(\.id)) : []
         let meaning = meaning
-        textSearch = Task {
-            let words = await Task.detached(priority: .userInitiated) {
-                (try? index?.searchWords(text, inTrash: inTrash)) ?? (saves: Self.plainSearch(text, in: items), pages: [])
-            }.value
+        textSearch = Task(priority: .userInitiated) {
+            if isTyping { try? await Task.sleep(for: Self.typingPause) }
+            guard !Task.isCancelled else { return }
+            let words = await Self.words(of: text, inTrash: inTrash, in: items, index: index)
             guard !Task.isCancelled else { return }
             // A word in only a few pages says which one it is. One in many says little, so those go last.
             let isTelling = words.pages.count <= Self.tellingPages
@@ -129,11 +130,17 @@ extension LibraryModel {
     }
 
     private static let tellingPages = 5
+    private static let typingPause: Duration = .milliseconds(80)
 
     private func show(_ found: [UUID]) {
-        guard textMatches != found else { return }
-        textMatches = found
+        if textMatches != found { textMatches = found }
         keepSelectionValid()
+    }
+
+    nonisolated private static func words(
+        of text: String, inTrash: Bool, in items: [Item], index: LibraryIndex?
+    ) async -> (saves: [UUID], pages: [UUID]) {
+        (try? index?.searchWords(text, inTrash: inTrash)) ?? (saves: plainSearch(text, in: items), pages: [])
     }
 
     /// What is about the words without having them. Saves the model hasn't read yet, or all when there is none, are
@@ -144,16 +151,15 @@ extension LibraryModel {
         guard let index, !place.isEmpty else { return [] }
         let close = await closest(to: text, among: place, in: index, meaning: meaning)
         guard !Task.isCancelled else { return [] }
-        return await Task.detached(priority: .userInitiated) {
-            close.found + ((try? index.searchByMeaning(text, among: place.subtracting(close.read))) ?? [])
-        }.value
+        return close.found + ((try? index.searchByMeaning(text, among: place.subtracting(close.read))) ?? [])
     }
 
     nonisolated private static func closest(
         to text: String, among place: Set<UUID>, in index: LibraryIndex, meaning: (any MeaningModel)?
     ) async -> (found: [UUID], read: Set<UUID>) {
         guard let meaning, text.contains(where: \.isLetter), let search = try? await meaning.meaning(ofSearch: text) else { return ([], []) }
-        return await Task.detached(priority: .userInitiated) { (try? index.search(for: search, among: place)) ?? ([], []) }.value
+        guard !Task.isCancelled else { return ([], []) }
+        return (try? index.search(for: search, among: place)) ?? ([], [])
     }
 
     /// Used when the index can't be opened: the same words, without the ranking.

@@ -17,6 +17,11 @@ enum TextRecognizer {
     /// Below this Vision is mostly guessing, as with leaves and brickwork.
     private static let minConfidence: Float = 0.4
 
+    private static let recent = RecentResults<String>()
+
+    /// The same as `text(inImageAt:)`, but for a picture read a moment ago without reading it again.
+    static func recentText(inImageAt url: URL) throws -> String { try recent.value(for: url) { try text(inImageAt: $0) } }
+
     /// The words in the picture, a line each from the top. Empty when there are none.
     static func text(inImageAt url: URL) throws -> String {
         guard let image = image(at: url) else { throw Failure.unreadable }

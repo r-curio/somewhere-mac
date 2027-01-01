@@ -37,6 +37,9 @@ struct LibrarySnapshot: Equatable, Sendable {
     var pixelSizes: [UUID: PixelSize] = [:]
     /// The site's icon, for links with no picture.
     var icons: [UUID: URL] = [:]
+    /// Changes when what the saves are about does, so suggestions and similar saves follow an edit to a title
+    /// once the index has. `nil` without an index.
+    var meaningRevision: Int64?
     /// Saves and Spaces left out because their files can't be read.
     var unreadable: [UnreadableFile] = []
 
@@ -62,7 +65,7 @@ struct LibrarySnapshot: Equatable, Sendable {
         let pixelSizes = index?.syncedPixelSizes() ?? [:]
         return LibrarySnapshot(
             items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes, icons: icons,
-            unreadable: unreadableItems + unreadableSpaces
+            meaningRevision: index?.revision().meanings, unreadable: unreadableItems + unreadableSpaces
         )
     }
 }
@@ -181,6 +184,8 @@ final class LibraryModel {
     var suggestions: [UUID: SpaceSuggestion] = [:]
     @ObservationIgnored var isSuggesting = false
     @ObservationIgnored var needsSuggestions = false
+    /// What the suggestions were last worked out from.
+    @ObservationIgnored var suggestedFrom: SpaceSuggestions.Source?
     /// The item the keyboard is on.
     var cursor: UUID?
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
@@ -214,6 +219,8 @@ final class LibraryModel {
     @ObservationIgnored var gridWidth: CGFloat = 0
     /// Where the cards on screen are.
     @ObservationIgnored let cardFrames = CardFrames()
+    /// The card under the pointer.
+    @ObservationIgnored private(set) lazy var gridHover = GridHover(frames: cardFrames)
     /// What a card says after something was done to it from a menu.
     @ObservationIgnored let cardNotes = CardNotes()
     @ObservationIgnored var hasRoomForInspector = true
@@ -257,6 +264,8 @@ final class LibraryModel {
     @ObservationIgnored private var needsAnotherLoad = false
     /// The saves are shown, but the index hasn't been brought up to date with them.
     @ObservationIgnored private var isIndexBehind = false
+    /// There was an edit since the words in the search field were last looked up.
+    @ObservationIgnored private var isSearchBehind = false
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
@@ -319,7 +328,8 @@ final class LibraryModel {
                     keepSectionValid()
                 }
                 // Also with nothing else new, when the index has just caught up.
-                if query.hasText, next != previous || isIndexBehind { updateTextMatches() }
+                if query.hasText, next != previous || isIndexBehind || isSearchBehind { updateTextMatches() }
+                isSearchBehind = false
                 if isIndexBehind { indexChanged() }
                 isIndexBehind = isFirst
                 if isFirst { needsAnotherLoad = true }
@@ -349,7 +359,8 @@ final class LibraryModel {
     // MARK: - Edits
 
     /// Shows a change straight away, then writes it off the main thread, one edit after
-    /// another, and reads the library again so the window ends up matching the disk.
+    /// another, and reads the library again so the window ends up matching the disk. `show` should leave
+    /// exactly what `write` does, dates included, or that read changes everything a second time.
     func perform(show: (inout LibrarySnapshot) -> Void, write: @escaping @Sendable (LibraryStore) throws -> Void) {
         guard let store else { return }
         var shown = snapshot
@@ -359,6 +370,7 @@ final class LibraryModel {
 
         pendingEdits += 1
         editCount += 1
+        isSearchBehind = true
         let previous = lastEdit
         lastEdit = Task {
             await previous?.value

@@ -13,6 +13,12 @@ final class LibraryIndex: Sendable {
     private let databaseURL: URL
 
     private let current: OSAllocatedUnfairLock<IndexDatabase>
+    /// Kept apart, and `nil` when that file can't be opened. Everything else works without.
+    private let looks: SavedLooks?
+    /// The same, for what the search model has read.
+    private let readings: SavedReadings?
+    /// What every item is about, as last read. A search by meaning goes over them for every key typed.
+    private let meanings = OSAllocatedUnfairLock<(revision: Int64, all: [UUID: Embedding])?>(initialState: nil)
     /// One sync at a time in this process. SQLite's write lock does the same between processes.
     private let syncLock = NSLock()
 
@@ -23,7 +29,30 @@ final class LibraryIndex: Sendable {
     init(store: LibraryStore, databaseURL: URL) throws {
         self.store = store
         self.databaseURL = databaseURL
-        current = OSAllocatedUnfairLock(initialState: try IndexDatabase.open(at: databaseURL))
+        let looks = Self.opened { try SavedLooks(besideIndexAt: databaseURL) }
+        let readings = Self.opened { try SavedReadings(besideIndexAt: databaseURL) }
+        self.looks = looks
+        self.readings = readings
+        let contents = Self.contents(rescuingInto: looks, readings)
+        current = OSAllocatedUnfairLock(initialState: try IndexDatabase.open(at: databaseURL, as: contents))
+    }
+
+    private static func opened<Saved>(_ open: () throws -> Saved) -> Saved? {
+        do {
+            return try open()
+        } catch {
+            logger.error("Could not open \(Saved.self): \(error)")
+            return nil
+        }
+    }
+
+    private static func contents(rescuingInto looks: SavedLooks?, _ readings: SavedReadings?) -> IndexDatabase.Contents {
+        var contents = IndexDatabase.search
+        contents.rescue = {
+            try looks?.adopt(from: $0)
+            try readings?.adopt(from: $0)
+        }
+        return contents
     }
 
     /// `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`, so each
@@ -66,7 +95,7 @@ final class LibraryIndex: Sendable {
     /// Those of `ids` about the same thing as `text`, closest first, whether or not they have its words.
     func searchByMeaning(_ text: String, among ids: Set<UUID>) throws -> [UUID] {
         guard let meaning = WordMeaning.of(text) else { return [] }
-        let ranked = try read { try Self.meanings(in: $0) }
+        let ranked = try read(allMeanings)
             .mapValues(meaning.closeness)
             .filter { $0.value >= Self.sameSubject && ids.contains($0.key) }
             .sorted { ($1.value, $0.key.uuidString) < ($0.value, $1.key.uuidString) }
@@ -83,7 +112,7 @@ final class LibraryIndex: Sendable {
     /// Those of `ids` closest to `meaning`, closest first, and which of `ids` the model has read. Each save counts for
     /// the part of it, or the picture, that is closest: an article is found for one paragraph.
     func search(for meaning: Embedding, among ids: Set<UUID>) throws -> (found: [UUID], read: Set<UUID>) {
-        let parts = try savedParts()
+        guard let parts = try readings?.allParts() else { return ([], []) }
         let ranked = parts.closeness(to: meaning).filter { ids.contains($0.key) }
             .sorted { ($1.value, $0.key.uuidString) < ($0.value, $1.key.uuidString) }
         let best = ranked.first?.value ?? 0
@@ -99,105 +128,71 @@ final class LibraryIndex: Sendable {
 
     /// Saves the model has yet to read, or read again, newest first and those in the Trash last. And how many there are in all.
     func unreadSaves() throws -> (saves: [UnreadSave], total: Int) {
-        try read { db in
-            let source = "item.modified || ':' || item.size || ' ' || ifnull(item.page, '')"
+        guard let known = try readings?.all() else { return ([], 0) }
+        return try read { db in
             let pictures = ItemType.allCases.filter { LookBackfill.isPicture(Item(type: $0)) && $0 != .post }.map { "'\($0.rawValue)'" }.joined(separator: ", ")
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT id, source, needsWords, needsPicture FROM (
-                    SELECT item.id, \(source) AS source, item.trashed, item.createdAt,
-                        reading.source IS NOT \(source) AS needsWords,
-                        ifnull(reading.picture, 0) = 0 AND (item.type IN (\(pictures)) OR item.type = '\(ItemType.post.rawValue)' AND item.original IS NOT NULL) AS needsPicture
-                    FROM item LEFT JOIN reading ON reading.id = item.id
-                ) WHERE needsWords OR needsPicture ORDER BY trashed, createdAt DESC
+            let rows = try Row.fetchCursor(db, sql: """
+                SELECT id, modified || ':' || size || ' ' || ifnull(page, ''), createdAt,
+                    type IN (\(pictures)) OR type = '\(ItemType.post.rawValue)' AND original IS NOT NULL
+                FROM item ORDER BY trashed, createdAt DESC
                 """)
-            let saves = rows.compactMap { row in
-                UUID(uuidString: row[0]).map { UnreadSave(id: $0, words: row[2] ? row[1] : nil, needsPicture: row[3]) }
+            var saves: [UnreadSave] = [], total = 0
+            while let row = try rows.next() {
+                total += 1
+                guard let id = UUID(uuidString: row[0]) else { continue }
+                let source: String = row[1], reading = known[id]
+                let needsWords = reading?.source != source, needsPicture = row[3] && reading?.hasPicture != true
+                guard needsWords || needsPicture else { continue }
+                saves.append(UnreadSave(
+                    id: id, createdAt: Date(timeIntervalSince1970: row[2]), words: needsWords ? source : nil, needsPicture: needsPicture
+                ))
             }
-            return (saves, try Int.fetchOne(db, sql: "SELECT count(*) FROM item") ?? 0)
+            return (saves, total)
         }
     }
 
     /// The words the model last read of a save.
-    func wordsStamp(of id: UUID) throws -> String? {
-        try read { try String.fetchOne($0, sql: "SELECT stamp FROM reading WHERE id = ?", arguments: [id.uuidString]) }
-    }
+    func wordsStamp(of id: UUID) throws -> String? { try readings?.wordsStamp(of: id) }
 
     /// `parts` is `nil` when the words are the same as before.
     func keepWords(_ parts: [Embedding]?, stamp: String, source: String, of id: UUID) throws {
-        try database.pool.write { db in
-            try db.execute(sql: """
-                INSERT INTO reading (id, source, stamp) VALUES (?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET source = excluded.source, stamp = excluded.stamp
-                """, arguments: [id.uuidString, source, stamp])
-            guard let parts else { return }
-            try db.execute(sql: "DELETE FROM part WHERE id = ? AND number >= 0", arguments: [id.uuidString])
-            for (number, part) in parts.enumerated() {
-                try db.execute(sql: "INSERT INTO part (id, number, embedding) VALUES (?, ?, ?)", arguments: [id.uuidString, number, part.data])
-            }
-        }
-        if parts != nil { forgetParts() }
+        try readings?.keepWords(parts, stamp: stamp, source: source, of: id)
     }
 
-    func keepPicture(_ picture: Embedding, of id: UUID) throws {
-        try database.pool.write { db in
-            try db.execute(sql: """
-                INSERT INTO reading (id, picture) VALUES (?, 1) ON CONFLICT (id) DO UPDATE SET picture = 1
-                """, arguments: [id.uuidString])
-            try db.execute(sql: "INSERT OR REPLACE INTO part (id, number, embedding) VALUES (?, -1, ?)", arguments: [id.uuidString, picture.data])
-        }
-        forgetParts()
-    }
-
-    /// Read once and kept until one changes, as every search goes through all of them.
-    private let parts = OSAllocatedUnfairLock<(value: SavedParts?, change: Int)>(initialState: (nil, 0))
-
-    private func forgetParts() {
-        parts.withLock { $0 = (nil, $0.change + 1) }
-    }
-
-    private func savedParts() throws -> SavedParts {
-        let (known, change) = parts.withLock { $0 }
-        if let known { return known }
-        let found = try read { db in
-            var found = SavedParts()
-            let rows = try Row.fetchCursor(db, sql: "SELECT id, embedding FROM part ORDER BY id")
-            while let row = try rows.next() {
-                if let id = UUID(uuidString: row[0]), let embedding = Embedding(data: row[1]) { found.append(embedding, of: id) }
-            }
-            return found
-        }
-        // One may have changed while these were being read.
-        parts.withLock { if $0.change == change { $0.value = found } }
-        return found
-    }
+    func keepPicture(_ picture: Embedding, of id: UUID) throws { try readings?.keepPicture(picture, of: id) }
 
     // MARK: - Embeddings from macOS
 
     /// What every item is about and how its picture looks.
     func embeddings() throws -> SaveEmbeddings {
-        try read { db in
-            SaveEmbeddings(subjects: try Self.meanings(in: db), looks: try Self.embeddings(in: db, sql: "SELECT id, embedding FROM look"))
-        }
+        SaveEmbeddings(subjects: try read(allMeanings), looks: try looks?.all() ?? [:])
     }
 
-    private static func meanings(in db: Database) throws -> [UUID: Embedding] {
-        try embeddings(in: db, sql: "SELECT item.id, meaning.embedding FROM meaning JOIN item ON item.rowid = meaning.item")
+    /// The same numbers mean `embeddings()` would give the same again.
+    struct Revision: Equatable, Sendable {
+        var meanings: Int64?
+        var looks: Int64?
     }
 
-    /// `sql` gives an id and an embedding in each row.
-    private static func embeddings(in db: Database, sql: String) throws -> [UUID: Embedding] {
-        var found: [UUID: Embedding] = [:]
-        let rows = try Row.fetchCursor(db, sql: sql)
-        while let row = try rows.next() {
-            if let id = UUID(uuidString: row[0]) { found[id] = Embedding(data: row[1]) }
-        }
-        return found
+    func revision() -> Revision {
+        Revision(meanings: try? read(Self.meaningRevision), looks: try? looks?.revision())
+    }
+
+    private static func meaningRevision(in db: Database) throws -> Int64? {
+        try Int64.fetchOne(db, sql: "SELECT number FROM meaningRevision")
+    }
+
+    /// From memory, unless this or another process has changed them since.
+    private func allMeanings(in db: Database) throws -> [UUID: Embedding] {
+        let revision = try Self.meaningRevision(in: db)
+        if let known = meanings.withLock({ $0 }), known.revision == revision { return known.all }
+        let all = try Embedding.fetchAll(db, sql: "SELECT item.id, meaning.embedding FROM meaning JOIN item ON item.rowid = meaning.item")
+        if let revision { meanings.withLock { $0 = (revision, all) } }
+        return all
     }
 
     /// The items whose picture has been looked at.
-    func idsWithLook() throws -> Set<UUID> {
-        try read { db in try Set(String.fetchCursor(db, sql: "SELECT id FROM look").compactMap(UUID.init(uuidString:))) }
-    }
+    func idsWithLook() throws -> Set<UUID> { try looks?.ids() ?? [] }
 
     /// The size of each picture item's original, as it is displayed.
     func pixelSizes() throws -> [UUID: PixelSize] {
@@ -233,9 +228,7 @@ final class LibraryIndex: Sendable {
 
     /// Keeps how an item's picture looks. Not part of `sync()`, as looking at a whole library takes minutes.
     func setLook(_ look: Embedding, of id: UUID) throws {
-        try database.pool.write { db in
-            try db.execute(sql: "INSERT OR REPLACE INTO look (id, embedding) VALUES (?, ?)", arguments: [id.uuidString, look.data])
-        }
+        try looks?.set(look, of: id)
     }
 
     /// Brings the index up to date with the item folders, reading only sidecars that are new
@@ -262,9 +255,8 @@ final class LibraryIndex: Sendable {
 
     /// Swaps in a working file for `old`: the one another process has put in its place, or a new one.
     private func replace(_ old: IndexDatabase) throws {
-        let opened = try IndexDatabase.open(at: databaseURL, replacing: old)
+        let opened = try IndexDatabase.open(at: databaseURL, as: Self.contents(rescuingInto: looks, readings), replacing: old)
         current.withLock { $0 = opened }
-        forgetParts()
     }
 
     /// The file can be deleted or rebuilt again while this is at work, so it gets a few tries.
@@ -286,7 +278,8 @@ final class LibraryIndex: Sendable {
 
         // The folder is read while holding SQLite's write lock, so when two processes sync at
         // once the second one waits, then finds the work done. An older read never lands last.
-        try pool.write { db in
+        let folders = try pool.write { db in
+            var meaningsChanged = false
             var known = try IndexedItem.fetchAllByID(db)
             var changed: [(id: UUID, stamp: FileStamp, existing: IndexedItem?)] = []
             let folders = try store.subfolderIDs(of: store.itemsURL)
@@ -322,6 +315,8 @@ final class LibraryIndex: Sendable {
             for (change, read) in zip(changed, read) {
                 guard let read else { continue }
                 known[change.id] = nil
+                // Most edits, such as a star, leave what it is about as it was.
+                if try change.existing?.isAbout(read.meaning, in: db) != true { meaningsChanged = true }
                 try IndexedItem.save(
                     read.item, sidecar: change.stamp, picture: read.picture, meaning: read.meaning, page: read.page,
                     replacing: change.existing?.rowID, in: db
@@ -331,16 +326,22 @@ final class LibraryIndex: Sendable {
             // What is left has no readable sidecar any more.
             for item in known.values {
                 try item.delete(db)
+                meaningsChanged = true
                 removed += 1
             }
-            for id in Set(known.keys).subtracting(folders) {
-                for table in ["look", "reading", "part"] {
-                    try db.execute(sql: "DELETE FROM \(table) WHERE id = ?", arguments: [id.uuidString])
-                }
+            if meaningsChanged { try db.execute(sql: "UPDATE meaningRevision SET number = number + 1") }
+            return folders
+        }
+        // With no folder at all the library is more likely out of reach than empty, and looking again takes long.
+        if removed > 0, !folders.isEmpty {
+            do {
+                try looks?.keep(only: Set(folders))
+                try readings?.keep(only: Set(folders))
+            } catch {
+                Self.logger.error("Could not forget the saves that are gone: \(error)")
             }
         }
 
-        if removed > 0 { forgetParts() }
         let elapsed = ContinuousClock.now - start
         if indexed + removed > 0 {
             Self.logger.notice("Indexed \(indexed) and removed \(removed) items in \(elapsed, privacy: .public)")
@@ -353,6 +354,7 @@ final class LibraryIndex: Sendable {
 /// A save the search model has yet to read.
 struct UnreadSave: Hashable, Sendable {
     let id: UUID
+    let createdAt: Date
     /// The files its words are in, when they are to be read.
     var words: String?
     var needsPicture: Bool

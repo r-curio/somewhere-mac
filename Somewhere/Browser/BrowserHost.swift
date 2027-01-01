@@ -21,7 +21,7 @@ enum BrowserHost {
         signal(SIGPIPE, SIG_IGN)
 
         do {
-            let session = BrowserSession(store: LibraryStore(rootURL: try LibraryStore.currentRootURL()), browser: browser())
+            let session = BrowserSession(store: try LibraryStore.current(), browser: browser())
             // Also when a message can't be read, so no half-sent file is left behind.
             defer { wait { await session.close() } }
             while let data = readMessage(from: .standardInput) {

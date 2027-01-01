@@ -131,4 +131,5 @@ schemes:
     test:
       targets:
         - SomewhereTests
-      gatherCoverageData: true
+      # It builds counters into every build of the scheme, Release too, which makes the app larger and slower.
+      gatherCoverageData: false

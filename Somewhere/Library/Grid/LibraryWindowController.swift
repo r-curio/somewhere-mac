@@ -97,7 +97,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() async throws {
-        let store = LibraryStore(rootURL: try await rootURL())
+        let store = LibraryStore.keepingItems(at: try await rootURL())
         let index = await Self.makeIndex(for: store)
         let meaning = SearchModel.shared
         let model = LibraryModel(store: store, index: index, meaning: meaning, defaults: .standard)

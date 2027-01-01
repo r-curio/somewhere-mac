@@ -57,6 +57,7 @@ extension LibraryModel {
             let trashed = snapshot.items.filter { ids.contains($0.id) }.map { item in
                 var item = item
                 item.deletedAt = now
+                item.modifiedAt = now
                 return item
             }
             snapshot.items.removeAll { ids.contains($0.id) }
@@ -69,16 +70,18 @@ extension LibraryModel {
     /// Back where they were: the same Spaces and tags, and unsorted if they still were.
     func putBack(_ ids: Set<UUID>) {
         leaveDetail(of: ids)
+        let now = Date.now.wholeSeconds
         perform { snapshot in
             let restored = snapshot.trashed.filter { ids.contains($0.id) }.map { item in
                 var item = item
                 item.deletedAt = nil
+                item.modifiedAt = now
                 return item
             }
             snapshot.trashed.removeAll { ids.contains($0.id) }
             snapshot.items = (snapshot.items + restored).sorted(by: Item.newestFirst)
         } write: { store in
-            try Self.forEach(ids) { try store.putBack(itemID: $0) }
+            try Self.forEach(ids) { try store.putBack(itemID: $0, now: now) }
         }
     }
 

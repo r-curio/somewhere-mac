@@ -33,7 +33,7 @@ final class CardFrames {
         CGRect(x: 0, y: seen.minY - windowHeight, width: seen.width, height: seen.height + windowHeight * 2)
     }
 
-    func contains(_ point: CGPoint) -> Bool { frames.values.contains { $0.contains(point) } }
+    func card(at point: CGPoint) -> UUID? { frames.first { $0.value.contains(point) }?.key }
     func cards(in box: CGRect) -> Set<UUID> { Set(frames.filter { $0.value.intersects(box) }.keys) }
 
     /// A card and where it sits in the window, so the grid can be put back around it.
@@ -110,7 +110,7 @@ struct BoxSelection: ViewModifier {
     private func update(_ value: DragGesture.Value) {
         guard !startedOnCard else { return }
         if drag == nil {
-            startedOnCard = frames.contains(value.startLocation)
+            startedOnCard = frames.card(at: value.startLocation) != nil
             guard !startedOnCard else { return }
             endTextEditing()
             let adds = !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command])

@@ -14,7 +14,7 @@ enum TextBackfill {
 
     @MainActor
     static func make(
-        store: LibraryStore, defaults: UserDefaults = .standard, read: @escaping Reader = { try TextRecognizer.text(inImageAt: $0) }
+        store: LibraryStore, defaults: UserDefaults = .standard, read: @escaping Reader = { try TextRecognizer.recentText(inImageAt: $0) }
     ) -> LibraryBackfill<String> {
         LibraryBackfill(.init(
             name: "text", settingKeys: [settingKey],
@@ -36,7 +36,7 @@ enum TextBackfill {
 
     /// The words in all of a save's pictures, or `nil` when one can't be read.
     static func text(
-        of item: Item, in store: LibraryStore, read: @escaping Reader = { try TextRecognizer.text(inImageAt: $0) }
+        of item: Item, in store: LibraryStore, read: @escaping Reader = { try TextRecognizer.recentText(inImageAt: $0) }
     ) async -> String? {
         let pictures = store.fileURLs(for: item).filter { isPicture($0.lastPathComponent) }
         do {

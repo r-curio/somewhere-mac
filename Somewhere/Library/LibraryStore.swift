@@ -16,7 +16,7 @@ struct LibraryStore: Sendable {
     let rootURL: URL
     var itemMigrator: SchemaMigrator
     var spaceMigrator: SchemaMigrator
-    private let cache = ItemCache()
+    private let cache: ItemCache
 
     static let sidecarFilename = "item.json"
     static let thumbnailFilename = "thumbnail.jpg"
@@ -38,8 +38,11 @@ struct LibraryStore: Sendable {
         }
     }
 
-    init(rootURL: URL, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
+    /// `savedItemsURL` is where to keep a copy of the sidecars, outside the library, so that the next process
+    /// doesn't have to open each one. See `ItemCache`.
+    init(rootURL: URL, savedItemsURL: URL? = nil, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
         self.rootURL = rootURL
+        cache = ItemCache(savedAt: savedItemsURL)
         self.itemMigrator = itemMigrator
         self.spaceMigrator = spaceMigrator
     }
@@ -189,7 +192,11 @@ struct LibraryStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.itemNotFound(id)
         }
-        let item = try read(ItemSidecar.self, from: url, migrator: itemMigrator).value
+        return try item(id: id, from: Data(contentsOf: url))
+    }
+
+    private func item(id: UUID, from data: Data) throws -> Item {
+        let item = try read(ItemSidecar.self, from: data, migrator: itemMigrator).value
         guard item.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: item.id) }
         return item
     }
@@ -203,18 +210,22 @@ struct LibraryStore: Sendable {
     /// first. An item whose sidecar can't be read is left out and reported, so one bad file never
     /// hides the whole library.
     func readItems() throws -> (kept: [Item], trashed: [Item], unreadable: [UnreadableFile]) {
-        let known = cache.current
-        let read = try subfolderIDs(of: itemsURL).concurrentMap { readItem($0, known: known[$0]) }
+        let ids = try subfolderIDs(of: itemsURL)
+        let known = cache.current, saved = cache.savedSidecars()
+        let read = ids.concurrentMap { readItem($0, known: known[$0], saved: saved[$0]) }
         var entries: [UUID: ItemCache.Entry] = [:]
+        var opened: [UUID: ItemCache.Sidecar] = [:]
         var unreadable: [UnreadableFile] = []
         for result in read {
             switch result {
-            case .item(let entry): entries[entry.item.id] = entry
+            case .item(let entry, let sidecar):
+                entries[entry.item.id] = entry
+                if let sidecar { opened[entry.item.id] = sidecar }
             case .unreadable(let file): unreadable.append(file)
             case .missing: break
             }
         }
-        cache.replace(with: entries)
+        cache.replace(with: entries, opened: opened, gone: Set(known.keys).union(saved.keys).subtracting(entries.keys))
         let items = entries.values.map(\.item)
         return (
             items.filter { !$0.isTrashed }.sorted(by: Item.newestFirst),
@@ -224,19 +235,24 @@ struct LibraryStore: Sendable {
     }
 
     private enum ReadItem: Sendable {
-        case item(ItemCache.Entry)
+        /// With its sidecar when that was opened just now.
+        case item(ItemCache.Entry, opened: ItemCache.Sidecar?)
         case unreadable(UnreadableFile)
         /// An unfinished save, or one that has just gone.
         case missing
     }
 
-    private func readItem(_ id: UUID, known: ItemCache.Entry?) -> ReadItem {
+    private func readItem(_ id: UUID, known: ItemCache.Entry?, saved: ItemCache.Sidecar?) -> ReadItem {
         let url = sidecarURL(for: id)
         // Taken before reading: a change that lands in between is seen as one next time.
         guard let stamp = FileStamp(of: url) else { return .missing }
-        if let known, known.stamp == stamp { return .item(known) }
+        if let known, known.stamp == stamp { return .item(known, opened: nil) }
+        if let saved, saved.stamp == stamp, let item = try? item(id: id, from: saved.data) {
+            return .item(.init(stamp: stamp, item: item), opened: nil)
+        }
         do {
-            return .item(.init(stamp: stamp, item: try item(id: id)))
+            let data = try Data(contentsOf: url)
+            return .item(.init(stamp: stamp, item: try item(id: id, from: data)), opened: .init(stamp: stamp, data: data))
         } catch {
             Self.logger.error("Skipping item \(id): \(error)")
             return UnreadableFile(.save, at: url, after: error).map { .unreadable($0) } ?? .missing
@@ -313,7 +329,7 @@ struct LibraryStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.spaceNotFound(id)
         }
-        let space = try read(SpaceSidecar.self, from: url, migrator: spaceMigrator).value
+        let space = try read(SpaceSidecar.self, from: Data(contentsOf: url), migrator: spaceMigrator).value
         guard space.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: space.id) }
         return space
     }
@@ -452,8 +468,7 @@ struct LibraryStore: Sendable {
         return space
     }
 
-    private func read<Value>(_ type: Sidecar<Value>.Type, from url: URL, migrator: SchemaMigrator) throws -> Sidecar<Value> {
-        let data = try Data(contentsOf: url)
+    private func read<Value>(_ type: Sidecar<Value>.Type, from data: Data, migrator: SchemaMigrator) throws -> Sidecar<Value> {
         // Nearly every file is up to date, and checking that first would parse it twice.
         if let sidecar = try? Self.decoder.decode(type, from: data), sidecar.schemaVersion == migrator.currentVersion {
             return sidecar

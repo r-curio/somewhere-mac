@@ -10,7 +10,8 @@ protocol BackgroundWork: AnyObject {
 }
 
 /// Gives saves something they lack, new ones and any saved before, such as the words in their pictures.
-/// One save at a time and newest first. What it finds is kept, so nothing is done twice.
+/// One save at a time and newest first. What it finds is kept, so nothing is done twice. In Low Power Mode, or
+/// while the Mac is hot, older saves wait.
 @MainActor
 final class LibraryBackfill<Value: Sendable>: BackgroundWork {
     struct Work: Sendable {
@@ -32,6 +33,7 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
 
     private let defaults: UserDefaults
     private let work: Work
+    private let isSavingPower: @MainActor () -> Bool
     private var items: [Item] = []
     /// Saves dealt with since the window opened. One that failed is tried again next time, and a list
     /// read just before a write can still show what was written as missing.
@@ -47,8 +49,12 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
     private let logger = Logger(subsystem: "com.rcurio.Nen", category: "Backfill")
 
     /// `checkInterval` is how often to look for saves that were not ready before, or a Mac that wasn't.
-    init(_ work: Work, defaults: UserDefaults = .standard, checkInterval: Duration = .seconds(60)) {
+    init(
+        _ work: Work, defaults: UserDefaults = .standard, checkInterval: Duration = .seconds(60),
+        isSavingPower: @escaping @MainActor () -> Bool = { PowerSaving.isOn }
+    ) {
         self.work = work
+        self.isSavingPower = isSavingPower
         self.defaults = defaults
         wasOn = work.settingKeys.contains(where: defaults.isOnByDefault)
         observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
@@ -116,6 +122,8 @@ final class LibraryBackfill<Value: Sendable>: BackgroundWork {
     /// `nil` too while it is turned off, or can't run.
     private func next() -> Item? {
         guard isOn, let item = items.first(where: { !done.contains($0.id) && work.isNeeded($0) }), work.canRun() else { return nil }
+        // The newest comes first, so when this one can wait they all can.
+        if item.createdAt < .now - PowerSaving.stillNew, isSavingPower() { return nil }
         return item
     }
 
