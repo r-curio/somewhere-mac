@@ -57,21 +57,6 @@ struct PageDetails: Equatable, Sendable {
         return url
     }
 
-    /// The paragraphs of the page's text, without menus, buttons and other short lines around them.
-    static func paragraphs(in html: String) -> [String] {
-        let html = html.replacing(ignored, with: "")
-        let text = html[(html.firstRange(of: /<(?i:article|main)\b/)?.lowerBound ?? html.startIndex)...]
-        // Pages may leave out where a paragraph ends, so it also ends where something else starts.
-        return text.split(separator: /<(?i:p)\b[^>]*>/, omittingEmptySubsequences: false).dropFirst().map { rest in
-            let end = rest.firstRange(of: /<\/?(?i:p|div|section|article|main|aside|footer|nav|form|h[1-6]|[uod]l|table|pre|blockquote)\b/)?.lowerBound
-            let words = rest[..<(end ?? rest.endIndex)].replacing(/<(?i:br)\b[^>]*>/, with: " ").replacing(/<[^>]*>/, with: "")
-            return SearchMatch.singleLine(decoded(String(words)))
-        }
-        .filter { $0.count >= shortestParagraph }
-    }
-
-    private static let shortestParagraph = 40
-
     // MARK: - Reading HTML
 
     // Regular expressions aren't Sendable, so each is made when it is asked for.

@@ -49,7 +49,9 @@ struct LinkReader: Sendable {
             if picture != nil { try await store.fillLink(itemID: item.id, title: "", picture: picture, icon: nil) }
             return
         }
-        let page = PageDetails(html: Self.text(data, response: response), at: response.url ?? url)
+        let html = Self.text(data, response: response), page = PageDetails(html: html, at: response.url ?? url)
+        // For search. They can be read again later, so losing them here doesn't matter.
+        if UserDefaults.standard.isOnByDefault(WordMeaning.settingKey) { try? store.keepPageWords(Self.words(of: page, in: html), of: item.id) }
         let picture = await picture(at: [page.image].compactMap { $0 }, named: "picture", in: folder)
         let icon = picture == nil ? await self.picture(at: page.icons, named: "icon", in: folder) : nil
         try await store.fillLink(itemID: item.id, title: String(page.title.prefix(200)), picture: picture, icon: icon, details: page.details)
@@ -63,10 +65,14 @@ struct LinkReader: Sendable {
             let (data, response) = try await loadPage(url)
             guard response.mimeType?.contains("html") == true else { return "" }
             let html = Self.text(data, response: response), page = PageDetails(html: html, at: response.url ?? url)
-            return ([page.title, page.description] + PageDetails.paragraphs(in: html)).filter { !$0.isEmpty }.joined(separator: "\n")
+            return Self.words(of: page, in: html)
         } catch URLError.resourceUnavailable, URLError.appTransportSecurityRequiresSecureConnection {
             return ""
         }
+    }
+
+    private static func words(of page: PageDetails, in html: String) -> String {
+        ([page.title, page.description] + PageText.lines(in: html)).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private func loadPage(_ url: URL) async throws -> (Data, HTTPURLResponse) {

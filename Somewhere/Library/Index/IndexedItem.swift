@@ -20,6 +20,9 @@ struct FileStamp: Equatable {
         modified = Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
         size = Int64(info.st_size)
     }
+
+    /// As the index keeps it where it is only compared.
+    var text: String { "\(modified):\(size)" }
 }
 
 /// What the index remembers about an item between syncs.
@@ -29,12 +32,14 @@ struct IndexedItem {
     var picture: IndexedPicture
     /// False when it was indexed while macOS had no embedding to offer.
     var hasMeaning: Bool
+    /// The file with its page's words, for a link or PDF that has one.
+    var page: String?
 
     static func fetchAllByID(_ db: Database) throws -> [UUID: IndexedItem] {
         var items: [UUID: IndexedItem] = [:]
         let rows = try Row.fetchCursor(db, sql: """
             SELECT rowid, id, modified, size, type, original, width, height, pictureStamp,
-                EXISTS (SELECT 1 FROM meaning WHERE item = item.rowid)
+                EXISTS (SELECT 1 FROM meaning WHERE item = item.rowid), page
             FROM item
             """)
         while let row = try rows.next() {
@@ -48,23 +53,24 @@ struct IndexedItem {
             }
             picture.stamp = row[8]
             items[id] = IndexedItem(
-                rowID: row[0], sidecar: FileStamp(modified: row[2], size: row[3]), picture: picture, hasMeaning: row[9]
+                rowID: row[0], sidecar: FileStamp(modified: row[2], size: row[3]), picture: picture, hasMeaning: row[9], page: row[10]
             )
         }
         return items
     }
 
     static func save(
-        _ item: Item, sidecar: FileStamp, picture: IndexedPicture, meaning: Embedding?, replacing oldRowID: Int64?, in db: Database
+        _ item: Item, sidecar: FileStamp, picture: IndexedPicture, meaning: Embedding?, page: (stamp: String, words: String)?, replacing oldRowID: Int64?, in db: Database
     ) throws {
         if let oldRowID { try delete(rowID: oldRowID, in: db) }
         // Kept prepared: a first sync saves every item in the library.
         try db.cachedStatement(sql: """
-            INSERT INTO item (id, modified, size, createdAt, trashed, type, original, width, height, pictureStamp)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO item (id, modified, size, createdAt, trashed, type, original, width, height, pictureStamp, page)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """).execute(arguments: [
                 item.id.uuidString, sidecar.modified, sidecar.size, item.createdAt.timeIntervalSince1970,
                 item.isTrashed, item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
+                page?.stamp,
             ])
         let rowID = db.lastInsertedRowID
         if WordMeaning.isAvailable {
@@ -72,11 +78,11 @@ struct IndexedItem {
                 .execute(arguments: [rowID, meaning?.data ?? Data()])
         }
         try db.cachedStatement(sql: """
-            INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels, page) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """).execute(arguments: [
                 rowID, item.title, item.tags.joined(separator: "\n"),
                 [item.text, item.note, item.summary].compactMap { $0 }.joined(separator: "\n"),
-                item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),
+                item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"), page?.words ?? "",
             ])
     }
 

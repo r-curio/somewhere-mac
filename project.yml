@@ -31,6 +31,10 @@ packages:
   GRDB:
     url: https://github.com/groue/GRDB.swift
     from: "7.12.0"
+  # Runs the model behind search by meaning.
+  MLXSwiftLM:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    exactVersion: 3.33.0
 
 targets:
   Somewhere:
@@ -54,6 +58,24 @@ targets:
     dependencies:
       - package: KeyboardShortcuts
       - package: GRDB
+      - package: MLXSwiftLM
+        products: [MLXLMCommon, MLXVLM]
+    # Made by scripts/get-search-model, and too large to check in. Without it a debug build searches as it does on
+    # Intel Macs. A release has to have it.
+    postBuildScripts:
+      - name: Copy the search model
+        basedOnDependencyAnalysis: false
+        script: |
+          model="$SRCROOT/Models/SearchModel"
+          target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/SearchModel"
+          if [ -d "$model" ]; then
+            rsync -a --delete "$model/" "$target/"
+          elif [ "$CONFIGURATION" = "Release" ]; then
+            echo "error: The search model is missing. Run scripts/get-search-model first."
+            exit 1
+          else
+            rm -rf "$target"
+          fi
     info:
       path: Somewhere/Info.plist
       properties:

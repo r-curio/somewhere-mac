@@ -46,6 +46,7 @@ Library/
 │   │   ├── thumbnail.jpg     made from the original
 │   │   ├── extra-1.jpg       a post's second photo, then extra-2 and so on
 │   │   ├── icon.png          a link's site icon, when it has no picture
+│   │   ├── words.txt         what a link's page or a PDF says, for search
 │   │   └── item.json         the sidecar
 │   └── 0B9E…/
 │       └── item.json         a note, quote or link can have no original
@@ -68,6 +69,9 @@ Library/
   Only the original has a thumbnail.
 - **`icon.png`** is a link's site icon, at most 64 px, kept only when the link has
   no picture. It is written once, like the original.
+- **`words.txt`** is the text of a link's page, or of a PDF, in UTF-8, one paragraph a line and at most 100,000
+  characters. Search uses it, and it stays when the page is gone. It is written once. An empty one means there was
+  nothing to read, so nobody tries again. It can be left out: an app that doesn't know it loses nothing but that.
 - **`item.json`** holds everything else about the item. It is the only file in the
   folder that changes after creation.
 - **`Spaces/<uuid>.json`** holds one Space's name, look, place in the sidebar and dates.
@@ -235,13 +239,13 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 
 `Somewhere/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
-full-text search over each item's title, tags, text, note, summary, source, OCR text and image labels, the
-pixel size of each original, and two embeddings: what the item is about and how its picture looks.
+full-text search over each item's title, tags, text, note, summary, source, OCR text, image labels and `words.txt`, the
+pixel size of each original, and embeddings: what the item is about and how its picture looks.
 
 - **The item folders are the only source of truth.** The index is never synced and can be
   deleted at any time; it is rebuilt the next time the library is read.
 - **It follows the files, not the app.** Each reload of the grid compares every sidecar's
-  modification time (to the nanosecond) and size with the index, and reads only those that
+  modification time (to the nanosecond) and size, and those of `words.txt`, with the index, and reads only those that
   are new or changed. An item is indexed exactly when the grid can show it: not before its
   `item.json` exists, and not while that file can't be read. Items in the Trash are indexed with
   a mark, so searching the library never finds them and searching the Trash finds only them.
@@ -251,6 +255,10 @@ pixel size of each original, and two embeddings: what the item is about and how 
   as the item is there. Both are 32-bit numbers, about 4 KB an item: 57 MB for 10,000 items, where a
   search by meaning takes 20 ms. Embeddings from different models can't be compared, so
   a new revision of either means a new index.
+- **The search model adds its own**, on Macs with Apple silicon: 256 numbers for each picture, and for each part of
+  about 1,300 characters of an item's words, at most 80 parts. An item is as close to a search as its closest part. They
+  are made while the library window is open, and words again only when they change. About 1 KB a part. `SearchModel.revision`
+  is part of the schema version, as another model means other numbers.
 - **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
   goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
 - **More than one process can use it.** It uses write-ahead logging, and an index refresh reads the

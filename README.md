@@ -33,10 +33,14 @@ For an existing checkout, update the Git remote with `git remote set-url origin 
 You need macOS 14 or later, Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode project is generated from `project.yml` and is not checked in.
 
 ```sh
-brew install xcodegen
+brew install xcodegen uv
+scripts/get-search-model
+xcodebuild -downloadComponent MetalToolchain
 xcodegen generate
 open Somewhere.xcodeproj
 ```
+
+`scripts/get-search-model` makes the model behind search by meaning, about 320 MB, in `Models/`, which is git-ignored. Run it once. Without it debug builds search as on Intel Macs, and release builds stop with an error. Xcode downloads the Metal toolchain once, to build the library that runs the model.
 
 Run the `Somewhere` scheme. Somewhere opens its library window and shows in the Dock, with an icon in the menu bar for quick saves.
 
@@ -82,7 +86,13 @@ While the library window is open, Somewhere reads the words in saved pictures, s
 
 ### Search by meaning and similar saves
 
-Search finds saves with the words you type first, then saves about the same thing: "furniture" finds a note about an oak chair. It compares words with the English word embedding in macOS, so words in other languages are only found as they are written. While the library window is open, Somewhere also looks at saved pictures with Apple's Vision, newest first. Search then finds pictures by what they show, and Similar, beside a selected save, finds pictures that look like it. All of it runs on the Mac, on every Mac Somewhere runs on. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
+Describe a save roughly and search finds it: "old travel poster with a big ship", or "essay about why good taste can be learned". Saves with the words you type come first, then those about the same thing. A word that is only in a few saved articles finds those too.
+
+On Macs with Apple silicon this uses Google's EmbeddingGemma 2, which is inside the app and runs on the Mac. It reads pictures, and words in over a hundred languages. While the library window is open it goes through the library, newest first. Settings shows how far it is. It takes about a quarter of a second a save on an M5 Max, and several hundred MB of memory while it works, which it gives back after two idle minutes. It always finds the nearest saves it can, so a search for something you never saved can show a few that have little to do with it.
+
+Links are found by what their page says, and PDFs by their text. A page is read when the link is saved, as anyone not signed in would see it, and its words are kept beside the save. **Links from before are read too**, once, while the window is open. Pages that are drawn by scripts or need signing in only have their title and description.
+
+Intel Macs, and saves the model hasn't read yet, use the English word embedding in macOS and the labels Apple's Vision gives pictures. Similar, beside a selected save, uses those on every Mac. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
 
 ### The AI that writes
 

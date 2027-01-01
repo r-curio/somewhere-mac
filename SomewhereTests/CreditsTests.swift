@@ -51,6 +51,7 @@ struct CreditsTests {
         let text = try #require(credit.text)
         let (start, end) = switch credit.licence {
         case "MIT": ("Permission is hereby granted, free of charge", "DEALINGS IN THE SOFTWARE.")
+        case "BSD": ("Redistribution and use in source and binary forms", "POSSIBILITY OF SUCH DAMAGE.")
         case "Apache 2.0": ("Apache License", "limitations under the License.")
         default: ("SIL OPEN FONT LICENSE Version 1.1", "OTHER DEALINGS IN THE FONT SOFTWARE.")
         }

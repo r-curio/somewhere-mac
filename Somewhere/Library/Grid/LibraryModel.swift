@@ -144,6 +144,8 @@ final class LibraryModel {
     private var hiddenUnreadable: Set<UnreadableFile> = []
     /// Finds items by their words. `nil` if it could not be opened.
     @ObservationIgnored let index: LibraryIndex?
+    /// Finds items by what they are about. `nil` where the search model can't run.
+    @ObservationIgnored let meaning: (any MeaningModel)?
     /// Spaces whose nested ones are folded away. Remembered on this Mac, not in the library.
     var collapsedSpaces: Set<UUID> {
         didSet { defaults?.set(collapsedSpaces.map(\.uuidString).sorted(), forKey: Self.collapsedKey) }
@@ -259,9 +261,13 @@ final class LibraryModel {
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
     /// Without `defaults` nothing about the view is remembered, as in tests.
-    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, defaults: UserDefaults? = nil, loader: @escaping Loader) {
+    init(
+        store: LibraryStore? = nil, index: LibraryIndex? = nil, meaning: (any MeaningModel)? = nil, defaults: UserDefaults? = nil,
+        loader: @escaping Loader
+    ) {
         self.store = store
         self.index = index
+        self.meaning = meaning
         self.defaults = defaults
         welcome = Welcome(defaults: defaults)
         view = defaults.map(LibraryViewOptions.init) ?? LibraryViewOptions()
@@ -269,8 +275,10 @@ final class LibraryModel {
         self.loader = loader
     }
 
-    convenience init(store: LibraryStore, index: LibraryIndex? = nil, defaults: UserDefaults? = nil) {
-        self.init(store: store, index: index, defaults: defaults) { known, isFirst in
+    convenience init(
+        store: LibraryStore, index: LibraryIndex? = nil, meaning: (any MeaningModel)? = nil, defaults: UserDefaults? = nil
+    ) {
+        self.init(store: store, index: index, meaning: meaning, defaults: defaults) { known, isFirst in
             // A dispatch queue rather than a task: syncing the index can wait on another
             // process, and tasks must not block the few threads they share.
             try await withCheckedThrowingContinuation { continuation in
@@ -328,6 +336,11 @@ final class LibraryModel {
 
     /// The index knows more than it did, though the saves are the same.
     func indexChanged() { revision += 1 }
+
+    /// The search model has read more saves, so a search that is open may find more.
+    func searchChanged() {
+        if query.hasText { updateTextMatches() }
+    }
 
     func saveView() {
         if let defaults { view.save(to: defaults) }
