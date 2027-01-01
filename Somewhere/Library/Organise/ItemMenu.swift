@@ -6,12 +6,10 @@ struct ItemMenu: ViewModifier {
     let item: Item
     /// Where what was done is said: on what was right-clicked, as a save can be on screen twice.
     let notes: CardNotes
+    /// Where on it the pointer was when the menu opened.
+    let pointer: () -> CGPoint?
 
     @State private var chooser: Chooser?
-    /// Not observed, so moving over a card doesn't redraw it.
-    @State private var pointer = Pointer()
-
-    private final class Pointer { var place: CGPoint? }
 
     private struct Chooser: Identifiable {
         let id = UUID()
@@ -27,14 +25,14 @@ struct ItemMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onContinuousHover { if case .active(let place) = $0 { pointer.place = place } }
             .contextMenu {
+                // Built along with the card, so for one save it mustn't go through the library.
                 let ids = model.targets(of: item.id)
                 if ids.count == 1 { Button("Open") { model.open(item.id) } }
                 if item.isTrashed {
                     Button(ids.count == 1 ? "Put back" : "Put \(ids.count) back") { model.putBack(ids) }
                 } else {
-                    let areFavorites = model.areFavorites(ids)
+                    let areFavorites = ids.count == 1 ? item.isFavorite : model.areFavorites(ids)
                     Button(areFavorites ? "Remove from Favorites" : "Add to Favorites") {
                         model.toggleFavorites(ids)
                         notes.show(
@@ -42,14 +40,14 @@ struct ItemMenu: ViewModifier {
                             icon: areFavorites ? .starLine : .starFill, on: ids
                         )
                     }
-                    Button("Spaces") { chooser = Chooser(kind: .spaces, ids: ids, place: pointer.place) }
-                    if model.areSortedByAI(ids) {
+                    Button("Spaces") { chooser = Chooser(kind: .spaces, ids: ids, place: pointer()) }
+                    if ids.count == 1 ? item.isSortedByAI : model.areSortedByAI(ids) {
                         Button("Put back in Unsorted") {
                             model.putBackInUnsorted(ids)
                             notes.show(String(localized: "Put back in Unsorted"), icon: .inboxLine, on: ids)
                         }
                     }
-                    Button("Tags") { chooser = Chooser(kind: .tags, ids: ids, place: pointer.place) }
+                    Button("Tags") { chooser = Chooser(kind: .tags, ids: ids, place: pointer()) }
                 }
                 if ids.count == 1 {
                     ItemFileActions(model: model, item: item) { notes.show(SomewhereCopyButton.done, on: [item.id]) }

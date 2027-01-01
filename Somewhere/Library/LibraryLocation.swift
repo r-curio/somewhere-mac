@@ -19,6 +19,14 @@ extension LibraryStore {
         return try defaultRootURL()
     }
 
+    /// The library in use, with its sidecars also kept beside the search index.
+    static func current() throws -> LibraryStore { keepingItems(at: try currentRootURL()) }
+
+    static func keepingItems(at rootURL: URL, databaseURL: URL? = nil) -> LibraryStore {
+        let index = try? databaseURL ?? LibraryIndex.defaultDatabaseURL(for: rootURL)
+        return LibraryStore(rootURL: rootURL, savedItemsURL: index.map { SideDatabase.url("items", besideIndexAt: $0) })
+    }
+
     static func isShowingDefault(defaults: UserDefaults = .standard) -> Bool {
         (try? currentRootURL(defaults: defaults) == defaultRootURL()) == true
     }

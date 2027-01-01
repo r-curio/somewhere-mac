@@ -240,7 +240,11 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 `Somewhere/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
 full-text search over each item's title, tags, text, note, summary, source, OCR text, image labels and `words.txt`, the
-pixel size of each original, and embeddings: what the item is about and how its picture looks.
+pixel size of each original, and an embedding of what the item is about.
+
+Three files beside it have the same name and an ending. `-looks.sqlite` holds how each picture looks, and
+`-readings.sqlite` what the search model has read. `-items.sqlite` holds a copy of every `item.json`, because
+opening thousands of small files takes about a second and each save from the browser starts a new process.
 
 - **The item folders are the only source of truth.** The index is never synced and can be
   deleted at any time; it is rebuilt the next time the library is read.
@@ -252,15 +256,18 @@ pixel size of each original, and embeddings: what the item is about and how its 
 - **Embeddings are made on each Mac.** What an item is about comes from its words, through the English
   word embedding in macOS, and is updated with the rest of the index. How a picture looks comes
   from Vision and takes longer, so it is filled in while the library window is open and kept for as long
-  as the item is there. Both are 32-bit numbers, about 4 KB an item: 57 MB for 10,000 items, where a
+  as the item is there, in its own file, so a new version of the index leaves it alone. Both are 32-bit numbers, about 4 KB an item: 57 MB for 10,000 items, where a
   search by meaning takes 20 ms. Embeddings from different models can't be compared, so
-  a new revision of either means a new index.
+  a new revision of either starts its file again.
 - **The search model adds its own**, on Macs with Apple silicon: 256 numbers for each picture, and for each part of
   about 1,300 characters of an item's words, at most 80 parts. An item is as close to a search as its closest part. They
-  are made while the library window is open, and words again only when they change. About 1 KB a part. `SearchModel.revision`
-  is part of the schema version, as another model means other numbers.
+  are made while the library window is open, and words again only when they change. About 1 KB a part. They are in their
+  own file too, which a new `SearchModel.revision` starts again, as another model means other numbers.
 - **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
-  goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
+  goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt. How pictures
+  look and what the search model has read are taken over from an older index that still held it.
+- **The copies are never trusted on their own.** One in `-items.sqlite` is used only while its sidecar has the
+  same modification time and size, and otherwise the sidecar itself is read.
 - **More than one process can use it.** It uses write-ahead logging, and an index refresh reads the
   folders while holding SQLite's write lock, so a second one waits and then finds little to do.
 

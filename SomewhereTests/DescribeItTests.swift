@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import os
 import Testing
 @testable import Somewhere
@@ -117,6 +118,59 @@ final class DescribeItTests {
         try await read(with: StubModel())
         #expect(try index.unreadSaves().saves.isEmpty)
         _ = good
+    }
+
+    @Test func whatWasReadSurvivesANewVersionOfTheIndex() async throws {
+        let note = try await store.create(Item(type: .note, text: "A ship"))
+        try await read(with: StubModel())
+        let url = folder.url.appending(path: "index.sqlite")
+        try await DatabaseQueue(path: url.path).writeWithoutTransaction { try $0.execute(sql: "PRAGMA user_version = 3") }
+        let next = try LibraryIndex(store: store, databaseURL: url)
+        try next.sync()
+        #expect(try next.unreadSaves().saves.isEmpty)
+        #expect(try await next.search(for: StubModel().meaning(ofSearch: "ship"), among: [note.id]).found == [note.id])
+    }
+
+    @Test(arguments: [SearchModel.revision, SearchModel.revision + 1])
+    func whatWasReadIsTakenOverFromAnOlderIndexOfTheSameModel(revision: Int) async throws {
+        let note = try await store.create(Item(type: .note, text: "A ship")), ship = try await StubModel().meaning(ofSearch: "ship")
+        let url = folder.url.appending(path: "older.sqlite")
+        do {
+            let old = try DatabaseQueue(path: url.path)
+            try await old.write { db in
+                try db.execute(sql: """
+                    CREATE TABLE reading (id TEXT PRIMARY KEY, source TEXT, stamp TEXT, picture INTEGER NOT NULL DEFAULT 0);
+                    CREATE TABLE part (id TEXT, number INTEGER, embedding BLOB NOT NULL, PRIMARY KEY (id, number)) WITHOUT ROWID;
+                    PRAGMA user_version = \((600 + revision) * 1_000 + 1);
+                    """)
+                try db.execute(sql: "INSERT INTO reading VALUES (?, 'a', 'b', 0)", arguments: [note.id.uuidString])
+                try db.execute(sql: "INSERT INTO part VALUES (?, 0, ?)", arguments: [note.id.uuidString, ship.data])
+            }
+            try old.close()
+        }
+        let next = try LibraryIndex(store: store, databaseURL: url)
+        let isSame = revision == SearchModel.revision
+        #expect(try next.wordsStamp(of: note.id) == (isSame ? "b" : nil))
+        #expect(try next.search(for: ship, among: [note.id]).found == (isSame ? [note.id] : []))
+    }
+
+    @Test func olderSavesWaitWhileTheMacSavesPower() async throws {
+        let old = try await store.create(Item(type: .note, text: "Old", createdAt: .now.addingTimeInterval(-7_200)))
+        _ = try await store.create(Item(type: .note, text: "New"))
+        try index.sync()
+        let model = StubModel(), isSaving = OSAllocatedUnfairLock(initialState: true)
+        let reading = SaveReading(
+            store: store, index: index, model: model, defaults: defaults, progress: ReadingProgress(), isSavingPower: { isSaving.withLock { $0 } }
+        )
+        reading.update(with: [])
+        while let task = reading.task { await task.value }
+        #expect(model.read.withLock { $0 } == ["New"])
+        #expect(try index.unreadSaves().saves.map(\.id) == [old.id])
+        isSaving.withLock { $0 = false }
+        reading.update(with: [])
+        while let task = reading.task { await task.value }
+        #expect(model.read.withLock { $0 } == ["New", "Old"])
+        reading.stop()
     }
 
     @Test func nothingIsReadWithTheSwitchOff() async throws {

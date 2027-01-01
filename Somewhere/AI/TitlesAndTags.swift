@@ -33,7 +33,7 @@ enum TitlesAndTags {
     @MainActor
     static func make(
         store: LibraryStore, defaults: UserDefaults = .standard, connection: AIConnection = .shared,
-        label: @escaping Labeler = { try PictureLook(imageAt: $0).labels }
+        label: @escaping Labeler = { try PictureLook.of(imageAt: $0).labels }
     ) -> LibraryBackfill<Found> {
         // It can be read from any thread, but isn't marked as such.
         nonisolated(unsafe) let settings = defaults

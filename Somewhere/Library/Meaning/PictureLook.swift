@@ -9,8 +9,15 @@ struct PictureLook: Sendable {
     var embedding: Embedding
 
     private static let labelLimit = 8
+    /// Embeddings can only be compared with others of the same revision.
+    static let revision = VNGenerateImageFeaturePrintRequestRevision2
 
     enum Failure: Error { case nothingSeen }
+
+    private static let recent = RecentResults<PictureLook>()
+
+    /// The same, but for a picture looked at a moment ago without looking again.
+    static func of(imageAt url: URL) throws -> PictureLook { try recent.value(for: url) { try PictureLook(imageAt: $0) } }
 
     init(labels: [String], embedding: Embedding) {
         self.labels = labels
@@ -20,8 +27,7 @@ struct PictureLook: Sendable {
     init(imageAt url: URL) throws {
         let classify = VNClassifyImageRequest()
         let describe = VNGenerateImageFeaturePrintRequest()
-        // Its numbers can only be compared with others of the same revision.
-        describe.revision = VNGenerateImageFeaturePrintRequestRevision2
+        describe.revision = Self.revision
         try VNImageRequestHandler(url: url).perform([classify, describe])
         guard let embedding = Embedding(data: describe.results?.first?.data) else { throw Failure.nothingSeen }
         self.embedding = embedding

@@ -11,7 +11,7 @@ enum LookBackfill {
     @MainActor
     static func make(
         store: LibraryStore, index: LibraryIndex, defaults: UserDefaults = .standard,
-        look: @escaping Looker = { try PictureLook(imageAt: $0) }, didSave: @escaping @MainActor () -> Void = {}
+        look: @escaping Looker = { try PictureLook.of(imageAt: $0) }, didSave: @escaping @MainActor () -> Void = {}
     ) async -> LibraryBackfill<PictureLook> {
         let seen = await Task.detached { (try? index.idsWithLook()) ?? [] }.value
         return LibraryBackfill(.init(

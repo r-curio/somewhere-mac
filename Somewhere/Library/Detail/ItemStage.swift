@@ -88,7 +88,8 @@ private struct StagePicture: View {
                 guard available.width > 0 else { return }
                 // The grid's thumbnail first, so there's something to see while the original decodes.
                 if image == nil, let preview {
-                    image = await ThumbnailCache.shared.image(at: preview, maxPixelSize: Thumbnailer.maxPixelSize)
+                    let small = await ThumbnailCache.shared.image(at: preview, maxPixelSize: Thumbnailer.maxPixelSize)
+                    if let small { image = small }
                 }
                 if let original, let full = await ThumbnailCache.shared.image(at: original, maxPixelSize: pixels) {
                     image = full

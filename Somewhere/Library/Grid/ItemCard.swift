@@ -10,6 +10,7 @@ struct ItemCard: View {
     var icon: URL?
     /// The saved file, when it moves: a GIF or a video. Plays muted while the pointer is over the card.
     var motion: URL?
+    var isHovered = false
     let width: CGFloat
 
     var body: some View {
@@ -17,7 +18,7 @@ struct ItemCard: View {
         Group {
             switch content {
             case .picture(let ratio):
-                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, width: width)
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, isHovered: isHovered, width: width)
             case .link(let title, let host, let details):
                 LinkCard(title: title, host: host, details: details, icon: icon, width: width)
             case .highlight(let text, let source):
@@ -30,7 +31,7 @@ struct ItemCard: View {
                 SwatchCard(hex: hex, width: width)
             case .post(_, _, _, let ratio?):
                 // A post with a photo or video is shown as the picture alone, like a link with one.
-                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, width: width)
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, isHovered: isHovered, width: width)
             case .post(let text, let author, let site, nil):
                 PostCard(text: text, author: author, site: site, width: width)
             }
@@ -51,14 +52,12 @@ private struct PictureCard: View {
     let url: URL?
     let aspectRatio: CGFloat?
     var motion: URL?
+    let isHovered: Bool
     let width: CGFloat
 
-    @State private var isHovered = false
     @AppStorage(CardMotion.settingKey) private var playsOnHover = true
-    /// Off while the detail view or Settings covers the grid, which can keep the pointer from ever leaving.
-    @Environment(\.isEnabled) private var isEnabled
 
-    private var isPlaying: Bool { playsOnHover && isHovered && isEnabled && motion != nil }
+    private var isPlaying: Bool { playsOnHover && isHovered && motion != nil }
 
     var body: some View {
         let height = CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width)
@@ -84,9 +83,6 @@ private struct PictureCard: View {
             }
             .clipShape(cardShape)
             .overlay(PictureEdge())
-            .onHover { isHovered = $0 }
-            // Covered views may never hear that the pointer left; start again from still.
-            .onChange(of: isEnabled) { _, enabled in if !enabled { isHovered = false } }
     }
 
     /// For what a still picture doesn't show: that it plays, or has more pages.
@@ -457,7 +453,9 @@ struct CardImage: View {
                     image = nil
                     return
                 }
-                image = await ThumbnailCache.shared.image(at: url, maxPixelSize: maxPixelSize)
+                let found = await ThumbnailCache.shared.image(at: url, maxPixelSize: maxPixelSize)
+                // Cancelled, there is nothing found, and another size may be on its way.
+                if !Task.isCancelled { image = found }
             }
     }
 

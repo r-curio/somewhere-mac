@@ -45,17 +45,26 @@ extension LibraryModel {
         while needsSuggestions {
             needsSuggestions = false
             let isOn = defaults?.isOnByDefault(SpaceSuggestions.settingKey) ?? true
-            suggestions = isOn ? await Self.suggestions(among: items, in: spaces, index: index) : [:]
+            if !isOn {
+                suggestedFrom = nil
+                suggestions = [:]
+            } else if let found = await Self.suggestions(among: items, in: spaces, index: index, after: suggestedFrom) {
+                suggestedFrom = found.source
+                suggestions = found.suggestions
+            }
             sortNewSaves()
         }
     }
 
-    /// Away from the main thread.
+    /// Away from the main thread. `nil` when nothing they come from has changed since `last`.
     nonisolated private static func suggestions(
-        among items: [Item], in spaces: [Space], index: LibraryIndex?
-    ) async -> [UUID: SpaceSuggestion] {
-        guard !spaces.isEmpty, items.contains(where: \.isUnsorted) else { return [:] }
-        return SpaceSuggestions.find(among: items, in: spaces, embeddings: (try? index?.embeddings()) ?? SaveEmbeddings())
+        among items: [Item], in spaces: [Space], index: LibraryIndex?, after last: SpaceSuggestions.Source?
+    ) async -> (source: SpaceSuggestions.Source, suggestions: [UUID: SpaceSuggestion])? {
+        // Before reading them: a change that lands in between is seen as one next time.
+        let source = SpaceSuggestions.Source(items: items, spaces: spaces, embeddings: index?.revision())
+        if let last, last.isSame(as: source) { return nil }
+        guard !spaces.isEmpty, items.contains(where: \.isUnsorted) else { return (source, [:]) }
+        return (source, SpaceSuggestions.find(among: items, in: spaces, embeddings: (try? index?.embeddings()) ?? SaveEmbeddings()))
     }
 
     /// Files the new saves AI is sure about, when that is turned on.

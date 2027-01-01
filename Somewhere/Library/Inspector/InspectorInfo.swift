@@ -13,6 +13,10 @@ struct InspectorInfo: View {
     @State private var copied = Confirmation()
     /// What the picture's menu did, said on the picture and not on its card in the grid.
     @State private var notes = CardNotes()
+    /// Not observed, so moving over the picture doesn't redraw it.
+    @State private var pointer = Pointer()
+
+    private final class Pointer { var place: CGPoint? }
 
     /// The view stays from one save to the next, as making its fields, buttons and scroll view again takes
     /// long enough to see. What belongs to one save has its id or starts again when the save changes.
@@ -74,7 +78,8 @@ struct InspectorInfo: View {
         .contentShape(cardShape)
         .onTapGesture(count: 2) { model.open(item.id) }
         .modifier(CardNoteMark(note: notes.note(on: item.id)))
-        .modifier(ItemMenu(model: model, item: item, notes: notes))
+        .onContinuousHover { if case .active(let place) = $0 { pointer.place = place } }
+        .modifier(ItemMenu(model: model, item: item, notes: notes) { pointer.place })
         .help("Double-click to see it larger")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { model.open(item.id) }

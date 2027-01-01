@@ -92,7 +92,7 @@ On Macs with Apple silicon this uses Google's EmbeddingGemma 2, which is inside 
 
 Links are found by what their page says, and PDFs by their text. A page is read when the link is saved, as anyone not signed in would see it, and its words are kept beside the save. **Links from before are read too**, once, while the window is open. Pages that are drawn by scripts or need signing in only have their title and description.
 
-Intel Macs, and saves the model hasn't read yet, use the English word embedding in macOS and the labels Apple's Vision gives pictures. Similar, beside a selected save, uses those on every Mac. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
+Intel Macs, and saves the model hasn't read yet, use the English word embedding in macOS and the labels Apple's Vision gives pictures. Similar, beside a selected save, uses those on every Mac. In Low Power Mode, or while the Mac is hot, this and the other background work does new saves and leaves those older than an hour for later. Each has its switch in Settings, under AI. The code is in `Somewhere/Library/Meaning/`.
 
 ### The AI that writes
 

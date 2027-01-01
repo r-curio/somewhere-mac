@@ -2,16 +2,14 @@ import Foundation
 
 /// All the MCP server can do with the library. The store and the index stay private and no
 /// method here writes to the library, so nothing in the server can change it.
-/// Reading may bring the index up to date; that lives outside the library folder.
+/// Reading may bring the index and the copy of the items beside it up to date; those live outside the library folder.
 final class LibraryReader {
     private let store: LibraryStore
     private let index: LibraryIndex?
-    /// Sidecars already read, so each question only reads the ones that changed since the last.
-    private var known: [UUID: (stamp: FileStamp, item: Item)] = [:]
 
     /// `databaseURL` is for tests; leave it out to share the app's index.
     init(rootURL: URL, databaseURL: URL? = nil) {
-        store = LibraryStore(rootURL: rootURL)
+        store = LibraryStore.keepingItems(at: rootURL, databaseURL: databaseURL)
         index = try? LibraryIndex(store: store, databaseURL: databaseURL ?? LibraryIndex.defaultDatabaseURL(for: rootURL))
     }
 
@@ -20,19 +18,7 @@ final class LibraryReader {
     }
 
     /// Every readable item that isn't in the Trash, newest first. Empty when there is no library yet.
-    func items() throws -> [Item] {
-        var current: [UUID: (stamp: FileStamp, item: Item)] = [:]
-        for id in try store.subfolderIDs(of: store.itemsURL) {
-            guard let stamp = FileStamp(of: store.sidecarURL(for: id)) else { continue }
-            if let existing = known[id], existing.stamp == stamp {
-                current[id] = existing
-            } else if let item = try? store.item(id: id) {
-                current[id] = (stamp, item)
-            }
-        }
-        known = current
-        return current.values.map(\.item).filter { !$0.isTrashed }.sorted(by: Item.newestFirst)
-    }
+    func items() throws -> [Item] { try store.allItems() }
 
     func spaces() throws -> [Space] {
         try store.allSpaces()

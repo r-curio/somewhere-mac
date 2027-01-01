@@ -3,7 +3,7 @@ import GRDB
 
 /// Identifies one version of a file without reading it. Nanoseconds matter: two saves
 /// within a second often leave a sidecar the same size.
-struct FileStamp: Equatable {
+struct FileStamp: Hashable, Sendable {
     var modified: Int64
     var size: Int64
 
@@ -84,6 +84,12 @@ struct IndexedItem {
                 [item.text, item.note, item.summary].compactMap { $0 }.joined(separator: "\n"),
                 item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"), page?.words ?? "",
             ])
+    }
+
+    /// Whether it is still about what it was when it was indexed. Compares what is kept, as an embedding read
+    /// back is rounded a little differently.
+    func isAbout(_ meaning: Embedding?, in db: Database) throws -> Bool {
+        try Data.fetchOne(db, sql: "SELECT embedding FROM meaning WHERE item = ?", arguments: [rowID]) == meaning?.data ?? Data()
     }
 
     func updatePicture(_ db: Database) throws {

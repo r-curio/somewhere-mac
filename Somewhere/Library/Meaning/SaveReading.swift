@@ -70,7 +70,7 @@ final class ReadingProgress {
 }
 
 /// Gives every save's words and picture to the search model, newest first, and again when its words change. What
-/// comes out is kept in the index, so each is only read once.
+/// comes out is kept beside the index, so each is only read once. While the Mac saves power, older saves wait.
 @MainActor
 final class SaveReading: BackgroundWork {
     private let store: LibraryStore
@@ -79,12 +79,13 @@ final class SaveReading: BackgroundWork {
     private let defaults: UserDefaults
     private let progress: ReadingProgress
     private let didRead: @MainActor () -> Void
+    private let isSavingPower: @MainActor () -> Bool
     private(set) var task: Task<Void, Never>?
     private var isStopped = false
     /// The library changed while it was at work.
     private var needsAnotherLook = false
     private var wasOn: Bool
-    private var observer: (any NSObjectProtocol)?
+    private var observers: [any NSObjectProtocol] = []
     /// Pictures and words the model couldn't read. Tried again the next time the window opens.
     private var failed: Set<UnreadSave> = []
 
@@ -93,7 +94,8 @@ final class SaveReading: BackgroundWork {
     /// `didRead` is called every so often while it is at work, and at the end.
     init(
         store: LibraryStore, index: LibraryIndex, model: any MeaningModel, defaults: UserDefaults = .standard,
-        progress: ReadingProgress = .shared, didRead: @escaping @MainActor () -> Void = {}
+        progress: ReadingProgress = .shared, isSavingPower: @escaping @MainActor () -> Bool = { PowerSaving.isOn },
+        didRead: @escaping @MainActor () -> Void = {}
     ) {
         self.store = store
         self.index = index
@@ -101,9 +103,16 @@ final class SaveReading: BackgroundWork {
         self.defaults = defaults
         self.progress = progress
         self.didRead = didRead
+        self.isSavingPower = isSavingPower
         wasOn = defaults.isOnByDefault(WordMeaning.settingKey)
-        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
+        observers = [NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingMayHaveChanged() }
+        }]
+        // What had to wait can go on.
+        for name in PowerSaving.changes {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.start() }
+            })
         }
     }
 
@@ -122,8 +131,8 @@ final class SaveReading: BackgroundWork {
     func stop() {
         isStopped = true
         task?.cancel()
-        observer.map(NotificationCenter.default.removeObserver)
-        observer = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         progress.left = nil
     }
 
@@ -143,15 +152,20 @@ final class SaveReading: BackgroundWork {
         }
     }
 
+    private func hasToWait(_ save: UnreadSave) -> Bool {
+        save.createdAt < .now - PowerSaving.stillNew && isSavingPower()
+    }
+
     private func readAll() async {
         let index = index
         let (unread, total) = await Task.detached(priority: .utility) { (try? index.unreadSaves()) ?? ([], 0) }.value
-        let saves = unread.filter { !failed.contains($0) }
+        let saves = unread.filter { !failed.contains($0) && !hasToWait($0) }
         guard !saves.isEmpty else { return }
         var lastTold = ContinuousClock.now
         for (done, save) in saves.enumerated() {
             // Something new goes before a long line of older ones.
             guard !Task.isCancelled, isOn, !needsAnotherLook else { break }
+            if hasToWait(save) { continue }
             progress.left = (saves.count - done, max(total, saves.count))
             do {
                 try await Self.read(save, in: store, with: model, into: index)

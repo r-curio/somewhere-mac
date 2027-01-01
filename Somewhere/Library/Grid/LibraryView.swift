@@ -229,6 +229,7 @@ extension LibraryView {
 private struct LibraryContent: View {
     let model: LibraryModel
     let isInspecting: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         // One is gone as soon as the next is there, so only ever one grid says where its cards are.
@@ -271,6 +272,12 @@ private struct LibraryContent: View {
                         .modifier(BoxSelection(model: model, frames: model.cardFrames))
                         .id(Self.top)
                     }
+                    .onContinuousHover { phase in
+                        if case .active(let point) = phase, isEnabled { model.gridHover.pointerMoved(to: point) } else { model.gridHover.pointerMoved(to: nil) }
+                    }
+                    // Covered by an open save or Settings, it may never hear that the pointer left.
+                    .onChange(of: isEnabled) { if !isEnabled { model.gridHover.pointerMoved(to: nil) } }
+                    .onDisappear { model.gridHover.pointerMoved(to: nil) }
                     // Each place and each search starts at the top. The grid itself stays, as making it and
                     // every card again takes long enough to see.
                     .onChange(of: place) { start(scroll) }
@@ -396,21 +403,16 @@ private struct MasonryGrid: View {
                 Color.clear.accessibilityHidden(true).id(Self.heldTarget)
             }
         }
-        .onChange(of: placement, initial: true) {
-            model.cardFrames.top = top
-            model.cardFrames.place(items, placement)
-        }
-        .onChange(of: items) { model.cardFrames.place(items, placement) }
+        .onChange(of: placement, initial: true) { place(items, placement) }
+        .onChange(of: items) { place(items, placement) }
         // The same cards in the same places, but lower or higher in what scrolls.
-        .onChange(of: top) {
-            model.cardFrames.top = top
-            model.cardFrames.place(items, placement)
-        }
+        .onChange(of: top) { place(items, placement) }
         // The height too: a taller window shows more without scrolling.
         .onGeometryChange(for: CGRect.self) { [windowHeight] proxy in
             CGRect(x: 0, y: -proxy.frame(in: .scrollView).minY, width: .greatestFiniteMagnitude, height: windowHeight)
         } action: { visible in
             model.cardFrames.visible = visible.offsetBy(dx: 0, dy: top)
+            model.gridHover.update()
             seen = Seen(shown: shownNow, area: CardFrames.inSteps(visible))
         }
         // Once the place has faded in, so building the rest doesn't hold that up.
@@ -418,6 +420,12 @@ private struct MasonryGrid: View {
             try? await Task.sleep(for: .seconds(SomewhereMotion.fade))
             if !Task.isCancelled { settled = place }
         }
+    }
+
+    private func place(_ items: [Item], _ placement: MasonryLayout.Placement) {
+        model.cardFrames.top = top
+        model.cardFrames.place(items, placement)
+        model.gridHover.update()
     }
 
     /// What starts at its top when it changes.
@@ -479,24 +487,27 @@ private struct GridCard: View {
     let isSearchCursor: Bool
 
     var body: some View {
-        ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), motion: motion, width: width)
+        let isHovered = model.gridHover.card(item.id).isHovered
+        ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), motion: motion, isHovered: isHovered, width: width)
             .modifier(SelectionMarks(
                 isSelected: model.selection.contains(item.id) || isSearchCursor,
                 showsCheck: model.selection.count > 1,
-                isOnText: model.picture(for: item) == nil
+                isOnText: model.picture(for: item) == nil,
+                isHovered: isHovered
             ))
             .modifier(CardNoteMark(note: model.cardNotes.note(on: item.id)))
             .shakes(with: model.cardNotes.refusals[item.id] ?? 0)
             .modifier(ItemClicks(model: model, id: item.id))
-            .modifier(SuggestionMark(model: model, id: item.id))
-            .modifier(ItemMenu(model: model, item: item, notes: model.cardNotes))
+            .modifier(SuggestionMark(model: model, id: item.id, isHovered: isHovered))
+            .modifier(ItemMenu(model: model, item: item, notes: model.cardNotes) { model.gridHover.pointer(on: item.id) })
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(item.id) }
-            .help(searchHint)
+            .help(hint(isHovered: isHovered))
     }
 
-    private var searchHint: String {
-        guard model.hasTextResults else { return item.displayTitle }
+    /// Where the words were found is only looked up for the card that is asked about, as it goes through all its text.
+    private func hint(isHovered: Bool) -> String {
+        guard model.hasTextResults, isHovered || NSWorkspace.shared.isVoiceOverEnabled else { return item.displayTitle }
         let words = SearchMatch.words(in: model.query.text)
         return SearchMatch.place(for: words, in: item, title: item.displayTitle)?.text ?? item.displayTitle
     }
