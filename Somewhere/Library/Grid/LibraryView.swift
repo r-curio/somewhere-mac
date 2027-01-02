@@ -348,6 +348,7 @@ private struct GridPlace: Hashable {
 
 /// Columns of cards. Every card's place is worked out up front, so the grid can go straight to
 /// any of them, and only the ones near the visible area are built, however large the library is.
+/// `CardBuild` decides which. The grid itself has places for more of them, and is drawn again only when those change.
 private struct MasonryGrid: View {
     /// What to scroll to: empty views behind the card the keyboard is on and the held one, which may not be built.
     static let target = "card to scroll to"
@@ -362,6 +363,8 @@ private struct MasonryGrid: View {
 
     /// The part of the grid in view, in steps, and what was shown then. `nil` until the grid is in the window.
     @State private var seen: Seen?
+    /// The grid's own, so one made again after the list of tags doesn't start with every card the last one had.
+    @State private var build = CardBuild()
     /// The place whose cards out of view are built too. A new place first builds only what is in view.
     @State private var settled: GridPlace?
 
@@ -374,10 +377,19 @@ private struct MasonryGrid: View {
         }
         let near = nearby(targets: targets.compactMap { $0 })
         let shown = items.indices.filter { index in near.contains { $0.intersects(placement.frames[index]) } }
+        let _ = build.show(
+            shown.map { CardBuild.Place(id: items[$0].id, frame: placement.frames[$0]) }, visible: visible,
+            held: targets[1], target: targets[0], aim: Aim(shown: shownNow, cursor: model.cursor, reveals: model.reveals),
+            buildsAhead: buildsAhead
+        )
         Placed(frames: shown.map { placement.frames[$0] }, height: placement.height) {
             // Keyed by item, so a new save only adds its own card.
             ForEach(shown.map { items[$0] }) { item in
-                GridCard(model: model, item: item, width: layout.columnWidth, isSearchCursor: searchCursor == item.id)
+                let slot = build.slot(item.id)
+                CardSlot(
+                    model: model, slot: slot, asked: slot.asked, item: item, width: layout.columnWidth,
+                    isSearchCursor: searchCursor == item.id
+                )
                     // A card takes its new size at once and then moves as one piece.
                     .transaction { $0.animation = nil }
                     .geometryGroup()
@@ -412,14 +424,22 @@ private struct MasonryGrid: View {
             CGRect(x: 0, y: -proxy.frame(in: .scrollView).minY, width: .greatestFiniteMagnitude, height: windowHeight)
         } action: { visible in
             model.cardFrames.visible = visible.offsetBy(dx: 0, dy: top)
-            model.gridHover.update()
-            seen = Seen(shown: shownNow, area: CardFrames.inSteps(visible))
+            model.gridHover.scrolled()
+            look(at: visible)
         }
         // Once the place has faded in, so building the rest doesn't hold that up.
-        .task(id: place) {
+        .task(id: shownNow) {
             try? await Task.sleep(for: .seconds(SomewhereMotion.fade))
-            if !Task.isCancelled { settled = place }
+            if Task.isCancelled { return }
+            // It may have ended up where the last one was, when nothing above says so.
+            if model.cardFrames.visible.height > 0 { look(at: model.cardFrames.visible.offsetBy(dx: 0, dy: -model.cardFrames.top)) }
+            settled = place
         }
+    }
+
+    private func look(at visible: CGRect) {
+        build.scrolled(to: visible)
+        seen = Seen(shown: shownNow, area: CardFrames.inSteps(visible))
     }
 
     private func place(_ items: [Item], _ placement: MasonryLayout.Placement) {
@@ -429,12 +449,19 @@ private struct MasonryGrid: View {
     }
 
     /// What starts at its top when it changes.
-    private struct Shown: Equatable {
+    private struct Shown: Hashable {
         let place: GridPlace
         let text: String
     }
 
     private var shownNow: Shown { Shown(place: place, text: model.query.text) }
+
+    /// What may make the grid scroll to the card the keyboard is on.
+    private struct Aim: Hashable {
+        let shown: Shown
+        let cursor: UUID?
+        let reveals: Int
+    }
 
     /// Compared, so scrolling within one step doesn't draw the grid again.
     private struct Seen: Equatable {
@@ -449,16 +476,22 @@ private struct MasonryGrid: View {
         let matches: [UUID]?
     }
 
-    /// What is in view, what is around it once the place has settled, and the same for the cards that may be scrolled to.
+    /// The part of the grid in view. Something else shown is about to start at its top, so nothing is built where
+    /// the last one was.
+    private var visible: CGRect {
+        guard seen?.shown == shownNow else { return CGRect(x: 0, y: 0, width: .greatestFiniteMagnitude, height: windowHeight) }
+        return model.cardFrames.visible.offsetBy(dx: 0, dy: -model.cardFrames.top)
+    }
+
+    /// Once the place has settled. Dragging a colour finds other saves many times a second, so that builds no more
+    /// than can be seen.
+    private var buildsAhead: Bool { settled == place && model.previewColour == nil }
+
+    /// What is in view, what is around it once cards are built there, and the same for the cards that may be scrolled to.
     private func nearby(targets: [CGRect]) -> [CGRect] {
-        let width = CGFloat.greatestFiniteMagnitude
-        // Something else shown is about to start at its top, so nothing is built where the last one was.
-        let inView = seen.flatMap { $0.shown == shownNow ? $0.area : nil }
-            ?? CardFrames.inSteps(CGRect(x: 0, y: 0, width: width, height: windowHeight))
-        // Dragging a colour finds other saves many times a second, so that builds no more than can be seen.
-        let buildsAhead = settled == place && model.previewColour == nil
-        return [buildsAhead ? CardFrames.built(around: inView, windowHeight: windowHeight) : inView]
-            + targets.map { CGRect(x: 0, y: $0.midY - windowHeight, width: width, height: windowHeight * 2) }
+        let inView = seen.flatMap { $0.shown == shownNow ? $0.area : nil } ?? CardFrames.inSteps(visible)
+        return [buildsAhead ? CardFrames.places(around: inView, windowHeight: windowHeight) : inView]
+            + targets.map { CGRect(x: 0, y: $0.midY - windowHeight, width: inView.width, height: windowHeight * 2) }
     }
 }
 
@@ -474,6 +507,23 @@ private struct Placed: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (subview, frame) in zip(subviews, frames) {
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
+/// A card's place in the grid, empty until the card is built. The card lies over a view that is always there: with
+/// one or the other in its place, the grid would go through all its places and lay them out for each card built.
+private struct CardSlot: View {
+    let model: LibraryModel
+    let slot: CardBuild.Slot
+    let asked: Int
+    let item: Item
+    let width: CGFloat
+    let isSearchCursor: Bool
+
+    var body: some View {
+        Color.clear.accessibilityHidden(true).overlay(alignment: .topLeading) {
+            if slot.isBuilt { GridCard(model: model, item: item, width: width, isSearchCursor: isSearchCursor) }
         }
     }
 }

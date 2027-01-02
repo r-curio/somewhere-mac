@@ -344,6 +344,113 @@ final class PerformanceTests {
         #expect(hovered() == [false, false])
     }
 
+    @Test func cardsPassingUnderAStillPointerAreNotHovered() async throws {
+        let frames = CardFrames(), one = UUID(), two = UUID()
+        frames.frames = [one: CGRect(x: 0, y: 0, width: 100, height: 100), two: CGRect(x: 0, y: 100, width: 100, height: 100)]
+        frames.visible = CGRect(x: 0, y: 0, width: 100, height: 300)
+        let hover = GridHover(frames: frames)
+        func hovered() -> [Bool] { [one, two].map { hover.card($0).isHovered } }
+        hover.pointerMoved(to: CGPoint(x: 10, y: 20))
+        frames.visible.origin.y = 30
+        hover.scrolled()
+        #expect(hovered() == [true, false], "Still on the same card")
+        frames.visible.origin.y = 110
+        hover.scrolled()
+        #expect(hovered() == [false, false])
+        hover.pointerMoved(to: CGPoint(x: 10, y: 21))
+        #expect(hovered() == [false, false])
+        #expect(await waitUntil { hovered() == [false, true] }, "Once it stops")
+    }
+
+    // MARK: - Building cards
+
+    /// One column of cards, four to a window.
+    private func column(_ count: Int) -> [CardBuild.Place] {
+        (0..<count).map { CardBuild.Place(id: UUID(), frame: CGRect(x: 0, y: CGFloat($0) * 100, width: 100, height: 90)) }
+    }
+
+    private func window(at top: CGFloat) -> CGRect { CGRect(x: 0, y: top, width: 100, height: 400) }
+
+    @Test func cardsOutOfViewAreBuiltOneAtATimeNearestFirst() {
+        let build = CardBuild(), places = column(40)
+        func built() -> [Int] { places.indices.filter { build.built.contains(places[$0].id) } }
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: false)
+        #expect(built() == [0, 1, 2, 3])
+        #expect(!build.step(), "Nothing more until the place has settled")
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: true)
+        #expect(built() == [0, 1, 2, 3])
+        for last in 4...7 {
+            #expect(build.step())
+            #expect(built() == Array(0...last))
+        }
+        #expect(!build.step())
+        #expect(places.allSatisfy { build.slot($0.id).isBuilt == build.built.contains($0.id) })
+    }
+
+    @Test func cardsJustScrolledPastAreKept() {
+        let build = CardBuild(), places = column(40)
+        func built() -> [Int] { places.indices.filter { build.built.contains(places[$0].id) } }
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: true)
+        build.scrolled(to: window(at: 800))
+        while build.step() {}
+        #expect(built() == Array(0...15))
+        // A jump shows what is there at once, and lets go of the rest one by one.
+        build.scrolled(to: window(at: 3_000))
+        #expect(built() == Array(0...15) + Array(30...33))
+        while build.step() {}
+        #expect(built() == Array(26...37))
+    }
+
+    @Test func nothingIsLetGoBeforeThePlaceHasSettled() {
+        let build = CardBuild(), places = column(40)
+        func show(buildsAhead: Bool) {
+            build.show(places, visible: window(at: 0), held: nil, target: places[30].frame, aim: 1, buildsAhead: buildsAhead)
+        }
+        show(buildsAhead: false)
+        #expect(!build.step())
+        #expect(build.built.contains(places[30].id), "The grid may still be on its way there")
+        show(buildsAhead: true)
+        while build.step() {}
+        #expect(!build.built.contains(places[30].id))
+    }
+
+    @Test func aCardTheGridAsksForIsDrawnAlongWithIt() {
+        let build = CardBuild(), places = column(8), last = build.slot(places[7].id)
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: false)
+        #expect(last.asked == 0 && !last.isBuilt)
+        // Moved to the top by another order.
+        build.show(places.reversed().enumerated().map { CardBuild.Place(id: $1.id, frame: places[$0].frame) },
+                   visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: false)
+        #expect(last.asked == 1 && last.isBuilt)
+    }
+
+    @Test func cardsAroundTheOneScrolledToAreThereAtOnce() {
+        let build = CardBuild(), places = column(40)
+        func has(_ range: ClosedRange<Int>) -> Bool { range.allSatisfy { build.built.contains(places[$0].id) } }
+        func show(held: Int? = nil, target: Int?, aim: Int) {
+            build.show(places, visible: window(at: 0), held: held.map { places[$0].frame }, target: target.map { places[$0].frame }, aim: aim, buildsAhead: true)
+        }
+        show(target: 1, aim: 0)
+        #expect(build.built.count == 4, "It is in view, so there is nowhere to go")
+        show(target: 30, aim: 1)
+        #expect(has(27...33))
+        while build.step() {}
+        show(target: 30, aim: 1)
+        #expect(!has(30...30), "Scrolled away from, it goes like any other")
+        show(held: 20, target: nil, aim: 1)
+        while build.step() {}
+        #expect(has(17...23), "Kept for as long as it is held")
+    }
+
+    @Test func aCardThatLeavesIsForgotten() {
+        let build = CardBuild(), places = column(4)
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: true)
+        let leaving = build.slot(places[0].id)
+        build.show(Array(places.dropFirst()), visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: true)
+        #expect(!build.built.contains(places[0].id))
+        #expect(leaving.isBuilt, "It is still there to be seen while it goes")
+    }
+
     // MARK: - Background work
 
     @Test func aPictureIsLookedAtAgainOnlyWhenItChanged() throws {
