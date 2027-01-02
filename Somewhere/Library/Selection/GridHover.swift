@@ -4,8 +4,8 @@ import Observation
 /// Which card the pointer is over. The grid follows the pointer in one place and looks up the card there. With
 /// trackers on every card, macOS goes through all of them for each step scrolled.
 ///
-/// While the grid scrolls, the cards that pass under a still pointer aren't hovered: each would show its ring, and
-/// a video would start to play.
+/// While the grid scrolls, and for a moment after, no other card is hovered: each one passing under the pointer
+/// would show its ring, and a video would start to play.
 @MainActor
 final class GridHover {
     /// Each card watches only its own, so moving from one to the next redraws those two.

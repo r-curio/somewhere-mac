@@ -191,8 +191,14 @@ final class LibraryModel {
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
     var revealed: UUID? {
         // The keyboard has gone on to another card, so the grid no longer stays with the one before.
-        didSet { if let revealed, heldCard?.id != revealed { heldCard = nil } }
+        didSet {
+            guard let revealed else { return }
+            reveals += 1
+            if heldCard?.id != revealed { heldCard = nil }
+        }
     }
+    /// How often the grid was asked to scroll to an item. Unlike `revealed`, it doesn't change again once it has.
+    private(set) var reveals = 0
     /// The item to scroll to once a new order or layout is on screen.
     @ObservationIgnored var revealedNext: UUID?
     var selection: Set<UUID> = [] {
@@ -221,8 +227,6 @@ final class LibraryModel {
     @ObservationIgnored let cardFrames = CardFrames()
     /// The card under the pointer.
     @ObservationIgnored private(set) lazy var gridHover = GridHover(frames: cardFrames)
-    /// The cards that are built.
-    @ObservationIgnored let cardBuild = CardBuild()
     /// What a card says after something was done to it from a menu.
     @ObservationIgnored let cardNotes = CardNotes()
     @ObservationIgnored var hasRoomForInspector = true

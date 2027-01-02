@@ -10,6 +10,9 @@ final class CardBuild {
     @Observable
     final class Slot {
         fileprivate(set) var isBuilt = false
+        /// How often the grid asked for the card while it was being drawn. Handed on to the card's place, so that is
+        /// drawn along with the grid. What is observed may only be drawn a moment later, and leave a gap until then.
+        @ObservationIgnored fileprivate(set) var asked = 0
     }
 
     struct Place {
@@ -56,7 +59,10 @@ final class CardBuild {
         self.aim = aim
         let goingTo = isNewAim ? target.flatMap { $0.intersects(visible) ? nil : around($0) } : nil
         let needed = [visible, self.held, goingTo].compactMap { $0 }
-        for place in places where needed.contains(where: place.frame.intersects) { set(place.id, true) }
+        for place in places where !built.contains(place.id) && needed.contains(where: place.frame.intersects) {
+            slot(place.id).asked += 1
+            set(place.id, true)
+        }
         buildTheRest()
     }
 
@@ -68,15 +74,17 @@ final class CardBuild {
     }
 
     /// Makes the nearest card that is still missing, and lets go of the one furthest away. `false` once there is
-    /// nothing left to do.
+    /// nothing left to do. Before cards are built ahead, the grid may still be on its way to another part of it, so
+    /// none are let go either.
     func step() -> Bool {
+        guard buildsAhead else { return false }
         var next: (id: UUID, distance: CGFloat)?, last: (id: UUID, distance: CGFloat)?
         for place in places {
             let distance = max(place.frame.minY - visible.maxY, visible.minY - place.frame.maxY, 0)
             if built.contains(place.id) {
                 guard distance > visible.height * Self.kept, distance > last?.distance ?? 0 else { continue }
                 if held.map(place.frame.intersects) != true { last = (place.id, distance) }
-            } else if buildsAhead, distance < visible.height * Self.ahead, distance < next?.distance ?? .infinity {
+            } else if distance < visible.height * Self.ahead, distance < next?.distance ?? .infinity {
                 next = (place.id, distance)
             }
         }

@@ -220,4 +220,37 @@ final class LibraryRedrawTests {
         #expect(card.intersects(model.cardFrames.visible))
         #expect(grid.contentView.bounds.minY > 500)
     }
+
+    /// How much of the middle of the grid has cards drawn on it. They are red or blue, on white.
+    private func share(of pane: NSScrollView) throws -> Double {
+        let view = try #require(window.contentView), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let area = pane.convert(pane.bounds.insetBy(dx: 40, dy: 150), to: view), scale = CGFloat(picture.pixelsWide) / view.bounds.width
+        var drawn = 0, all = 0
+        for x in stride(from: area.minX, to: area.maxX, by: 20) {
+            for y in stride(from: area.minY, to: area.maxY, by: 20) {
+                let colour = try #require(picture.colorAt(x: Int(x * scale), y: Int((view.isFlipped ? y : view.bounds.height - y) * scale)))
+                all += 1
+                if colour.saturationComponent > 0.4 { drawn += 1 }
+            }
+        }
+        return Double(drawn) / Double(all)
+    }
+
+    /// A new order can put the selected save where it already was, so nothing scrolls and says what is in view.
+    @Test func cardsStayWhenTheGridEndsUpWhereItWas() async throws {
+        let id = model.visibleItems[60].id
+        model.reveal(id)
+        try await Task.sleep(for: .milliseconds(600))
+        // The filter matches everything, so it changes the place shown and not where any card is.
+        for type in [ItemType.colour, nil] {
+            model.revealedNext = id
+            model.cursor = id
+            model.query.type = type
+            try await Task.sleep(for: .milliseconds(1_500))
+            let grid = try #require(panes.dropFirst().first)
+            #expect(grid.contentView.bounds.minY > grid.bounds.height * 2)
+            #expect(try share(of: grid) > 0.5, "The cards are still there")
+        }
+    }
 }

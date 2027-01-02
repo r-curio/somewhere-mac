@@ -401,6 +401,29 @@ final class PerformanceTests {
         #expect(built() == Array(26...37))
     }
 
+    @Test func nothingIsLetGoBeforeThePlaceHasSettled() {
+        let build = CardBuild(), places = column(40)
+        func show(buildsAhead: Bool) {
+            build.show(places, visible: window(at: 0), held: nil, target: places[30].frame, aim: 1, buildsAhead: buildsAhead)
+        }
+        show(buildsAhead: false)
+        #expect(!build.step())
+        #expect(build.built.contains(places[30].id), "The grid may still be on its way there")
+        show(buildsAhead: true)
+        while build.step() {}
+        #expect(!build.built.contains(places[30].id))
+    }
+
+    @Test func aCardTheGridAsksForIsDrawnAlongWithIt() {
+        let build = CardBuild(), places = column(8), last = build.slot(places[7].id)
+        build.show(places, visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: false)
+        #expect(last.asked == 0 && !last.isBuilt)
+        // Moved to the top by another order.
+        build.show(places.reversed().enumerated().map { CardBuild.Place(id: $1.id, frame: places[$0].frame) },
+                   visible: window(at: 0), held: nil, target: nil, aim: 0, buildsAhead: false)
+        #expect(last.asked == 1 && last.isBuilt)
+    }
+
     @Test func cardsAroundTheOneScrolledToAreThereAtOnce() {
         let build = CardBuild(), places = column(40)
         func has(_ range: ClosedRange<Int>) -> Bool { range.allSatisfy { build.built.contains(places[$0].id) } }
