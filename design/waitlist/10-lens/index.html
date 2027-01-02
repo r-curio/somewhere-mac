@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="10-lens">
+<head>
+<meta charset="utf-8">
+<title>Somewhere in focus</title>
+<meta name="claude:search" content="Waitlist landing page for Somewhere, an app for Mac and Windows. A wall of saved notes, articles and pictures is out of focus until a real-time glass lens passes over it and makes each one readable.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Somewhere keeps your notes, links, articles, PDFs, quotes and pictures in one place and finds them when you describe them. Coming to Mac and Windows. Join the waitlist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* Everything is a blur except what you look at. */
+:root{--bg:#1B4350;--ink:#fff;--btn:#fff;--btn-ink:#12303a;--focus:#fff;--field:rgb(10 32 40/.42);--field-line:rgb(255 255 255/.3);--field-hint:rgb(255 255 255/.86);color-scheme:dark}
+html,body{height:100%}
+.stage{position:relative;height:max(620px,100svh);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+header{position:absolute;z-index:3;left:clamp(20px,4vw,56px);top:26px}
+h1{position:absolute;z-index:2;left:0;right:0;top:50%;transform:translateY(-56%);text-align:center;font-size:clamp(50px,9vw,150px);letter-spacing:-.06em;line-height:.9;color:transparent;pointer-events:none;user-select:none}
+.foot{position:absolute;z-index:3;left:50%;bottom:clamp(30px,6vh,60px);transform:translateX(-50%);width:min(calc(100% - 40px),440px);text-align:center}
+.foot p{font-size:18px;line-height:1.4;margin-bottom:18px;text-shadow:0 1px 18px rgb(6 24 30/.6)}
+.waitlist .field,.waitlist .done{backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}.waitlist{text-align:left}
+</style>
+</head>
+<body id="top">
+<main class="stage">
+  <canvas id="c" aria-hidden="true"></canvas>
+  <header><some-brand body="#fff" eyes="#1B4350"></some-brand></header>
+  <h1>I know I saw<br>it somewhere</h1>
+  <div class="foot"><p>Notes, links, articles and files, saved once and always easy to find. Coming to Mac and Windows.</p><wait-list id="list"></wait-list></div>
+</main>
+<script src="../shared/saves.js"></script><script src="../shared/waitlist.js"></script>
+<script>
+const cv = document.getElementById('c'), stage = cv.parentElement, gl = cv.getContext('webgl', { antialias: false });
+const fs = `precision highp float;uniform vec2 R;uniform vec2 M;uniform float rad,scroll,tall,zoom;uniform sampler2D wall,blur,word;
+vec2 W(vec2 p){return vec2(p.x/R.x,fract((p.y+scroll)/tall));}
+vec3 soft(vec2 p){vec2 w=W(p);return texture2D(blur,w).rgb;}
+vec3 back(vec2 p,float dark){vec3 c=soft(p)*dark;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.5)*.84;float k=texture2D(word,p/R).a;return mix(c,vec3(1.),k);}
+vec3 sharp(vec2 p){vec3 c=texture2D(wall,W(p)).rgb;float k=texture2D(word,p/R).a;return mix(c,vec3(1.),k*.96);}
+void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec2 d=p-M;float r=length(d)/rad;float sh=smoothstep(1.5,.9,length(d-vec2(0.,rad*.16))/rad);vec3 c=back(p,1.-.5*sh);
+if(r<1.02){float z=sqrt(max(0.,1.-r*r));vec3 n=vec3(d/rad,z);float e=pow(r,9.);float bend=zoom+e*.85;vec2 o=M+d*(1.-bend*.5);vec2 dir=d/max(length(d),.001);float ca=rad*.022*e+rad*.0015;
+vec3 g=vec3(sharp(o+dir*ca).r,sharp(o).g,sharp(o-dir*ca).b);
+float rim=smoothstep(.80,1.,r);float top=max(0.,dot(normalize(n),normalize(vec3(-.45,-.78,.5))));g+=pow(top,26.)*.85;g+=rim*(.10+.55*pow(max(0.,-n.y*.8-n.x*.35),2.)+.28*pow(max(0.,n.y),3.));g*=1.-.20*smoothstep(.62,.97,r)*(1.-rim*.5);
+c=mix(g,c,smoothstep(.995,1.008,r));}
+c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)-.5)*.014;gl_FragColor=vec4(c,1.);}`;
+const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }, pr = gl.createProgram();
+gl.attachShader(pr, mk(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}')); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+const U = Object.fromEntries(['R', 'M', 'rad', 'scroll', 'tall', 'zoom', 'wall', 'blur', 'word'].map(n => [n, gl.getUniformLocation(pr, n)]));
+const tx = ['wall', 'blur', 'word'].map((n, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(U[n], i); return i; });
+const put = (i, c) => { gl.activeTexture(gl.TEXTURE0 + i); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); };
+let q = 1, tall = 1000, imgs = [], order = SAVES.map((s, i) => [s, Math.abs(Math.sin(i * 57.3 + 2) * 1e4) % 1]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+const load = Promise.all(order.map(s => new Promise(ok => { const i = new Image(); i.onload = () => ok([s, i]); i.onerror = () => ok(null); i.src = SOME.pic(s.f.slice(0, -5)); }))).then(a => imgs = a.filter(Boolean));
+function build() {
+  q = Math.min(devicePixelRatio, 2); const w = stage.clientWidth, h = stage.clientHeight; cv.width = w * q; cv.height = h * q; gl.viewport(0, 0, cv.width, cv.height);
+  // the wall, a masonry that repeats top to bottom
+  const cols = w < 820 ? 3 : 7, W = Math.min(cv.width, 2880), k = W / w, g = 10 * k, cw = (W - g * (cols + 1)) / cols, hs = Array(cols).fill(0), place = [];
+  for (const [s, im] of imgs) { const c = hs.indexOf(Math.min(...hs)), ih = cw * s.h / s.w; if (hs[c] + ih + g > 4000) continue; place.push([im, g + c * (cw + g), hs[c] + g, cw, ih, c]); hs[c] += ih + g; }
+  const T = Math.min(4096, Math.round(hs.reduce((a, b) => a + b) / cols)), a = Object.assign(document.createElement('canvas'), { width: W, height: T }), x = a.getContext('2d'); x.fillStyle = '#123039'; x.fillRect(0, 0, W, T);
+  place.forEach(([im, px, py, pw, ph, c]) => { const f = T / hs[c]; x.save(); x.beginPath(); x.roundRect(px, py * f, pw, ph * f, 10 * k); x.clip(); const s = f; x.drawImage(im, px, py * f, pw, ph * s); x.restore(); });
+  const b = Object.assign(document.createElement('canvas'), { width: W / 8 | 0, height: T / 8 | 0 }), y = b.getContext('2d'); y.filter = `blur(${5.5 * k}px) saturate(1.15)`; for (const o of [-1, 0, 1]) y.drawImage(a, -6, o * b.height, b.width + 12, b.height + .5);
+  put(0, a); put(1, b); tall = T / k * q;
+  // the headline is in the glass's world too, so the lens bends it
+  const t = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), z = t.getContext('2d'), el = document.querySelector('h1'), cs = getComputedStyle(el), fsz = parseFloat(cs.fontSize), bx = el.getBoundingClientRect(), sy = stage.getBoundingClientRect().top; z.scale(q, q); z.fillStyle = '#fff'; z.textAlign = 'center'; z.textBaseline = 'alphabetic'; z.font = `500 ${fsz}px "Instrument Sans"`; z.letterSpacing = cs.letterSpacing;
+  ['I know I saw', 'it somewhere'].forEach((l, i) => z.fillText(l, w / 2 + parseFloat(cs.letterSpacing) / 2, bx.top - sy + fsz * .9 * i + fsz * .78)); put(2, t);
+}
+let mx = .5, my = .44, vx = 0, vy = 0, want = null, seen = -1e9, grow = 0, gv = 0, press = 0;
+const pos = { x: 0, y: 0 }; stage.addEventListener('pointermove', e => { const b = stage.getBoundingClientRect(); want = { x: e.clientX - b.left, y: e.clientY - b.top }; seen = performance.now(); }, { passive: true }); stage.addEventListener('pointerdown', () => press = 1); addEventListener('pointerup', () => press = 0);
+let last = 0, sc = 0, z = .1;
+function frame(ms) {
+  const dt = Math.min((ms - last) / 1000, .05); last = ms; const w = stage.clientWidth, h = stage.clientHeight, t = ms / 1000;
+  const aim = want && ms - seen < 4000 ? want : SOME.still ? { x: w * .68, y: h * .34 } : { x: w * (.5 + .36 * Math.sin(t * .42 + 1.9)), y: h * (.40 + .2 * Math.sin(t * .71 + 2.2)) };
+  // the glass stays off the small print and the form
+  const R0 = Math.min(w * .31, h * .29, 290), foot = stage.querySelector('.foot'), go = { x: aim.x, y: Math.min(aim.y, foot.offsetTop - R0 - 6) };
+  if (!pos.x) { pos.x = go.x; pos.y = go.y; }
+  vx += ((go.x - pos.x) * 46 - vx * 11) * dt; vy += ((go.y - pos.y) * 46 - vy * 11) * dt; pos.x += vx * dt; pos.y += vy * dt;
+  gv += ((1 - grow) * 60 - gv * 9) * dt; grow += gv * dt; z += ((press ? .8 : .1) - z) * Math.min(1, dt * 9); if (!SOME.still) sc += dt * 16 * q;
+  gl.uniform2f(U.R, cv.width, cv.height); gl.uniform2f(U.M, pos.x * q, pos.y * q); gl.uniform1f(U.rad, Math.max(1, R0 * q * grow)); gl.uniform1f(U.scroll, sc % tall); gl.uniform1f(U.tall, tall); gl.uniform1f(U.zoom, z); gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
+}
+Promise.all([load, document.fonts.load('500 100px "Instrument Sans"')]).then(() => { build(); let d; addEventListener('resize', () => { clearTimeout(d); d = setTimeout(build, 120); }); requestAnimationFrame(t => { last = t; frame(t); }); });
+</script>
+<script src="../shared/switcher.js"></script>
+</body>
+</html>

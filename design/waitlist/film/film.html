@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Somewhere, the film</title>
+<style>
+@font-face{font-family:"Instrument Sans";src:url(../site/fonts/instrument-sans.woff2) format("woff2");font-weight:400 700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0c1626;overflow:hidden}
+body{font-family:"Instrument Sans",sans-serif;color:#12233C;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.43}
+#stage{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0}
+:where(#stage *){position:relative}
+.layer,.at{position:absolute!important;left:0;top:0;transform-origin:0 0}
+.at{transform-origin:50% 50%}
+svg{display:block}
+/* windows */
+.win{background:#fff;border-radius:12px;box-shadow:0 0 0 .5px rgb(18 35 60/.25),0 50px 100px -24px rgb(18 35 60/.4),0 14px 34px -12px rgb(18 35 60/.2);overflow:hidden}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+/* browser */
+.web .top{height:56px;display:flex;align-items:center;padding:0 16px 0 18px;gap:14px;background:#F7F8FA;border-bottom:1px solid #E6E9EE}
+.web .url{flex:1;max-width:560px;height:32px;margin:0 auto;border-radius:16px;background:#E9ECF1;display:grid;place-items:center;font-size:13.5px;font-weight:500;color:#3C4A60}
+.ext{width:34px;height:34px;border-radius:9px;display:grid;place-items:center}.ext svg{width:24px;height:24px}
+.page{display:grid;grid-template-columns:1fr 400px;gap:56px;padding:58px 64px}
+.page .site{font-size:15px;font-weight:600;letter-spacing:-.01em;margin-bottom:54px}
+.page h1{font-size:62px;line-height:.98;font-weight:600;letter-spacing:-.05em}
+.page p{font-size:18px;line-height:1.5;color:#566377;margin-top:22px;max-width:25em}
+.page ul{list-style:none;margin-top:30px;font-size:17px;font-weight:500;letter-spacing:-.01em}.page li{padding:11px 0;border-top:1px solid #E6E9EE;display:flex;justify-content:space-between}.page li b{font-weight:500;color:#566377}
+/* the card that confirms a save */
+.save{width:320px;background:#fff;border-radius:10px;padding:12px;box-shadow:0 12px 32px rgb(18 35 60/.18),0 1px 3px rgb(18 35 60/.12);overflow:hidden;color:#161616;font-size:14px;line-height:20px}
+.save .row{display:flex;gap:12px;align-items:center;height:24px}.save .mk{width:24px;height:24px}.save .mk>*{position:absolute;inset:0;width:24px;height:24px;overflow:visible}
+.save .tx{flex:1;height:20px;font-weight:500}.save .tx>*{position:absolute;left:0;top:0;white-space:nowrap}
+.save .tag{margin-top:12px;height:38px;border:1px solid #dadada;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 12px;color:#566377}.save .tag svg{width:14px;height:14px;fill:#161616}
+.save .bar{position:absolute;left:0;top:0;height:3px;width:100%;background:#12233c;transform-origin:0 0}
+/* mail */
+.mail .top{height:52px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #E6E9EE;background:#F7F8FA}
+.mail .in{padding:34px 48px}
+.from{display:flex;align-items:center;gap:13px;font-size:15px;color:#566377}.from i{width:42px;height:42px;border-radius:50%;background:#2858CC;color:#fff;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:16px}.from b{display:block;color:#12233C;font-weight:600;font-size:16px}
+.mail h2{font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.1;margin-top:26px}.mail p{font-size:17px;color:#566377;margin-top:10px}
+.sel{box-shadow:0 0 0 1px #fff,0 0 0 6000px rgb(0 0 0/.25)}
+/* quick note */
+.note{width:560px;background:#fff;border-radius:10px;box-shadow:0 0 0 .5px rgb(18 35 60/.2),0 40px 90px -20px rgb(18 35 60/.4);overflow:hidden}
+.note .ed{height:124px;margin:24px 24px 12px;font-size:17px;line-height:26px;color:#161616;letter-spacing:-.005em}
+.caret{display:inline-block;width:2px;height:20px;background:#12233C;vertical-align:-4px;margin-left:1px}
+.note .ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px 16px}
+.btn{height:28px;border-radius:6px;padding:0 12px;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:500;box-shadow:inset 0 0 0 1px #dadada}.btn.go{background:#2858CC;color:#fff;box-shadow:none}.btn.go i{font-style:normal;opacity:.6}
+/* library */
+.lib{background:#F7F8FA;color:#1D222B;display:flex;font-size:13px;line-height:1.3}
+.side{width:212px;padding:16px 17px;flex:none}.side .lights{margin-bottom:24px}
+.name{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600;letter-spacing:-.02em;margin:0 0 20px 2px}.name svg{width:32px;height:32px}
+.r{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;margin-bottom:2px;border-radius:7px;font-weight:500;white-space:nowrap}.r.on{background:#E1EBFF;color:#2858CC;font-weight:600}.r svg{width:20px;height:20px;fill:#535C6A}.r.on svg{fill:#2858CC}
+.r .i{width:20px;height:20px;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}.r b{margin-left:auto;font-weight:500;font-size:12px;color:#5B6473;font-variant-numeric:tabular-nums}.r.on b{color:inherit}
+.side p{font-size:12px;font-weight:500;color:#5B6473;margin:18px 0 8px 10px}
+.sheet{flex:1;background:#fff;margin:8px 8px 8px 0;border-radius:12px;box-shadow:0 0 0 1px rgb(18 35 60/.07);overflow:hidden}
+.bar2{height:64px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid #E9ECF1;background:#fff;z-index:2}
+.bar2 h3{font-size:19px;font-weight:600;letter-spacing:-.01em;color:#12233C}.n{background:#F3F5F8;color:#566377;padding:3px 7px;border-radius:7px;font-weight:500;margin-left:10px;font-variant-numeric:tabular-nums}
+.find{margin-left:auto;width:330px;height:36px;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 12px 0 10px;background:#F7F8FA;font-size:13.5px}
+.find svg{width:18px;height:18px;fill:#12233C}.find .q{flex:1;white-space:nowrap;color:#161616}.find .k{color:#566377}
+.filters{display:flex;align-items:center;gap:6px;color:#2858CC;background:#EEF3FF;height:34px;padding:0 11px;border-radius:7px;font-weight:500;margin-left:12px}.filters svg{width:17px;height:17px;fill:currentColor}
+.grid{height:2000px}.grid img{position:absolute!important;left:0;top:0;border-radius:10px;outline:1px solid rgb(18 35 60/.09);outline-offset:-1px;transform-origin:50% 50%}
+/* over everything */
+.card{overflow:hidden}.card img{width:100%;height:100%;display:block}
+.word{position:absolute!important;left:0;top:0;white-space:nowrap;font-weight:500;letter-spacing:-.05em;line-height:1;transform-origin:50% 50%}
+#tall .side{display:none}#tall .sheet{margin-left:8px}#tall .filters{display:none}#tall .find{width:300px}
+</style></head><body><div id="stage"></div>
+<script src="../site/saves.js"></script><script src="film.js"></script></body></html>

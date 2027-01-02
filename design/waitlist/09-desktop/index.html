@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="09-desktop">
+<head>
+<meta charset="utf-8">
+<title>Go on, save something</title>
+<meta name="claude:search" content="Waitlist landing page for Somewhere, an app for Mac and Windows, set on a working desktop. Drop files into the library window and watch them land.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Somewhere keeps your notes, links, articles, PDFs, quotes and pictures in one place and finds them when you describe them. Coming to Mac and Windows. Join the waitlist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="../shared/app.css">
+<style>
+/* A desk you can use. Lagoon. */
+:root{--bg:#0E2D36;--ink:#fff;--soft:#CFE3E6;--btn:#fff;--btn-ink:#12343E;--focus:#fff;--field:rgb(8 32 40/.5);--field-line:rgb(255 255 255/.3);--field-hint:#CFE3E6;color-scheme:dark}
+html,body{height:100%}
+main{position:relative;height:max(720px,100svh);overflow:hidden;background:#12343E url(wallpaper.webp) 50% 50%/cover}
+main::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgb(8 30 38/.62),rgb(8 30 38/.28) 42%,transparent 62%)}
+.menu{position:absolute;z-index:9;inset:0 0 auto;height:34px;display:flex;align-items:center;gap:20px;padding:0 16px;background:rgb(10 36 44/.42);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);font-size:14px;font-weight:500}
+.menu some-brand .brand{font-size:14px;gap:7px}.menu some-brand svg{width:20px;height:20px}.menu some-os{margin-left:auto;--os:rgb(255 255 255/.16);--os-on:#fff;--os-ink:#fff;font-size:13px;padding:2px}.menu some-os button{height:22px;padding:0 12px;transition:color .2s}.menu some-os button[aria-pressed=true]{color:#12343E}.menu some-os i{left:2px;top:2px;bottom:2px;width:calc(50% - 2px)}
+/* the Mac has a menu bar at the top, Windows a taskbar at the bottom */
+@media (min-width:1001px){[data-os=windows] .menu{inset:auto 0 0;height:48px}[data-os=windows] .menu some-os button{height:28px}[data-os=windows] .sw-bar{bottom:70px!important}[data-os=windows] .pop{bottom:120px}}
+.menu time{margin-right:0;font-variant-numeric:tabular-nums}
+.copy{position:absolute;z-index:3;left:clamp(20px,4vw,56px);top:clamp(92px,15vh,150px);width:min(36vw,560px)}
+h1{font-size:clamp(50px,6.6vw,108px);letter-spacing:-.06em;line-height:.9}
+.copy p{font-size:clamp(17px,1.35vw,20px);line-height:1.42;margin:26px 0 24px;color:#EAF4F5;max-width:22em}
+.copy wait-list .field{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.win{position:absolute;z-index:4;right:clamp(20px,4vw,56px);top:clamp(88px,12vh,120px);width:min(56vw,930px)}
+.win some-app{display:block}.win .bar,.win .side{cursor:grab;touch-action:none}.win.held .bar,.win.held .side{cursor:grabbing}
+.app{transition:box-shadow .25s,transform .35s cubic-bezier(.2,1.4,.4,1)}
+.win.over .app{box-shadow:0 0 0 4px #9CDCE4,0 50px 100px -20px rgb(4 20 26/.6)}
+.app .card.new{animation:ring 1.4s ease-out}
+@keyframes ring{0%,40%{box-shadow:0 0 0 3px #2858CC}100%{box-shadow:0 0 0 3px rgb(40 88 204/0)}}
+.app .n b{display:inline-block;font-weight:inherit}
+.file{position:absolute;z-index:5;width:112px;border:0;background:none;padding:6px;color:#fff;cursor:grab;touch-action:none;display:grid;justify-items:center;gap:8px;font-size:13px;font-weight:500;line-height:1.2;user-select:none;-webkit-user-select:none}
+.file img{max-width:92px;max-height:76px;width:auto;height:auto;border-radius:5px;box-shadow:0 0 0 2px #fff,0 8px 20px -4px rgb(4 20 26/.6);pointer-events:none;transition:transform .2s}
+.file span{text-shadow:0 1px 4px rgb(4 20 26/.8);padding:2px 6px;border-radius:5px;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file:hover img{transform:scale(1.05)}.file.held{z-index:20;cursor:grabbing}.file.held img{transform:scale(1.14) rotate(-3deg)}.file:focus-visible span{background:#2858CC}
+.pop{position:absolute;z-index:8;right:clamp(20px,4vw,56px);bottom:84px;height:44px;display:flex;align-items:center;gap:10px;padding:0 18px 0 12px;border-radius:22px;background:#fff;color:#12343E;font-size:15px;font-weight:600;opacity:0;visibility:hidden}.pop svg{width:28px;height:28px}
+@media (max-width:1000px){main{height:auto;min-height:100svh;padding-bottom:30px;background-size:auto 100%}main::before{background:linear-gradient(rgb(8 30 38/.55),transparent 60%)}.copy,.win{position:relative;left:auto;right:auto;top:auto;width:auto;margin:0 20px}.copy{padding-top:84px}.copy p{margin:16px 0 18px}.win{margin-top:46px}.menu time{margin-right:170px}.tray{display:flex;justify-content:space-between;margin:20px 12px 0;position:relative;z-index:5}.file{position:relative;left:auto!important;top:auto!important;width:84px}.file img{max-width:68px;max-height:58px}.file span{max-width:84px}.file:nth-child(n+5){display:none}.pop{right:50%;transform:translateX(50%)}}
+@media (max-width:600px){.menu time,.menu some-os{display:none}.menu{height:56px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;top:12px;padding:0 20px}.menu some-brand .brand{font-size:18px}.menu some-brand svg{width:32px;height:32px}}
+@media (min-width:601px){.sw-bar{top:auto!important;bottom:22px!important}}
+.touch{display:none}@media (max-width:1000px){main{display:flex;flex-direction:column}.copy{order:1}.tray{order:2;margin:38px 12px 0}.win{order:3;margin-top:20px}.touch{display:inline}.mouse{display:none}}
+</style>
+</head>
+<body id="top">
+<main id="desk">
+  <div class="menu"><some-brand body="#fff" eyes="#12343E"></some-brand><some-os></some-os><time id="clock"></time></div>
+  <div class="copy"><h1>Go on, save something</h1><p><span class="mouse">Drop a file on the window.</span><span class="touch">Tap a file.</span> Notes, PDFs, screenshots, links. Somewhere keeps them all, on Mac and Windows, and finds them when you describe them.</p><wait-list id="list"></wait-list></div>
+  <div class="win" id="win"><some-app title="All saves" height="600" count="338" pics="t-walking,t-dad,t-tides,t-woolf,t-chat,t-plants,t-idea,t-rent,t-sleep,t-museum,shell-shaped-stairwell,t-pasta,t-words,t-kitchen,t-espresso,t-dickinson,t-memory,t-seneca"></some-app></div>
+  <div class="tray" id="tray"></div>
+  <div class="pop" id="pop" role="status"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="../shared/saves.js"></script><script src="../shared/waitlist.js"></script><script src="../shared/app.js"></script>
+<script>
+const $ = i => document.getElementById(i), desk = $('desk'), win = $('win'), tray = $('tray'), pop = $('pop'), still = SOME.still, D = still ? .01 : 1;
+const FILES = [['t-lease', 'Lease.pdf', 4, 74], ['t-soup', 'soup.txt', 13, 80], ['one-red-boat', 'boat.jpg', 22.5, 73], ['t-ticket', 'ticket.png', 31, 81]];
+let n = 338, left = FILES.length; const num = win.querySelector('.bar .n'), side = win.querySelector('.row b');
+const tick = () => { $('clock').textContent = new Date().toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }; tick(); setInterval(tick, 5000);
+function say(t) { pop.innerHTML = SOME.wisp('#1B4350') + `<span>${t}</span>`; gsap.killTweensOf(pop); gsap.fromTo(pop, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: .4 * D, ease: 'back.out(1.8)' }); gsap.fromTo(pop.firstChild, { y: 0 }, { y: -7, duration: .16 * D, yoyo: true, repeat: 3, ease: 'power1.out', delay: .15 * D }); gsap.to(pop, { autoAlpha: 0, y: 12, duration: .3 * D, delay: 2.6 }); }
+function save(el, f) {
+  if (el.busy) return; el.busy = true; const cols = [...win.querySelectorAll('.col')].filter(c => c.offsetWidth), col = cols.reduce((a, b) => (b.saved || 0) < (a.saved || 0) ? b : a); col.saved = (col.saved || 0) + 1;
+  col.insertAdjacentHTML('afterbegin', SOME.card(f)); const c = col.firstElementChild, h = c.offsetHeight, im = el.querySelector('img'), a = im.getBoundingClientRect(); c.style.opacity = 0; gsap.from(c, { height: 0, marginBottom: 0, duration: .45 * D, ease: 'power3.out', clearProps: 'height,marginBottom' });
+  const b = c.getBoundingClientRect(), fly = im.cloneNode(), r = desk.getBoundingClientRect(); fly.style.cssText = `position:absolute;z-index:30;left:${a.left - r.left}px;top:${a.top - r.top}px;width:${a.width}px;height:${a.height}px;max-width:none;border-radius:10px;object-fit:cover;box-shadow:0 20px 50px -8px rgb(4 20 26/.6)`; desk.append(fly); el.style.visibility = 'hidden';
+  gsap.to(fly, { left: b.left - r.left, top: b.top - r.top, width: b.width, height: h, duration: .55 * D, ease: 'power3.inOut', onComplete() { c.style.opacity = ''; c.classList.add('new'); fly.remove(); n++; num.textContent = n; side.textContent = n; gsap.fromTo(num, { scale: 1.3 }, { scale: 1, duration: .4 * D, ease: 'back.out(3)' }); say(--left ? 'Saved' : 'That’s all of them'); if (!left) setTimeout(again, 3600); } });
+}
+function again() { left = FILES.length; [...tray.children].forEach((el, i) => { el.busy = false; el.style.visibility = ''; gsap.set(el, { x: 0, y: 0 }); gsap.fromTo(el, { opacity: 0, scale: .6 }, { opacity: 1, scale: 1, duration: .4 * D, delay: i * .08, ease: 'back.out(1.8)' }); }); }
+const inside = (x, y) => { const r = win.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; };
+function drag(el, hold, { start, move, end }) { hold.forEach(h => h.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); h.setPointerCapture(e.pointerId); const x0 = e.clientX, y0 = e.clientY, gx = +gsap.getProperty(el, 'x'), gy = +gsap.getProperty(el, 'y'); let far = 0; el.classList.add('held'); start?.(); const mv = e => { far = Math.max(far, Math.hypot(e.clientX - x0, e.clientY - y0)); gsap.set(el, { x: gx + e.clientX - x0, y: gy + e.clientY - y0 }); move?.(e); }, up = e => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); el.classList.remove('held'); end?.(e, far); }; h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); })); }
+FILES.forEach(([f, name, x, y], i) => {
+  const el = document.createElement('button'); el.className = 'file'; el.setAttribute('aria-label', 'Save ' + name); el.innerHTML = `<img src="${SOME.pic(f)}" alt=""><span>${name}</span>`; el.style.left = x + '%'; el.style.top = y + '%'; tray.append(el);
+  drag(el, [el], { move: e => win.classList.toggle('over', inside(e.clientX, e.clientY)), end: (e, far) => { const hit = inside(e.clientX, e.clientY); win.classList.remove('over'); el.moved = true; setTimeout(() => el.moved = false); if (hit || far < 6) save(el, f); } });
+  el.addEventListener('click', e => { if (!el.moved && e.detail === 0) save(el, f); });
+});
+if (innerWidth > 1000) drag(win, [win.querySelector('.bar'), win.querySelector('.side')], { end() { const r = win.getBoundingClientRect(), x = +gsap.getProperty(win, 'x'), y = +gsap.getProperty(win, 'y'); gsap.to(win, { x: x + Math.max(0, 260 - r.right) - Math.max(0, r.left - innerWidth + 260), y: y + Math.max(0, 44 - r.top) - Math.max(0, r.top - innerHeight + 90), duration: .4 * D, ease: 'back.out(1.4)' }); } });
+addEventListener('joined', () => say('See you soon'));
+addEventListener('os', e => { if (!still) gsap.from('.menu', { yPercent: e.detail === 'windows' ? 100 : -100, duration: .45, ease: 'power3.out', clearProps: 'transform' }); });
+if (!still) { gsap.from(win, { y: 70, scale: .94, opacity: 0, duration: .9, ease: 'power3.out', delay: .15 }); gsap.from('.file', { scale: .5, opacity: 0, duration: .5, stagger: .07, delay: .6, ease: 'back.out(1.8)' }); setTimeout(() => { const f = tray.firstElementChild; if (left === FILES.length && !f.busy && !f.classList.contains('held')) gsap.timeline().to(f, { y: -16, duration: .22, ease: 'power2.out' }).to(f, { y: 0, duration: .5, ease: 'bounce.out' }); }, 3200); }
+</script>
+<script src="../shared/switcher.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Saves that aren't photographs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=block">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Instrument Sans",sans-serif;-webkit-font-smoothing:antialiased;background:#888;padding:20px;columns:4 360px;column-gap:20px}
+.c{width:360px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);break-inside:avoid;margin-bottom:20px;display:flex;flex-direction:column}
+.in{padding:28px;display:flex;flex-direction:column;gap:14px;flex:1}
+h3{font-size:27px;line-height:1.1;font-weight:600;letter-spacing:-.035em;text-wrap:balance}
+.m{font-size:32px;line-height:1.12;font-weight:500;letter-spacing:-.04em;text-wrap:pretty}
+.b{font-size:46px;line-height:.98;font-weight:600;letter-spacing:-.055em;text-wrap:balance}
+.l{font-size:34px;line-height:1.18;font-weight:500;letter-spacing:-.04em}.s{font-size:23px;line-height:1.22;font-weight:500;letter-spacing:-.025em}.p{font-size:25px;line-height:1.25;font-weight:500;letter-spacing:-.025em}.d{font-size:19px;line-height:1.32;opacity:.78;letter-spacing:-.01em}
+small{font-size:17px;font-weight:500;opacity:.8;letter-spacing:-.01em;margin-top:6px}
+.art{width:calc(100% + 56px);margin:0 -28px;display:block}
+.ph{width:100%;height:232px;object-fit:cover;display:block}
+ul{list-style:none;display:grid;gap:10px;font-size:22px;line-height:1.2;font-weight:500;letter-spacing:-.025em}li{display:grid;grid-template-columns:auto 1fr;gap:11px}li::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;margin-top:9px}
+.ck li::before{width:22px;height:22px;border-radius:7px;background:none;box-shadow:inset 0 0 0 2.5px currentColor;margin-top:2px}.ck li.y::before{background:currentColor}
+.g{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;margin-bottom:8px}.g svg{width:28px;height:28px}
+.pg{background:#fff;color:#12233C;margin:30px 42px 0;padding:28px 26px 0;height:330px;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 14px 36px -10px rgb(10 30 60/.4);position:relative}.pg h3{font-size:25px;margin-bottom:16px}.pg p{font-size:15px;line-height:1.5;color:#3C4A60}.pg i{display:block;height:7px;border-radius:4px;background:#E3E8EF;margin-top:13px}
+.tag{position:absolute;left:20px;bottom:20px;background:#12233C;color:#fff;border-radius:11px;padding:9px 13px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.ch{display:grid;gap:10px;justify-items:start}.ch p{background:#fff;border-radius:20px 20px 20px 6px;padding:13px 17px;font-size:21px;line-height:1.22;font-weight:500;letter-spacing:-.02em;max-width:86%}.ch .me{background:#2563FF;color:#fff;justify-self:end;border-radius:20px 20px 6px 20px}
+.tk{display:grid;gap:26px}.row{display:flex;justify-content:space-between;align-items:center;gap:16px}.row b{font-size:62px;line-height:1;font-weight:600;letter-spacing:-.06em}.row i{flex:1;height:0;border-top:4px dotted #fff8}.row.s{font-size:19px}
+.rc{background:#fff;margin:0 16px -28px;padding:26px 24px 30px;border-radius:8px 8px 0 0;box-shadow:0 10px 30px -10px rgb(10 30 60/.3)}dl{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:20px;margin-top:20px;letter-spacing:-.02em}.tt{font-weight:700;padding-top:12px;border-top:2px dashed #C9D2DF;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:20px;letter-spacing:-.02em;font-weight:500}td,th{text-align:left;padding:11px 10px;border-top:1.5px solid #E3E8EF}th{border:0;font-weight:500;color:#566377;font-size:17px;padding-bottom:6px}.hi td{background:#DDF5EC;color:#0B5B45}
+.who{display:flex;align-items:center;gap:12px}.who i{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#9CC8F0,#7A4DFF)}.who i+i{width:120px;height:12px;border-radius:6px;background:#E3E8EF}
+.vid{position:relative}.vid .ph{height:206px}.vid::after{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 5.6v12.8c0 .8.9 1.3 1.6.8l9.2-6.4c.6-.4.6-1.2 0-1.6l-9.2-6.4c-.7-.5-1.6 0-1.6.8Z' fill='%230A1322'/%3E%3C/svg%3E") 50%/38px no-repeat}.vid span{position:absolute;right:14px;bottom:14px;background:rgb(10 19 34/.85);color:#fff;border-radius:8px;padding:5px 9px;font-size:17px;font-weight:600}
+.hx{font-size:30px;font-weight:600;letter-spacing:-.03em;margin-top:128px}
+.big{width:440px;height:360px}.big .in{padding:30px;justify-content:center}.big p{font-size:78px;line-height:.9;font-weight:700;letter-spacing:-.055em}
+.hero{width:600px;height:400px}.hero .in{padding:78px 36px 30px;gap:6px}.hero .b{font-size:74px;max-width:6.4em;line-height:.92}.hero .art{width:100%;margin:auto 0 0}.hero small{font-size:20px;position:absolute;left:38px;bottom:28px}.hero .art{position:absolute;right:28px;bottom:20px;width:300px}
+</style></head><body><script src="cards.js"></script><script>
+const glob = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+document.body.insertAdjacentHTML('beforeend', CARDS.map(c => `<div class="c ${c.big ? 'big' : c.hero ? 'hero' : ''}" id="${c.f}" style="--bg:${c.bg};--ink:${c.ink}">${c.p ? (c.v ? `<div class="vid"><img class="ph" src="../shared/pics/${c.p}.webp"><span>${c.v}</span></div>` : `<img class="ph" src="../shared/pics/${c.p}.webp">`) : ''}${c.pdf ? `<div class="pg"><h3>${c.pdf}</h3><p>${c.s}</p>${[100, 92, 97, 60].map(w => `<i style="width:${w}%"></i>`).join('')}</div><span class="tag">PDF, ${c.n}</span>` : `<div class="in">${c.g ? `<div class="g" style="background:${c.g}">${glob}</div>` : ''}${c.h}</div>`}</div>`).join(''));
+</script></body></html>

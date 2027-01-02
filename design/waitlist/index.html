@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ten waitlist pages for Somewhere</title>
+<meta name="claude:search" content="Ten landing page directions for the Somewhere waitlist, on Mac and Windows, to compare and shortlist.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+:root{--bg:#fff;--ink:#12233C;--soft:#566377;--focus:#2858CC;color-scheme:light}
+body{padding:clamp(24px,4vw,56px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:44px;margin-bottom:clamp(40px,8vh,84px)}
+h1{font-size:clamp(44px,6.6vw,108px);letter-spacing:-.058em;line-height:.93;margin-bottom:clamp(36px,7vh,72px);max-width:9em}
+.only{height:44px;padding:0 18px;border:0;border-radius:22px;background:#F3F5F8;color:#12233C;font-weight:600;font-size:15px;cursor:pointer;transition:background .16s,color .16s,transform .12s}.only:active{transform:scale(.96)}.only[aria-pressed=true]{background:#2858CC;color:#fff}.only.no{animation:shake .36s}
+.words{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 24px;padding:24px 28px;margin-bottom:clamp(36px,5vw,64px);border-radius:18px;background:#E1EBFF;color:#12233C;text-decoration:none;transition:background .16s,transform .12s}.words:hover{background:#D3E1FF}.words:active{transform:scale(.995)}.words b{font-size:clamp(24px,2.4vw,34px);font-weight:600;letter-spacing:-.04em;line-height:1.1}.words span{grid-row:2;color:#45546B}.words svg{grid-row:1/3;grid-column:2;width:28px;height:28px;fill:none;stroke:#2858CC;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.words:hover svg{transform:translateX(5px)}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(36px,5vw,64px) clamp(18px,2.6vw,40px)}
+li{position:relative;transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}li.out{display:none}
+li a{text-decoration:none;display:block}
+.pic{border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgb(18 35 60/.1);aspect-ratio:1.6;background:#F3F5F8}
+.pic img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.8,.2,1)}li a:hover .pic img{transform:scale(1.025)}
+.t{display:flex;gap:10px;align-items:baseline;margin:18px 60px 4px 0;font-size:24px;font-weight:600;letter-spacing:-.035em;line-height:1.2}.t i{font-style:normal;color:var(--soft);font-weight:500;font-variant-numeric:tabular-nums}
+li p{color:var(--soft);max-width:34em;margin-right:56px;line-height:1.45;font-size:16px}
+.star{position:absolute;right:0;bottom:auto;margin-top:12px;width:44px;height:44px;border:0;border-radius:12px;background:#F3F5F8;display:grid;place-items:center;cursor:pointer;color:#566377;transition:background .16s,color .16s}
+.star svg{width:22px;height:22px;transition:transform .4s cubic-bezier(.2,1.8,.4,1)}.star path{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}.star[aria-pressed=true]{background:#E1EBFF;color:#2858CC}.star[aria-pressed=true] path{fill:currentColor}.star:active svg{transform:scale(.7)}.star[aria-pressed=true] svg{transform:scale(1.1)}
+@media (max-width:720px){ol{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body id="top">
+<header><some-brand></some-brand><button class="only" id="only" aria-pressed="false">Shortlist</button></header>
+<h1>Ten ways to open the door</h1>
+<a class="words" href="02-wall/copy.html"><b>Ten ways to write the wall</b><span>Ten headlines on saving it somewhere, switched in place</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<ol id="list"></ol>
+<script src="shared/waitlist.js"></script>
+<script>
+const V = [['01-wisp', 'Wisp', 'The ghost in real-time 3D. It watches your cursor, hops when you join and shakes its head at a bad email.'], ['02-wall', 'The wall', 'A curved wall of notes, articles and files you can search right there by describing things badly.'], ['03-drawer', 'The drawer', 'An aluminum drawer made in Blender. Scroll to open it, and the article you half remember rises out.'], ['04-color', 'The spectrum', 'Every save in order of color. Open one and the headline says what you remembered about it.'], ['05-place', 'The place', 'A gallery on a headland goes from morning to night, then you walk in.'], ['06-word', 'The word', 'The name as nine windows. Scroll through a letter and into the library.'], ['07-pile', 'The pile', 'A heap you can throw around, and one button that tidies it.'], ['08-found', 'Lost and found', 'Points of light that drift apart and come back as notes, quotes and pictures.'], ['09-desktop', 'The desktop', 'A working desk, as a Mac or a Windows PC. Drop files on the window and watch them land.'], ['10-lens', 'The lens', 'A blurred memory of a wall, and a glass lens that makes it sharp.']];
+const list = document.getElementById('list'), only = document.getElementById('only'); let mine = []; try { mine = JSON.parse(localStorage.getItem('shortlist') || '[]'); } catch {}
+list.innerHTML = V.map(([d, n, w], i) => `<li data-d="${d}"><a href="${d}/index.html"><div class="pic"><img src="shared/previews/${d}.webp" alt="" width="1200" height="750"${i > 3 ? ' loading="lazy"' : ''}></div></a><button class="star" aria-label="Shortlist ${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/></svg></button><a href="${d}/index.html" tabindex="-1"><div class="t"><i>${i + 1}</i>${n}</div><p>${w}</p></a></li>`).join('');
+const paint = () => { const on = only.getAttribute('aria-pressed') === 'true'; only.textContent = on ? 'Show all' : mine.length ? `Shortlist ${mine.length}` : 'Shortlist'; [...list.children].forEach(li => { const m = mine.includes(li.dataset.d); li.querySelector('.star').setAttribute('aria-pressed', m); li.classList.toggle('out', on && !m); }); };
+list.addEventListener('click', e => { const s = e.target.closest('.star'); if (!s) return; const d = s.parentElement.dataset.d; mine = mine.includes(d) ? mine.filter(x => x !== d) : [...mine, d]; try { localStorage.setItem('shortlist', JSON.stringify(mine)); } catch {} if (!mine.length) only.setAttribute('aria-pressed', false); paint(); });
+only.addEventListener('click', () => { if (!mine.length) { only.classList.remove('no'); void only.offsetWidth; only.classList.add('no'); only.textContent = 'Star one first'; setTimeout(paint, 1600); return; } only.setAttribute('aria-pressed', only.getAttribute('aria-pressed') !== 'true'); paint(); scrollTo({ top: 0 }); }); paint();
+</script>
+</body>
+</html>

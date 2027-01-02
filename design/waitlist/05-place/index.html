@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="05-place">
+<head>
+<meta charset="utf-8">
+<title>A place called Somewhere</title>
+<meta name="claude:search" content="Waitlist landing page for Somewhere, an app for Mac and Windows. A glass gallery on a headland goes from morning to night as you scroll, then you step inside to a wall of saved notes, articles and pictures.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Somewhere keeps your notes, links, articles, PDFs, quotes and pictures in one place and finds them when you describe them. Coming to Mac and Windows. Join the waitlist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* One photograph, three hours of the day, and a way in. */
+:root{--bg:#A9CFF6;--ink:#12233C;--btn:#12233C;--focus:#12233C;--field:rgb(255 255 255/.72);--field-line:rgb(255 255 255/.6);--field-hint:#3c4f6b;color-scheme:light}
+.trip{height:560vh;position:relative}
+.view{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;background:#0a1226}
+.scene{position:absolute;left:50%;top:0;transform-origin:50.75% 74.7%;will-change:transform}
+.scene>.sky{position:absolute;inset:0;width:100%;height:100%}
+.hung{position:absolute;left:48.15%;top:71.75%;width:5.3%;height:5.85%;object-fit:cover}
+.mist{position:absolute;left:-20%;width:140%;top:62%;height:18%;background:radial-gradient(40% 60% at 20% 50%,rgb(255 255 255/.75),transparent 70%),radial-gradient(34% 50% at 70% 60%,rgb(255 255 255/.65),transparent 70%);filter:blur(22px);animation:mist 26s ease-in-out infinite alternate;pointer-events:none}
+@keyframes mist{from{transform:translateX(-5%)}to{transform:translateX(7%)}}
+header{position:fixed;z-index:6;left:clamp(20px,4vw,56px);top:26px;transition:color .4s}
+header .brand{color:var(--head,#12233C)}header .brand svg>path{transition:fill .4s}header .brand svg>path:nth-of-type(1){fill:currentColor}header .brand svg>path:nth-of-type(2){fill:var(--eye,#fff)}
+.line{position:absolute;z-index:4;left:0;right:0;top:clamp(84px,13vh,140px);padding:0 20px;text-align:center;display:grid;justify-items:center;gap:22px}
+h1,.line h2{font-size:clamp(46px,7.3vw,122px);letter-spacing:-.058em;line-height:.92;max-width:9.6em}
+.line h2{color:#fff;font-size:clamp(42px,6.2vw,104px)}
+.line p{font-size:clamp(17px,1.4vw,21px);line-height:1.4;max-width:28em}
+.line wait-list{width:min(100%,440px);display:block;text-align:left}.line wait-list .field{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.later{visibility:hidden;opacity:0;pointer-events:none}
+.room{position:absolute;inset:0;opacity:0;visibility:hidden;background:#eef1f5 url(wall.webp) 50% 100%/max(100%,266vh) auto;z-index:3}
+.room figure{position:absolute;box-shadow:0 1px 1px rgb(18 35 60/.3),0 18px 30px -8px rgb(18 35 60/.36),0 50px 60px -30px rgb(18 35 60/.3);background:#fff;padding:clamp(4px,.55vw,9px)}
+.room img{width:100%;height:auto}
+.room .in{position:absolute;left:0;right:0;bottom:clamp(30px,5.5vh,60px);display:flex;justify-content:space-between;align-items:end;gap:20px 48px;padding:0 clamp(20px,4vw,56px);flex-wrap:wrap}
+.room h2{font-size:clamp(38px,5vw,84px);letter-spacing:-.055em;line-height:.94;color:#12233C}
+.room wait-list{width:min(100%,440px);--field:#fff}
+.room .join{display:grid;gap:14px;width:min(100%,440px)}.room .in p{color:#33445e;font-size:17px;line-height:1.4}
+@media (max-width:820px){.line{gap:16px;top:92px}.trip{height:480vh}.room .in{gap:14px;bottom:26px}.room{background-size:auto 190%}}
+</style>
+</head>
+<body id="top">
+<header><some-brand></some-brand></header>
+<main class="trip" id="trip"><div class="view" id="view">
+  <div class="scene" id="scene">
+    <img class="sky" src="day.webp" alt="A long glass gallery full of pictures, alone on a headland above the sea" fetchpriority="high"><img class="sky" id="dusk" src="dusk.webp" alt="" style="opacity:0"><img class="sky" id="night" src="night.webp" alt="" style="opacity:0">
+    <img class="hung" id="hung" src="../shared/pics/one-red-boat.webp" alt=""><div class="mist" id="mist"></div>
+  </div>
+  <div class="line" id="s0"><h1>A place for everything you keep</h1><p>Notes, links, articles, files and pictures, all under one roof. Somewhere is coming to Mac and Windows.</p><wait-list id="list"></wait-list></div>
+  <div class="line later" id="s1"><h2>Everything keeps its place</h2></div>
+  <div class="line later" id="s2"><h2>Yours alone, even offline</h2></div>
+  <section class="room" id="room" aria-label="Inside"><div id="art"></div><div class="in"><h2>Come in before<br>it opens</h2><div class="join"><p>It lives on your computer, needs no account and you pay once. Mac and Windows open together.</p><wait-list id="list-2"></wait-list></div></div></section>
+</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="../shared/saves.js"></script><script src="../shared/waitlist.js"></script>
+<script>
+const $ = i => document.getElementById(i), view = $('view'), scene = $('scene');
+// the hang: [picture, centre x, centre y, width] as shares of the wall, the middle one is the picture walked up to
+const wide = [['one-red-boat', 50, 32, 27], ['t-sleep', 28.6, 33, 11.5], ['t-dickinson', 72, 19.5, 12], ['two-scoops-on-pink', 83.4, 38, 7], ['t-tides', 71.6, 46, 9.5], ['t-thoreau', 16, 19, 11], ['t-plants', 16.4, 43, 9.5], ['t-dad', 93.6, 21, 9], ['the-modern-poster-will-bradley', 5, 33, 7.6], ['t-idea', 93.6, 41, 8]], slim = [['one-red-boat', 50, 33, 58], ['t-sleep', 22, 53, 32], ['t-dickinson', 63, 49, 36], ['two-scoops-on-pink', 8.5, 33, 15], ['t-idea', 92, 33, 22], ['t-thoreau', 27, 16, 38], ['t-dad', 73, 16, 36]];
+const art = $('art'); let base = 1, grow = 6;
+function lay() {
+  const w = view.clientWidth, h = view.clientHeight, phone = w < 820, s = Math.max(w / 1672, h / 941), sw = 1672 * s, sh = 941 * s; scene.style.width = sw + 'px'; scene.style.height = sh + 'px'; scene.style.marginLeft = -(phone ? sw * .5075 : sw / 2) + 'px'; scene.style.marginTop = (h - sh) + 'px';
+  const hang = phone ? slim : wide; art.innerHTML = hang.map(([f, x, y, pw], i) => { const o = SOME.save(f), W = w * pw / 100, H = W * o.h / o.w; return `<figure data-i="${i}" style="width:${W}px;left:${w * x / 100 - W / 2}px;top:${h * y / 100 - H / 2}px"><img src="${SOME.pic(f)}" alt="${o.t}"></figure>`; }).join('');
+  const m = art.firstChild; grow = (m.offsetWidth - 2 * parseFloat(getComputedStyle(m).paddingLeft)) / (sw * .053);
+  // where the picture in the photograph ends up when it meets the one on the wall
+  scene.dataset.dx = m.offsetLeft + m.offsetWidth / 2 - (w / 2 - (phone ? sw * .5075 : sw / 2) + sw * .508); scene.dataset.dy = m.offsetTop + m.offsetHeight / 2 - (h - sh + sh * .7468);
+}
+lay(); gsap.registerPlugin(ScrollTrigger);
+let tl; function build() {
+  tl?.scrollTrigger.kill(); tl?.kill(); lay();
+  tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '#trip', start: 'top top', end: 'bottom bottom', scrub: SOME.still ? true : .7 } });
+  tl.fromTo(scene, { scale: 1 }, { scale: 1.16, duration: .62 }, 0)
+    .to('#s0', { autoAlpha: 0, y: -50, duration: .09, ease: 'power1.in' }, .05).to('#mist', { opacity: 0, duration: .16 }, .06).to('#dusk', { opacity: 1, duration: .2 }, .06)
+    .set(document.documentElement, { '--head': '#fff', '--eye': '#12233C' }, .15)
+    .fromTo('#s1', { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: .08, ease: 'power2.out' }, .22).to('#s1', { autoAlpha: 0, y: -50, duration: .07, ease: 'power1.in' }, .38)
+    .to('#night', { opacity: 1, duration: .16 }, .36).fromTo('#s2', { autoAlpha: 0, y: 50 }, { autoAlpha: 1, y: 0, duration: .08, ease: 'power2.out' }, .48).to('#s2', { autoAlpha: 0, y: -50, duration: .06, ease: 'power1.in' }, .62)
+    .to(scene, { scale: grow, x: +scene.dataset.dx, y: +scene.dataset.dy, duration: .2, ease: 'power2.inOut' }, .64)
+    .to('#room', { autoAlpha: 1, duration: .05 }, .835).set(document.documentElement, { '--head': '#12233C', '--eye': '#fff' }, .865)
+    .from('#art figure:not(:first-child)', { autoAlpha: 0, scale: .9, y: 26, duration: .05, stagger: .007, ease: 'power2.out' }, .875).from('.room .in', { autoAlpha: 0, y: 30, duration: .05, ease: 'power2.out' }, .91).to({}, { duration: .04 }, .96);
+}
+build(); let ww = innerWidth; addEventListener('resize', () => { if (innerWidth !== ww) { ww = innerWidth; build(); ScrollTrigger.refresh(); } });
+if (!SOME.still) { addEventListener('pointermove', e => gsap.to('#art', { x: (.5 - e.clientX / innerWidth) * 14, duration: 1, overwrite: true }), { passive: true }); }
+</script>
+<script src="../shared/switcher.js"></script>
+</body>
+</html>

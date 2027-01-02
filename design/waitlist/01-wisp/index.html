@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en" data-variant="01-wisp">
+<head>
+<meta charset="utf-8">
+<title>Somewhere with Wisp</title>
+<meta name="claude:search" content="Waitlist landing page for Somewhere, an app for Mac and Windows. A 3D ghost called Wisp floats on pink, follows the pointer with its eyes and hops when you join.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Somewhere keeps your notes, links, articles, PDFs, quotes and pictures in one place and finds them when you describe them. Coming to Mac and Windows. Join the waitlist.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="../shared/app.css">
+<style>
+/* Blush page, one big character, everything else stays out of its way. */
+:root{--bg:#F0C4CE;--ink:#3A1523;--soft:#75394E;--btn:#3A1523;--focus:#3A1523;--field:#fff;--field-line:rgb(58 21 35/.12);--field-hint:#75394E;color-scheme:light}
+body{background:var(--bg)}
+.hero{position:relative;height:max(680px,100svh);overflow:hidden;background:radial-gradient(60% 70% at 66% 46%,#FBE3E8 0,#F4D0D8 42%,#F0C4CE 78%)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+header{position:absolute;z-index:2;left:clamp(20px,4vw,56px);top:28px}
+.copy{position:absolute;z-index:2;left:clamp(20px,4vw,56px);bottom:clamp(40px,8vh,84px);width:min(92vw,720px);pointer-events:none}
+.copy wait-list{pointer-events:auto;display:block}
+h1{font-size:clamp(50px,7.4vw,124px);letter-spacing:-.055em;line-height:.92}
+.copy p{font-size:clamp(18px,1.5vw,22px);line-height:1.4;color:var(--soft);margin:24px 0 26px;max-width:30em}
+.sheet-wrap{position:relative;z-index:3;background:#fff;border-radius:40px 40px 0 0;color:#161616;padding:clamp(72px,11vw,160px) clamp(20px,4vw,56px) 0;margin-top:-36px}
+.sheet-wrap h2{font-size:clamp(36px,5vw,76px);max-width:11em}.top{display:flex;justify-content:space-between;align-items:end;gap:24px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.sheet-wrap some-app{display:block;margin:clamp(40px,6vw,80px) auto 0;max-width:1240px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;max-width:1240px;margin:clamp(64px,8vw,120px) auto}
+.facts h3{font-size:clamp(22px,2vw,28px);letter-spacing:-.03em;line-height:1.15;margin-bottom:10px}
+.facts p{color:#566377}
+.end{background:#3A1523;color:#fff;margin:0 calc(-1*clamp(20px,4vw,56px));padding:clamp(72px,10vw,150px) clamp(20px,4vw,56px);display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:36px;--focus:#3A1523;--field-ink:#3A1523}
+.end h2{max-width:10em}
+@media (max-width:820px){.copy{bottom:68px}.copy p{margin:16px 0 20px}.facts{grid-template-columns:1fr;gap:28px}.hero{background:radial-gradient(90% 50% at 55% 30%,#FBE3E8 0,#F4D0D8 50%,#F0C4CE 90%)}}
+</style>
+</head>
+<body id="top">
+<section class="hero">
+  <canvas id="c" aria-label="Wisp, a small ghost holding a red bookmark, looks where you point"></canvas>
+  <header><some-brand></some-brand></header>
+  <div class="copy">
+    <h1>Wisp knows where you saved it</h1>
+    <p>Somewhere keeps your notes, links, articles and files together, and finds them when you ask. Coming to Mac and Windows.</p>
+    <wait-list id="hero-list" done="Wisp will write to you"></wait-list>
+  </div>
+</section>
+<main class="sheet-wrap">
+  <div class="top"><h2>Hand over anything worth keeping</h2><some-os></some-os></div>
+  <some-app height="600" pics="t-walking,t-dad,one-red-boat,t-lease,t-chat,t-woolf,t-tides,t-pasta,t-idea,t-museum,t-sleep,two-scoops-on-pink,t-rent,t-words,t-stairs,t-dickinson"></some-app>
+  <div class="facts">
+    <div><h3>Save from anywhere</h3><p>Right-click a page, jot a note, take a screenshot or drop in a PDF. Wisp lifts the bookmark when it lands.</p></div>
+    <div><h3>Describe it roughly</h3><p>Type “what the landlord said about the deposit” and the note turns up, even if you never gave it a name.</p></div>
+    <div><h3>Yours, on your computer</h3><p>The library is a folder you own. It works offline, without an account, and you pay once.</p></div>
+  </div>
+  <div class="end"><h2>On Mac and Windows from day one</h2><wait-list id="end-list" style="width:min(100%,440px)" done="Wisp will write to you"></wait-list></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="../shared/saves.js"></script><script src="../shared/waitlist.js"></script><script src="../shared/app.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+import * as T from 'three';
+import { wispMesh } from '../shared/wisp-mesh.js';
+const canvas = document.getElementById('c'), hero = canvas.parentElement, still = SOME.still;
+const r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12;
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .1, 50); cam.position.set(0, 0, 8.2);
+
+// A small photo studio to reflect: a big soft box above, a strip at each side, pink all around.
+const studio = new T.Scene(); studio.background = new T.Color('#9a6674');
+const soft = (w, h, x, y, z, c, e) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(e), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); };
+soft(6, 4, -2, 6, 3, '#fff', 9); soft(1.2, 7, -6, 1, 2, '#ffe9ee', 7); soft(1, 7, 6, 0, -1, '#ffd0da', 9); soft(8, 2, 0, -5, 3, '#f0a8b8', 2.2);
+scene.environment = new T.PMREMGenerator(r).fromScene(studio, .03).texture;
+const key = new T.DirectionalLight('#fff', 1.5); key.position.set(-3, 5, 5); scene.add(key);
+
+const un = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
+const q = new Int16Array(un(wispMesh.v)), v = new Float32Array(q.length); q.forEach((n, i) => v[i] = n / 32767 * wispMesh.scale);
+const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(v, 3));
+geo.setIndex(new T.BufferAttribute(new (wispMesh.wide ? Uint32Array : Uint16Array)(un(wispMesh.i)), 1)); geo.computeVertexNormals();
+const indigo = new T.MeshPhysicalMaterial({ color: '#1f3b66', roughness: .42, clearcoat: .55, clearcoatRoughness: .28, sheen: .7, sheenColor: '#86a8e8', sheenRoughness: .5 });
+const wisp = new T.Group(), body = new T.Mesh(geo, indigo); wisp.add(body); scene.add(wisp);
+
+const ray = new T.Raycaster(), eyes = [[56.6, 50, .165, .195, .16], [73.2, 43.4, .142, .172, .2]].map(([x, y, w, h, tilt]) => {
+  const px = (x - 55) / 50, py = (66 - y) / 50; ray.set(new T.Vector3(px, py, 3), new T.Vector3(0, 0, -1));
+  const hit = ray.intersectObject(body)[0], g = new T.Group(); g.position.copy(hit.point); g.position.z -= .012;
+  g.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), hit.face.normal.clone().lerp(new T.Vector3(0, 0, 1), .45).normalize()); g.rotateZ(tilt);
+  const ball = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.MeshPhysicalMaterial({ color: '#fff', roughness: .22, clearcoat: 1, clearcoatRoughness: .08 })); ball.scale.set(w, h, .062);
+  const pupil = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.MeshPhysicalMaterial({ color: '#10203c', roughness: .18, clearcoat: 1 })); pupil.scale.set(w * .56, h * .54, .022);
+  g.add(ball, pupil); wisp.add(g); return { g, pupil, w, h };
+});
+// the bookmark, held at the hand so it can swing
+const sh = new T.Shape(), bm = [[89.6, 10.6], [113, 14.8], [107, 48.4], [98.5, 37.8], [83.2, 47.4]].map(([x, y]) => [(x - 92) / 50, (49 - y) / 50]);
+const round = .05; bm.forEach((p, i) => { const a = bm[(i + 4) % 5], b = bm[(i + 1) % 5], to = (u, d) => { const l = Math.hypot(u[0] - p[0], u[1] - p[1]); return [p[0] + (u[0] - p[0]) / l * d, p[1] + (u[1] - p[1]) / l * d]; }; const k = i < 2 ? round : .012, s = to(a, k), e = to(b, k); i ? sh.lineTo(...s) : sh.moveTo(...s); sh.quadraticCurveTo(...p, ...e); }); sh.closePath();
+const mark = new T.Group(), tag = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .035, bevelThickness: .014, bevelSize: .014, bevelSegments: 5, curveSegments: 12 }), new T.MeshPhysicalMaterial({ color: '#dd3a22', roughness: .36, clearcoat: .7, clearcoatRoughness: .2 }));
+tag.position.z = -.03; mark.add(tag); mark.position.set((92 - 55) / 50, (66 - 49) / 50, -.02); wisp.add(mark);
+// its shadow on nothing in particular
+const sc = document.createElement('canvas'); sc.width = sc.height = 256; const g2 = sc.getContext('2d'), gr = g2.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(88,24,44,.5)'); gr.addColorStop(.5, 'rgba(88,24,44,.18)'); gr.addColorStop(1, 'rgba(88,24,44,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 256, 256);
+const shade = new T.Mesh(new T.PlaneGeometry(2.5, .5), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true, depthWrite: false })); scene.add(shade);
+
+let home = new T.Vector3(), size = 1;
+function fit() {
+  const w = hero.clientWidth, h = hero.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  const H = 2 * 8.2 * Math.tan(13 * Math.PI / 180), W = H * cam.aspect, phone = w < 820;
+  home.set(phone ? W * .04 : W * .215, phone ? H * .2 : H * .02, 0); size = phone ? Math.min(W * .36, H * .22) : Math.min(H * .375, W * .235);
+}
+new ResizeObserver(fit).observe(hero); fit();
+
+const look = { x: -.2, y: .1 }, eye = { x: -.2, y: .2 }, act = { hop: 0, spin: 0, no: 0, lift: 0, blink: 1, squash: 0 }, swing = { a: 0, v: 0 };
+let want = null, idle = 0, last = 0;
+const aim = (x, y) => { const b = canvas.getBoundingClientRect(), p = home.clone().project(cam); want = { x: T.MathUtils.clamp(((x - b.left) / b.width * 2 - 1 - p.x) * 1.1, -1, 1), y: T.MathUtils.clamp((-(y - b.top) / b.height * 2 + 1 - p.y) * 1.1, -1, 1) }; idle = 0; };
+addEventListener('pointermove', e => aim(e.clientX, e.clientY), { passive: true });
+document.querySelectorAll('#hero-list input').forEach(i => { const see = () => { const b = i.getBoundingClientRect(); aim(b.left + Math.min(b.width, i.value.length * 9), b.top); }; i.addEventListener('focus', see); i.addEventListener('input', see); });
+const blink = () => gsap.timeline().to(act, { blink: .06, duration: .07 }).to(act, { blink: 1, duration: .12 });
+function hop() {
+  if (still) return;
+  gsap.timeline().to(act, { squash: .13, duration: .14, ease: 'power2.out' }).to(act, { hop: .62, squash: -.1, duration: .32, ease: 'power2.out' }).to(act, { hop: 0, duration: .3, ease: 'power2.in' }).to(act, { squash: .1, duration: .08 }).to(act, { squash: 0, duration: .7, ease: 'elastic.out(1,.4)' });
+  gsap.timeline().to(act, { lift: .16, duration: .36, delay: .12, ease: 'back.out(2)' }).to(act, { lift: 0, duration: .5, ease: 'power2.inOut' }, '+=.35'); blink(); swing.v += 7;
+}
+addEventListener('joined', () => { hop(); if (!still) gsap.to(act, { spin: '+=' + Math.PI * 2, duration: 1.1, ease: 'power3.inOut', delay: .1 }); });
+addEventListener('refused', () => { if (!still) gsap.fromTo(act, { no: 0 }, { no: 1, duration: .7, onComplete: () => act.no = 0 }); });
+canvas.addEventListener('click', hop);
+setInterval(() => !document.hidden && blink(), 3900);
+
+const clock = new T.Clock(); let on = true; new IntersectionObserver(e => on = e[0].isIntersecting).observe(hero);
+if (!still) { act.hop = -3.4; gsap.to(act, { hop: 0, duration: 1.3, ease: 'back.out(1.3)', delay: .1 }); }
+r.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime; if (!on) return;
+  idle += dt; const w = want && idle < 5 ? want : { x: Math.sin(t * .5) * .7, y: .35 + Math.sin(t * .8) * .3 };
+  const k = 1 - Math.exp(-dt * 4), f = 1 - Math.exp(-dt * 11), px = look.x;
+  look.x += (w.x - look.x) * k; look.y += (w.y - look.y) * k; eye.x += (w.x - eye.x) * f; eye.y += (w.y - eye.y) * f;
+  swing.v += (-swing.a * 60 - swing.v * 5 + (look.x - px) / Math.max(dt, .004) * -9) * dt; swing.a += swing.v * dt;
+  const bob = still ? 0 : Math.sin(t * 1.5) * .05;
+  wisp.position.set(home.x, home.y + bob + act.hop, 0);
+  wisp.rotation.set(-look.y * .26, look.x * .62 + act.spin + Math.sin(act.no * Math.PI * 5) * .5 * (1 - act.no), -look.x * .06 + (still ? 0 : Math.sin(t * .9) * .025));
+  wisp.scale.set(size * (1 + act.squash), size * (1 - act.squash), size * (1 + act.squash));
+  mark.rotation.z = T.MathUtils.clamp(swing.a * .05, -.5, .5) - .02; mark.position.y = .34 + act.lift;
+  eyes.forEach(({ g, pupil, w, h }) => { const x = T.MathUtils.clamp(eye.x * .9, -1, 1) * w * .42, y = T.MathUtils.clamp(eye.y * .9, -1, 1) * h * .44; pupil.position.set(x, y, .062 * Math.sqrt(1 - (x / w) ** 2 - (y / h) ** 2) - .003); g.scale.y = act.blink; });
+  const up = Math.max(0, act.hop + bob); shade.position.set(home.x - size * .1, home.y - size * 1.12, -.4); shade.scale.set(size * (1 - up * .3), size, 1); shade.material.opacity = 1 - Math.min(up, 1) * .6;
+  r.render(scene, cam);
+});
+document.documentElement.dataset.ready = 1;
+</script>
+<script src="../shared/switcher.js"></script>
+</body>
+</html>
