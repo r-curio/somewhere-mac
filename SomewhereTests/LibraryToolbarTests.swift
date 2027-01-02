@@ -265,12 +265,13 @@ final class LibraryToolbarModelTests {
         #expect(abs(held.visible(around: frames.frames[middle]!, height: 600).minY - 200) < 0.001)
     }
 
-    @Test func cardsInViewAreAlwaysBuilt() {
+    @Test func thereArePlacesForEveryCardThatIsKept() {
         for height in [CGFloat(364), 900, 1344] {
             for top in stride(from: CGFloat(-20), to: 20_000, by: 333) {
                 let visible = CGRect(x: 0, y: top, width: 100, height: height)
-                let built = CardFrames.built(around: CardFrames.inSteps(visible), windowHeight: height)
-                #expect(built.minY <= top - height && built.maxY >= visible.maxY + height, "\(height) at \(top)")
+                let seen = CardFrames.inSteps(visible), places = CardFrames.places(around: seen, windowHeight: height)
+                #expect(seen.minY <= top && seen.maxY >= visible.maxY, "\(height) at \(top)")
+                #expect(places.minY <= top - height * 2 && places.maxY >= visible.maxY + height * 2, "\(height) at \(top)")
             }
         }
     }

@@ -221,6 +221,8 @@ final class LibraryModel {
     @ObservationIgnored let cardFrames = CardFrames()
     /// The card under the pointer.
     @ObservationIgnored private(set) lazy var gridHover = GridHover(frames: cardFrames)
+    /// The cards that are built.
+    @ObservationIgnored let cardBuild = CardBuild()
     /// What a card says after something was done to it from a menu.
     @ObservationIgnored let cardNotes = CardNotes()
     @ObservationIgnored var hasRoomForInspector = true
